@@ -550,7 +550,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
       '<button role="tab" data-tab="beds" aria-selected="' + (S.tab === 'beds') + '">สถานะเตียง' + (b.live.length ? ' (' + b.live.length + ')' : '') + '</button>' +
       '<button role="tab" data-tab="sched" aria-selected="' + (S.tab === 'sched') + '">ตารางนัด</button>' +
       '<button role="tab" data-tab="book" aria-selected="' + (S.tab === 'book') + '">จองแทนลูกค้า</button></div><div class="sbody">';
-    if (!demo && !(b.ver >= 62)) h += '<div class="oldsrv"><b>ระบบหลังบ้าน (Apps Script) ยังเป็นรุ่นเก่า</b><span>หน้านี้รุ่น 62 แต่หลังบ้านรุ่น ' + (b.ver || 'ก่อน 58') + ' · ตารางนัด เข้างานด้วย PIN และปุ่มลูกค้าไม่ทำแล้ว จะยังใช้ไม่ได้ · วาง Code.gs ใหม่ แล้ว Deploy › Manage deployments › ✏️ › New version (ห้ามกด New deployment)</span></div>';
+    if (!demo && !(b.ver >= 65)) h += '<div class="oldsrv"><b>ระบบหลังบ้าน (Apps Script) ยังเป็นรุ่นเก่า</b><span>หน้านี้รุ่น 65 แต่หลังบ้านรุ่น ' + (b.ver || 'ก่อน 58') + ' · ตารางนัด เข้างานด้วย PIN และปุ่มลูกค้าไม่ทำแล้ว จะยังใช้ไม่ได้ · วาง Code.gs ใหม่ แล้ว Deploy › Manage deployments › ✏️ › New version (ห้ามกด New deployment)</span></div>';
     var cq = b.counter || [];
     if (cq.length && S.tab !== 'queue') h += '<button class="cbanner" data-tab="queue">มีลูกค้ารอจ่ายที่เคาน์เตอร์ ' + cq.length + ' คน · แตะเพื่อรับเงิน</button>';
     if (S.tab === 'queue' && cq.length) h += '<div class="ssec">รอจ่ายเงิน (รูดบัตรที่เคาน์เตอร์)</div><div class="cgrid">' + cq.map(function (c) {

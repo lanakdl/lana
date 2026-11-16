@@ -1503,7 +1503,7 @@ function lnStationTick(store, now) {
       if (!unit) { if (r.waitSince == null) { r.waitSince = now.min; changed = true; } return; }   /* next seat still in use: the guest waits where they are */
       if (r.waitSince != null) { if (prev) prev.end = now.min; r.start = now.min; r.end = now.min + len; delete r.waitSince; }   /* waited for a seat: this step still gets its full time */
       /* otherwise the step began on time (the minute timer may have skipped a few minutes): keep the planned times */
-      r.unit = unit; r.scanned = true; r.scannedAt = r.start; r.staffId = (prev && prev.staffId) || b.staffId; delete r.clash; changed = true;   /* each guest stays with their own therapist */
+      r.unit = unit; r.scanned = true; r.scannedAt = r.start; r.staffId = (b.plan && b.plan[r.pi] && b.plan[r.pi][r.i]) || (prev && prev.staffId) || b.staffId; delete r.clash; changed = true;   /* the person picked for this step at the start, else the guest stays with their own therapist */
     });
     if (changed) { var rb = lnBuildLive(b, br, lnOccupied(all, b.id, now.min), now.min, true); if (rb.ok) b.live = rb.live; }
     if (!(b.live || []).some(function (r) { return !r.scanned; }) && now.min >= lnEnd(b)) {
@@ -1528,9 +1528,13 @@ function stAccept(b, br, req, store, now) {
   }
   if (b.status !== 'checkedin') throw new Error('TAKEN');
   /* a couple / group: each guest may have their own therapist (crew[i] = staff for guest i, blank = the one accepting) */
-  var crewS = b.people.map(function (pe, i) { var id = (req.crew || [])[i]; if (!id || id === s.id) return s;
+  var staffOK = function (id) { if (!id || id === s.id) return s;
     var x = lnFind(store.staff(), id); if (!x || x.branch !== br.id || String(x.active).toUpperCase() === 'FALSE') throw new Error('BAD_STAFF');
-    if (!store.shifts().some(function (r) { return r.staffId === x.id && r.date === now.date && !r.out; })) throw new Error('CLOCK_IN_FIRST'); return x; });
+    if (!store.shifts().some(function (r) { return r.staffId === x.id && r.date === now.date && !r.out; })) throw new Error('CLOCK_IN_FIRST'); return x; };
+  /* plan[guest][step] = who does each step (foot massage / wash / dry), picked when the job starts; later steps begin with that person */
+  var plan = Array.isArray(req.plan) ? b.people.map(function (pe, i) { var row = Array.isArray(req.plan[i]) ? req.plan[i] : [];
+    return (pe.chain || []).map(function (c, j) { return staffOK(String(row[j] || row[0] || (req.crew || [])[i] || s.id)); }); }) : null;
+  var crewS = b.people.map(function (pe, i) { return plan ? plan[i][0] : staffOK((req.crew || [])[i]); });
   var first = b.people[0].alloc[0], occ0 = physical(), len0 = first.end - first.start;
   var seat0 = stSeatNow(br, b, occ0, now);
   /* staff can see the seat is really free (the last guest left, nobody pressed finish): start anyway */
@@ -1547,6 +1551,7 @@ function stAccept(b, br, req, store, now) {
   b.live = built.live;
   b.live.forEach(function (row) { if (row.i === 0) { row.scanned = true; row.scannedAt = now.min; row.staffId = (crewS[row.pi] || s).id; } });
   b.status = 'inservice'; b.auto = true; b.staffId = s.id; b.staffName = s.name; b.acceptedAt = lnHM(now.min); crewS.forEach(function (x) { lnCrewAdd(b, x); }); b.lastAccept = { staffId: s.id, at: now.min, kind: 'first' };
+  if (plan) { b.plan = plan.map(function (row) { return row.map(function (x) { return x.id; }); }); plan.forEach(function (row) { row.forEach(function (x) { lnCrewAdd(b, x); }); }); } else delete b.plan;
   lnPrintWant(b, now);
   store.saveBooking(b); lnReseat(b, br, all).forEach(function (x) { store.saveBooking(x); });
   store.log(s.id, b.id, req.force ? 'accept_forced' : 'accept', 'station ' + LANA.RES[seat0.res][2] + unit);
@@ -1617,7 +1622,7 @@ function stSlip(b, br, store) {
     }), ext: +b.ext || 0 };
 }
 /* backend version: the station page warns when the Apps Script deployment is older than the page */
-var LN_BUILD = 63;
+var LN_BUILD = 65;
 /* a guest who booked ahead (LINE / phone) and whose time has come */
 function stBookedDue(b, now) { var t = +b.bookedFor || b.people[0].alloc[0].start; return b.status === 'checkedin' && (b.src === 'line' || !!b.fromPhone) && t <= now.min + 5 ? t : 0; }
 /* booked guest is here but no seat or nobody free for the first step: which running job to hurry */
@@ -1936,11 +1941,12 @@ function cJSON(s, d) { if (s && typeof s === 'object') return s; try { return s 
 function cStamp(now) { return now.date + ' ' + lnHM(now.min); }
 
 /* what the customer sees about one visit */
+var LN_STEP_NAME = { wash: ['สระ · สปาหัว', 'Wash & head spa'], dry: ['ไดร์', 'Blow-dry'], chair: ['นวดเท้า', 'Foot massage'], thai: ['นวด', 'Massage'], oil: ['นวดออยล์', 'Oil massage'] };
 function cView(b, store, now, withChecks) {
   var p0 = b.people[0], a0 = p0.alloc, st = a0[0].start;
   var v = { id: b.id, code: b.code, q: b.q || '', status: b.status, branch: b.branch, date: b.date, start: st,
     end: Math.max.apply(null, b.people.map(function (pe) { return pe.alloc[pe.alloc.length - 1].end; })),
-    people: b.people.map(function (pe) { return { name: pe.name, prog: pe.prog, hair: pe.hair || '', style: pe.style || 'normal', addons: pe.addons || [], pressure: pe.pressure || 'medium', elbow: pe.elbow || 'ok', stretch: pe.stretch || 'ok', focus: pe.focus || [], quiet: !!pe.quiet }; }),
+    people: b.people.map(function (pe) { return { name: pe.name, prog: pe.prog, hair: pe.hair || '', style: pe.style || 'normal', addons: pe.addons || [], pressure: pe.pressure || 'medium', elbow: pe.elbow || 'ok', stretch: pe.stretch || 'ok', focus: pe.focus || [], quiet: !!pe.quiet, steps: (pe.chain || []).map(function (c) { var L = LN_STEP_NAME[lnKinds(c.res)[0]] || LANA.RES[lnKinds(c.res)[0]] || [c.res, c.res]; return { th: L[0], en: L[1], min: +c.min || 0 }; }) }; }),
     ext: b.ext || 0, due: (b.due || []).map(function (d) { return { th: d.th, en: d.en, amount: d.amount }; }), paid: +b.paid || 0, guest: !!b.guest, kiosk: !!b.kiosk,
     staffName: b.staffName || '', upgrade: b.upgrade || null, earlyReq: !!b.earlyReq, endCap: b.endCap || null, stars: +b.stars || 0,
     single: (b.tix || []).every(function (id) { var k = lnFind(store.tickets(), id); return !k || k.src === 'single' || k.src === 'kiosk'; }),
