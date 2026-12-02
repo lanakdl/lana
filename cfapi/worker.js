@@ -216,7 +216,8 @@ function lnKinds(res, br) {
   var ks = String(res || '').split('/').filter(Boolean);
   /* branch column massOnWash = TRUE: foot / neck massage may also be done on a wash bed (after its own seats, if any) */
   if (br && typeof br === 'string') br = lnFind(LANA.BRANCHES || [], br);
-  if (br && lnTrue(br.massOnWash) && ks.indexOf('wash') < 0 && ks.some(function (k) { return k === 'chair' || k === 'oil' || k === 'thai'; })) ks.push('wash');
+  if (ks.indexOf('chair') >= 0) { if (ks.indexOf('thai') < 0) ks.push('thai');   /* foot / neck massage also fits a Thai massage bed */
+    if (br && lnTrue(br.massOnWash) && ks.indexOf('wash') < 0) ks.push('wash'); }   /* ...and a wash bed where the branch allows it (never Thai or oil massage) */
   return ks;
 }
 /* seats to try for step i of a guest: the planned one first, then every seat of the kinds that step allows */
@@ -1633,7 +1634,7 @@ function stSlip(b, br, store) {
     }), ext: +b.ext || 0 };
 }
 /* backend version: the station page warns when the Apps Script deployment is older than the page */
-var LN_BUILD = 68;
+var LN_BUILD = 69;
 /* a guest who booked ahead (LINE / phone) and whose time has come */
 function stBookedDue(b, now) { var t = +b.bookedFor || b.people[0].alloc[0].start; return b.status === 'checkedin' && (b.src === 'line' || !!b.fromPhone) && t <= now.min + 5 ? t : 0; }
 /* booked guest is here but no seat or nobody free for the first step: which running job to hurry */
