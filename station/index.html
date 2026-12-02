@@ -480,6 +480,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
   var demo = !APP.API_URL, $ = function (id) { return document.getElementById(id); };
   var S = { key: '', branch: '', tab: 'queue', b: null, sheet: null, err: '', busy: false, skew: 0, bk: { date: '', prog: '', n: 1, time: null, who: null, useT: false, name: '', phone: '', note: '', info: null, loading: false } };
   try { S.key = localStorage.getItem('lana-kiosk-key') || ''; S.branch = localStorage.getItem('lana-kiosk-branch') || ''; S.tab = localStorage.getItem('lana-station-tab') || 'queue'; } catch (e) {}
+  try { var tq = (location.search.match(/[?&]tab=(queue|beds|book|sched)/) || [])[1]; if (tq) { S.tab = tq; history.replaceState(null, '', location.pathname); } } catch (e) {}   /* opened from the kiosk's small buttons */
   var DS = null, DNOW = null;
   if (demo) {
     var p = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date()), g = {};
@@ -550,7 +551,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
       '<button role="tab" data-tab="beds" aria-selected="' + (S.tab === 'beds') + '">สถานะเตียง' + (b.live.length ? ' (' + b.live.length + ')' : '') + '</button>' +
       '<button role="tab" data-tab="sched" aria-selected="' + (S.tab === 'sched') + '">ตารางนัด</button>' +
       '<button role="tab" data-tab="book" aria-selected="' + (S.tab === 'book') + '">จองแทนลูกค้า</button></div><div class="sbody">';
-    if (!demo && !(b.ver >= 65)) h += '<div class="oldsrv"><b>ระบบหลังบ้าน (Apps Script) ยังเป็นรุ่นเก่า</b><span>หน้านี้รุ่น 65 แต่หลังบ้านรุ่น ' + (b.ver || 'ก่อน 58') + ' · ตารางนัด เข้างานด้วย PIN และปุ่มลูกค้าไม่ทำแล้ว จะยังใช้ไม่ได้ · วาง Code.gs ใหม่ แล้ว Deploy › Manage deployments › ✏️ › New version (ห้ามกด New deployment)</span></div>';
+    if (!demo && !(b.ver >= 68)) h += '<div class="oldsrv"><b>ระบบหลังบ้าน (Apps Script) ยังเป็นรุ่นเก่า</b><span>หน้านี้รุ่น 68 แต่หลังบ้านรุ่น ' + (b.ver || 'ก่อน 58') + ' · ตารางนัด เข้างานด้วย PIN และปุ่มลูกค้าไม่ทำแล้ว จะยังใช้ไม่ได้ · วาง Code.gs ใหม่ แล้ว Deploy › Manage deployments › ✏️ › New version (ห้ามกด New deployment)</span></div>';
     var cq = b.counter || [];
     if (cq.length && S.tab !== 'queue') h += '<button class="cbanner" data-tab="queue">มีลูกค้ารอจ่ายที่เคาน์เตอร์ ' + cq.length + ' คน · แตะเพื่อรับเงิน</button>';
     if (S.tab === 'queue' && cq.length) h += '<div class="ssec">รอจ่ายเงิน (รูดบัตรที่เคาน์เตอร์)</div><div class="cgrid">' + cq.map(function (c) {

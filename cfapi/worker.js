@@ -212,10 +212,16 @@ function lnChain(prog, person) {
 function lnChainMin(segs) { return segs.reduce(function (s, x) { return s + x.min; }, 0); }
 
 /* a step may allow several kinds of seat, best first: "oil/thai" = an oil bed, else a Thai bed */
-function lnKinds(res) { return String(res || '').split('/').filter(Boolean); }
+function lnKinds(res, br) {
+  var ks = String(res || '').split('/').filter(Boolean);
+  /* branch column massOnWash = TRUE: foot / neck massage may also be done on a wash bed (after its own seats, if any) */
+  if (br && typeof br === 'string') br = lnFind(LANA.BRANCHES || [], br);
+  if (br && lnTrue(br.massOnWash) && ks.indexOf('wash') < 0 && ks.some(function (k) { return k === 'chair' || k === 'oil' || k === 'thai'; })) ks.push('wash');
+  return ks;
+}
 /* seats to try for step i of a guest: the planned one first, then every seat of the kinds that step allows */
 function lnSeatCands(branch, pe, i, pref) {
-  var kinds = lnKinds(pe && pe.chain && pe.chain[i] ? pe.chain[i].res : pref && pref.res), out = [];
+  var kinds = lnKinds(pe && pe.chain && pe.chain[i] ? pe.chain[i].res : pref && pref.res, branch), out = [];
   if (pref && pref.res && pref.unit && (+branch[pref.res] || 0) >= pref.unit) out.push({ res: pref.res, unit: +pref.unit });
   kinds.forEach(function (k) { for (var u = 1; u <= (+branch[k] || 0); u++) if (!out.some(function (o) { return o.res === k && o.unit === u; })) out.push({ res: k, unit: u }); });
   return out;
@@ -284,7 +290,9 @@ function lnAllocate(branch, date, start, chains, rows) {
   for (var i = 0; i < chains.length; i++) {
     var m = start, alloc = [];
     for (var j = 0; j < chains[i].length; j++) {
-      var s = chains[i][j], found = null, ks = lnKinds(s.res);
+      var s = chains[i][j], found = null, ks = lnKinds(s.res, branch), pv = alloc[j - 1];
+      /* the guest stays on the same bed for the next step (massage then head spa on one wash bed) */
+      if (pv && ks.indexOf(pv.res) >= 0 && lnUnitFree(used.filter(function (r) { return r !== pv; }), branch.id, date, pv.res, pv.unit, m, m + s.min)) found = { res: pv.res, unit: pv.unit };
       for (var q = 0; q < ks.length && !found; q++) { if (!lnCrewFree(used, branch, date, ks[q], m, m + s.min)) continue; for (var u = 1; u <= (+branch[ks[q]] || 0); u++) if (lnUnitFree(used, branch.id, date, ks[q], u, m, m + s.min)) { found = { res: ks[q], unit: u }; break; } }
       if (!found) return null;
       var row = { branch: branch.id, date: date, res: found.res, unit: found.unit, start: m, end: m + s.min };
@@ -344,7 +352,9 @@ function lnBuildLive(bk, branch, others, nowMin, soft) {
       } else {                                                     /* not started yet */
         var st = Math.max(m, nowMin), cands = lnSeatCands(branch, pe, i, prev || seg), got = null;
         if (!cands.length) cands = [{ res: seg.res, unit: seg.unit }];
-        for (var k = 0; k < cands.length; k++) if (lnUnitFree(rows, bk.branch, bk.date, cands[k].res, cands[k].unit, st, st + len)) { got = cands[k]; break; }
+        var pv = placed.filter(function (x) { return x.pi === pi && x.i === i - 1; })[0];   /* same bed as the step before, when that kind of seat is allowed */
+        if (pv && cands.some(function (c) { return c.res === pv.res; }) && lnUnitFree(rows.filter(function (x) { return x !== pv; }), bk.branch, bk.date, pv.res, pv.unit, st, st + len)) got = { res: pv.res, unit: pv.unit };
+        for (var k = 0; k < cands.length && !got; k++) if (lnUnitFree(rows, bk.branch, bk.date, cands[k].res, cands[k].unit, st, st + len)) { got = cands[k]; break; }
         if (!got && !soft) return { ok: false, res: cands[0].res, start: st, end: st + len };
         row = { branch: bk.branch, date: bk.date, res: (got || cands[0]).res, unit: (got || cands[0]).unit, start: st, end: st + len, pi: pi, i: i };
         if (!got) row.clash = true;
@@ -478,11 +488,12 @@ function lnPayShare(bk, staff) {
     var mine = (bk.live || []).filter(function (r) { return r.pi === pi; }).sort(function (a, b) { return a.i - b.i; });
     var owner = function (r) { if (!r) return ''; if (r.staffId) return r.staffId; if (skipped && !r.scanned) return '';   /* a step the guest skipped is not paid */
       var prev = mine.filter(function (x) { return x.i < r.i && x.staffId; }).pop(); return prev ? prev.staffId : bk.staffId; };
-    var rowOfRes = function (res) { return mine.filter(function (r) { return r.res === res; })[0] || mine[0]; };
+    var kindOf = function (r) { var c = pe.chain && pe.chain[r.i]; return c ? lnKinds(c.res)[0] : r.res; };   /* massage done on a wash bed is still massage */
+    var rowOfRes = function (res) { return mine.filter(function (r) { return kindOf(r) === res; })[0] || mine[0]; };
     var hair = lnFind(LANA.HAIR, pe.hair) || LANA.HAIR[0], style = lnFind(LANA.STYLES, pe.style) || LANA.STYLES[0];
-    var dryR = mine.filter(function (r) { return r.res === 'dry'; })[0], firstR = mine.filter(function (r) { return r.res !== 'dry'; })[0] || mine[0];
+    var dryR = mine.filter(function (r) { return kindOf(r) === 'dry'; })[0], firstR = mine.filter(function (r) { return kindOf(r) !== 'dry'; })[0] || mine[0];
     var exDry = lnExtras(pe, 'dry'), R = lnRate(prog), two = R.massage && R.wash;
-    var massR = mine.filter(function (r) { return r.res === 'thai' || r.res === 'chair' || r.res === 'oil'; })[0] || firstR, washR = mine.filter(function (r) { return r.res === 'wash'; })[0] || firstR;
+    var massR = mine.filter(function (r) { return kindOf(r) === 'thai' || kindOf(r) === 'chair' || kindOf(r) === 'oil'; })[0] || firstR, washR = mine.filter(function (r) { return kindOf(r) === 'wash'; })[0] || firstR;
     var myAddons = (pe.addons || []).filter(function (id) { var x = lnFind(LANA.ADDONS, id); return x && +x.price && owner(x.seat === 'first' ? mine[0] : rowOfRes(String(x.seat || '').replace('+', ''))) === staff.id; });
     var addAmt = myAddons.reduce(function (t, id) { return t + lnXPay('addon', lnFind(LANA.ADDONS, id)); }, 0);
     /* hair pay (wash + dry): one person = all of it. Someone else dried: split by minutes, or a fixed amount for the dryer if set in the sheet */
@@ -511,7 +522,7 @@ function lnPayShare(bk, staff) {
     } else {
       if (R.massage && owner(massR) === staff.id) add(prog.name_th + (two ? ' · ส่วนนวด' : ''), R.massage);
       hairPart();
-      var dryRow = mine.filter(function (r) { return r.res === 'dry'; })[0] || mine[mine.length - 1];
+      var dryRow = mine.filter(function (r) { return kindOf(r) === 'dry'; })[0] || mine[mine.length - 1];
       if (String(prog.dry).toUpperCase() === 'TRUE' && LANA.DRY_FEE && owner(dryRow) === staff.id) add('ค่าได', LANA.DRY_FEE);
       dryByOther();
       shareExtras();
@@ -547,7 +558,7 @@ function lnPack(p, n) {
   return +p.price;
 }
 function lnSteps(p) { return String(p.steps || '').split(';').filter(Boolean).map(function (x) { var a = x.split('|'); return [a[0] || '', a[1] || a[0] || '', +a[2] || 0]; }); }
-function lnProgAt(p, br) { return !!br && lnTrue(br.active) && lnPairs(p.segs).every(function (s) { return lnKinds(s.k).some(function (k) { return (+br[k] || 0) > 0; }); }); }
+function lnProgAt(p, br) { return !!br && lnTrue(br.active) && lnPairs(p.segs).every(function (s) { return lnKinds(s.k, br).some(function (k) { return (+br[k] || 0) > 0; }); }); }
 /* "for" lists program ids; HAIR = every treatment with a hair wash (including ones added later and partner tickets) */
 /* add-ons that only make sense together: on a partner ticket the foot upgrade comes with the 60-min upgrade (200 + 200 = the 599 set) */
 var LN_ADDON_NEEDS = { UPFOOT: 'UP60' };
@@ -734,7 +745,7 @@ function apiStart(me, req, store, now) {
   var first = b.people[0].alloc[0], code = String(req.bed || '').trim().toUpperCase(), m = /^([A-Z]+)-([WDTCO])(\d+)$/.exec(code);
   if (!m || m[1] !== b.branch) throw new Error('BAD_BED');
   var res = { W: 'wash', D: 'dry', T: 'thai', C: 'chair', O: 'oil' }[m[2]];
-  if (lnKinds((b.people[0].chain[0] || first).res).indexOf(res) < 0) throw new Error('WRONG_BED_TYPE');
+  if (lnKinds((b.people[0].chain[0] || first).res, b.branch).indexOf(res) < 0) throw new Error('WRONG_BED_TYPE');
   var br = lnFind(store.branches(), b.branch), all = store.bookings();
   if (+m[3] < 1 || +m[3] > (+br[res] || 0)) throw new Error('BAD_BED');
   b.svcStart = now.min;
@@ -818,7 +829,7 @@ function apiMove(me, req, store, now) {
   var next = b.live.filter(function (r) { return !r.scanned && r.i > 0; }).sort(function (x, y) { return x.start - y.start; });
   if (!next.length) throw new Error('NOT_YET');
   var seen = {}, firsts = next.filter(function (x) { if (seen[x.pi]) return false; seen[x.pi] = 1; return true; });
-  var r = firsts.filter(function (x) { var pe = b.people[x.pi], c = pe && pe.chain && pe.chain[x.i]; return lnKinds(c ? c.res : x.res).indexOf(res) >= 0; })[0];
+  var r = firsts.filter(function (x) { var pe = b.people[x.pi], c = pe && pe.chain && pe.chain[x.i]; return lnKinds(c ? c.res : x.res, b.branch).indexOf(res) >= 0; })[0];
   if (!r) throw new Error('WRONG_BED_TYPE');
   var others = lnOccupied(store.bookings(), b.id, now.min), len = r.end - r.start;
   if (!lnUnitFree(others, b.branch, b.date, res, unit, now.min, now.min + len)) throw new Error('BED_BUSY');
@@ -1540,7 +1551,7 @@ function stAccept(b, br, req, store, now) {
   /* staff can see the seat is really free (the last guest left, nobody pressed finish): start anyway */
   if (!seat0 && req.force) { seat0 = lnSeatCands(br, b.people[0], 0, first)[0]; b.forced = true; }
   if (!seat0) throw new Error('SEAT_BUSY');
-  var unit = seat0.unit, kinds0 = lnKinds((b.people[0].chain[0] || first).res);
+  var unit = seat0.unit, kinds0 = lnKinds((b.people[0].chain[0] || first).res, br);
   b.svcStart = now.min;
   if (b.endCap) b.people.forEach(function (pe) { pe.cut = Math.max(0, now.min + lnChainMin(pe.chain) - b.endCap); });
   b.people[0].alloc[0] = Object.assign({}, first, { res: seat0.res, unit: unit });
@@ -1622,13 +1633,13 @@ function stSlip(b, br, store) {
     }), ext: +b.ext || 0 };
 }
 /* backend version: the station page warns when the Apps Script deployment is older than the page */
-var LN_BUILD = 65;
+var LN_BUILD = 68;
 /* a guest who booked ahead (LINE / phone) and whose time has come */
 function stBookedDue(b, now) { var t = +b.bookedFor || b.people[0].alloc[0].start; return b.status === 'checkedin' && (b.src === 'line' || !!b.fromPhone) && t <= now.min + 5 ? t : 0; }
 /* booked guest is here but no seat or nobody free for the first step: which running job to hurry */
 function stRush(b, br, all, staff, people, now) {
   if (b.status !== 'checkedin') return null;   /* any guest in the queue: tell staff before they tap, instead of an error after */
-  var first = b.people[0].chain[0] || b.people[0].alloc[0], kinds = lnKinds(first.res), len = first.min || (first.end - first.start), g = LN_GROUP[kinds[0]];
+  var first = b.people[0].chain[0] || b.people[0].alloc[0], kinds = lnKinds(first.res, b.branch), len = first.min || (first.end - first.start), g = LN_GROUP[kinds[0]];
   var occ = lnOccupied(all, b.id, now.min).filter(function (row) { var x = lnFind(all, row.bid); return x && x.status === 'inservice'; });
   var seatFree = !!stSeatNow(br, b, occ, now);
   var fits = function (p) { return p.role === 'both' || p.role === g; };
@@ -1808,15 +1819,21 @@ function cSignup(uid, req, store, now) {
   if (m && m.lineUserId) throw new Error('PHONE_TAKEN');
   if (byMail && byMail.lineUserId && byMail !== m) throw new Error('EMAIL_TAKEN');
   if (!m) m = byMail;   /* came to the counter with only an email */
-  else if (byMail && byMail !== m) cMergeMember(store, byMail, m);   /* phone and email were two tablet records of the same person */
+  /* the phone / email is already a member from the counter under another name: ask "is this you?" before joining the two (tickets and courses move with it) */
+  var nn = function (x) { return String(x || '').toLowerCase().replace(/^(คุณ|khun|k\.|mr\.?|mrs\.?|ms\.?|miss)\s*/, '').replace(/\s+/g, ''); };
+  if (m && !req.confirm && nn(m.name) && nn(m.name) !== nn(name)) {
+    var tix = store.tickets().filter(function (k) { return k.memberId === m.id && k.status === 'active'; }).length, visits = store.bookings().filter(function (b) { return b.memberId === m.id && (b.status === 'done' || b.status === 'finished'); }).length;
+    return { match: { name: Array.from(String(m.name).trim())[0] + '***', tickets: tix, visits: visits } };
+  }
+  if (m && byMail && byMail !== m) cMergeMember(store, byMail, m);   /* phone and email were two tablet records of the same person */
   var isNew = !m;
   if (!m) m = { id: 'M' + lnId(7), createdAt: cStamp(now), noShows: 0, source: 'line' };
   Object.assign(m, { lineUserId: uid, name: name, phone: phone, email: email, consentMarketing: req.consent ? 'TRUE' : 'FALSE', privacyAt: cStamp(now) });
   store.saveMember(m);
   if (isNew || !store.vouchers().some(function (v) { return v.memberId === m.id && v.kind === 'welcome'; }))
     store.saveVoucher({ id: 'V' + lnId(7), memberId: m.id, kind: 'welcome', addon: 'SCRUB', month: '', year: '', status: 'active', bookingId: '', createdAt: cStamp(now) });
-  store.log('', '', 'member_signup', m.id);
-  return cMe(m, store, now);
+  store.log('', '', isNew ? 'member_signup' : 'member_signup_linked', m.id);
+  var me = cMe(m, store, now); if (!isNew) me.linked = true; return me;
 }
 /* move everything of record `from` onto record `to` (same person seen twice at the tablet) */
 function cMergeMember(store, from, to) {
@@ -2535,7 +2552,7 @@ function cKioskStart(req, store, now, br, preset) {   /* preset: a ticket made h
   if (!al && pb) {
     /* booked by phone: the guest keeps the seats we promised, even if a job ran over or their hair needs a few more minutes */
     var pst = Math.max(Math.ceil(now.min / 5) * 5, pb.people[0].alloc[0].start), old = pb.people[0].alloc, m0 = pst;
-    al = [chain.map(function (c, j) { var o = old[j] || old[old.length - 1], ks = lnKinds(c.res), r = { branch: br.id, date: now.date, res: ks.indexOf(o.res) >= 0 ? o.res : ks[0], unit: ks.indexOf(o.res) >= 0 ? o.unit : 1, start: m0, end: m0 + c.min }; m0 += c.min; return r; })];
+    al = [chain.map(function (c, j) { var o = old[j] || old[old.length - 1], ks = lnKinds(c.res, br), r = { branch: br.id, date: now.date, res: ks.indexOf(o.res) >= 0 ? o.res : ks[0], unit: ks.indexOf(o.res) >= 0 ? o.unit : 1, start: m0, end: m0 + c.min }; m0 += c.min; return r; })];
     store.log('', pb.id, 'phone_seat_kept', 'no clean slot at pay time');
   }
   if (!al) throw new Error(Math.ceil(now.min / 5) * 5 + longest > LANA.CLOSE ? 'TOO_LATE' : 'FULL');

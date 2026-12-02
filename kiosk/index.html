@@ -1139,7 +1139,22 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
  "Oil massage": "精油按摩",
  "Paid · queue": "已付款 · 号码",
  "Choose who does the job": "选择服务人员",
- "Nobody free yet · guest waits in the queue": "暂时没人有空 · 客人排队等候"
+ "Nobody free yet · guest waits in the queue": "暂时没人有空 · 客人排队等候",
+ "Slip printer (Android)": "工作单打印机（安卓）",
+ "1) Install Lana Print and pair the printer in it. 2) Save above, then tap this: the app prints every accepted job of this branch.": "1) 安装 Lana Print 并在应用中配对打印机。2) 先保存上面的设置，再点此按钮：应用会自动打印本店每个已接的工作单。",
+ "Set up Lana Print for this branch": "为本店设置 Lana Print",
+ "Download Lana Print": "下载 Lana Print",
+ "Print the slip again": "再次打印工作单",
+ "Sent to the printer": "已发送到打印机",
+ "This number is already a member": "该号码已是会员",
+ "Registered at the shop as": "在店内登记的名字为",
+ " visits": " 次",
+ "visits": "次",
+ "If this is you, join them: your tickets and courses move to this LINE, under the new name \"": "如果是您本人，请合并账户：原有的券和疗程会转到这个 LINE，并使用新名字「",
+ "Yes, it's me · join": "是我 · 合并账户",
+ "Not me · change the number": "不是我 · 修改号码",
+ "Your number but not your name? Message us in the chat.": "号码是您的但名字不对？请在聊天中联系我们。",
+ "Joined. Your tickets and courses are all here": "已合并，原有的券和疗程都在这里"
 };
   function zh(s) { if (S.lang !== 'zh' || s == null) return s; s = String(s); var k = s.trim(), v = ZH[k]; if (v == null) return s; var i = s.indexOf(k); return s.slice(0, i).replace(/ +$/, '') + v + s.slice(i + k.length).replace(/^ +/, ''); }
   function t(th, en) { return S.lang === 'th' ? th : zh(en); }
@@ -1200,7 +1215,10 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
     if (k.screen === 'setup') {
       return '<div class="kcol"><h2>' + t('ตั้งค่าแท็บเล็ต (ครั้งเดียว)', 'Set up this tablet (once)') + '</h2><label class="f">' + t('รหัสแท็บเล็ต (KIOSK_KEY ที่ตั้งใน Apps Script)', 'Tablet password (KIOSK_KEY in Apps Script)') + '<input id="s-key" type="password" value="' + esc(S.key) + '"></label>' +
         '<label class="f">' + t('แท็บเล็ตนี้อยู่สาขา', 'This tablet is at') + '<select id="s-br">' + S.cfg.branches.filter(function (b) { return b.active; }).map(function (b) { return '<option value="' + b.id + '"' + (b.id === S.branch ? ' selected' : '') + '>' + esc(b.name_th) + '</option>'; }).join('') + '</select></label>' +
-        (k.err ? '<p class="err">' + esc(k.err) + '</p>' : '') + '<button class="btn block kb" data-setup>' + t('บันทึก', 'Save') + '</button></div>';
+        (k.err ? '<p class="err">' + esc(k.err) + '</p>' : '') + '<button class="btn block kb" data-setup>' + t('บันทึก', 'Save') + '</button>' +
+        (!IOS && S.key ? '<div class="ticket" style="text-align:left"><b>' + t('เครื่องปริ้นใบงาน (Android)', 'Slip printer (Android)') + '</b><span class="hint" style="display:block;margin:6px 0">' + t('1) ติดตั้งแอป Lana Print และจับคู่บลูทูธกับเครื่องปริ้นในแอป  2) บันทึกด้านบนก่อน แล้วแตะปุ่มนี้ แอปจะรับงานของสาขานี้และปริ้นเองทุกครั้งที่กดรับงาน', '1) Install Lana Print and pair the printer in it. 2) Save above, then tap this: the app prints every accepted job of this branch.') + '</span>' +
+          '<a class="btn kb ghost" style="display:block;text-align:center;text-decoration:none" href="' + esc(printSetupUrl()) + '">' + t('ตั้งค่า Lana Print ให้สาขานี้', 'Set up Lana Print for this branch') + '</a>' +
+          '<a class="linkbtn" style="display:block;text-align:center;margin-top:8px" href="' + LANA_APK + '">' + t('ดาวน์โหลดแอป Lana Print', 'Download Lana Print') + '</a></div>' : '') + '</div>';
     }
     if (k.screen === 'home') {
       return '<div class="khome"><span class="eyebrow">' + esc(nm(br)) + '</span><h1>' + t('ยินดีต้อนรับสู่ Lana', 'Welcome to Lana') + '</h1>' +
@@ -1410,7 +1428,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
   }
   function render() {
     $('app').lang = S.lang;
-    $('tlang').innerHTML = (demo || !S.key ? '' : '<a href="../station/" style="font-size:13px;color:inherit;opacity:.6;margin-right:10px;text-decoration:none">หน้ารับงาน ›</a>') + '<button data-lang="th" aria-pressed="' + (S.lang === 'th') + '">ไทย</button><button data-lang="en" aria-pressed="' + (S.lang === 'en') + '">EN</button><button data-lang="zh" aria-pressed="' + (S.lang === 'zh') + '">中文</button>';
+    $('tlang').innerHTML = (demo || !S.key ? '' : '<a href="../station/?tab=beds" style="font-size:13px;color:inherit;opacity:.6;margin-right:12px;text-decoration:none">🛏 สถานะเตียง</a><a href="../station/?tab=sched" style="font-size:13px;color:inherit;opacity:.6;margin-right:12px;text-decoration:none">📅 ตารางนัด</a><a href="../station/?tab=queue" style="font-size:13px;color:inherit;opacity:.6;margin-right:10px;text-decoration:none">หน้ารับงาน ›</a>') + '<button data-lang="th" aria-pressed="' + (S.lang === 'th') + '">ไทย</button><button data-lang="en" aria-pressed="' + (S.lang === 'en') + '">EN</button><button data-lang="zh" aria-pressed="' + (S.lang === 'zh') + '">中文</button>';
     if (!S.cfg) { $('tbody').innerHTML = '<div class="khome"><div class="spin"></div></div>'; return; }
     $('tback').style.visibility = S.k.screen === 'home' ? 'hidden' : 'visible';
     $('tname').textContent = 'Lana · ' + nm(branch(S.branch));
@@ -1470,8 +1488,13 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
   }
   /* staff confirm the card machine payment right here: tap your name, type your PIN */
   /* the therapist takes the job right here on the kiosk: tap your name (no need to open the job board) */
+  var IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var LANA_APK = 'https://github.com/lanakdl/lana/releases/download/print-app/lana-print.apk';
+  /* the Lana Print app on an Android tablet: this link hands it the server, the tablet password and the branch */
+  function printSetupUrl() { return 'intent:#Intent;action=th.lana.print.SETUP;package=th.lana.print;S.api=' + encodeURIComponent(APP.API_URL || '') + ';S.key=' + encodeURIComponent(S.key || '') + ';S.branch=' + encodeURIComponent(S.branch || '') + ';S.browser_fallback_url=' + encodeURIComponent(LANA_APK) + ';end'; }
   function acceptHtml(k) {
-    if (k.acc) return '<div class="ticket" style="width:min(520px,100%);text-align:center;margin:8px auto;background:var(--sand);border-color:var(--sand)"><b>' + t('รับงานแล้ว · ', 'Started · ') + esc(k.acc) + '</b><span class="hint">' + t('เริ่มนับเวลาแล้ว ใบงานส่งไปเครื่องปริ้น', 'Timer started, slip sent to the printer') + '</span></div>';
+    if (k.acc) return '<div class="ticket" style="width:min(520px,100%);text-align:center;margin:8px auto;background:var(--sand);border-color:var(--sand)"><b>' + t('รับงานแล้ว · ', 'Started · ') + esc(k.acc) + '</b><span class="hint">' + t('เริ่มนับเวลาแล้ว ใบงานส่งไปเครื่องปริ้น', 'Timer started, slip sent to the printer') + '</span>' +
+      '<button class="btn ghost" style="margin-top:8px" data-kreprint' + (k.reprinting ? ' disabled' : '') + '>🖨 ' + t('ปริ้นใบงานอีกครั้ง', 'Print the slip again') + '</button></div>';
     if (!k.accOpen) return '<button class="btn kb" data-kacc>' + t('หมอนวดรับงานเลย', 'Therapist: start this job') + '</button>';
     if (!k.accList) return '<div class="spin"></div>';
     var on = k.accList.filter(function (s) { return s.on; }), ppl = k.view ? k.view.people : [], step = (k.accPick || []).length;
@@ -1680,6 +1703,8 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
       if (k.accPick.length < nPpl) return render();   /* couple: pick a therapist for each guest */
       return kAccept(k);
     }
+    if (d.kreprint !== undefined) { if (k.reprinting) return; k.reprinting = true; render();
+      return stApi('sSlip', { id: k.bid, remote: true }).then(function () { k.reprinting = false; toast(t('ส่งไปเครื่องปริ้นแล้ว', 'Sent to the printer')); render(); }).catch(function (e) { k.reprinting = false; toast(errT(e)); render(); }); }
     if (d.kskipacc !== undefined) { k.skipAcc = true; k.accOpen = false; return render(); }
     if (d.kplan) { if (k.accBusy) return; var pp = d.kplan.split('|'), pi = +pp[0], si = +pp[1], who = pp[2], row = k.plan[pi], old = row[si];
       row[si] = who; if (si === 0) row.forEach(function (x, j) { if (j > 0 && (!x || x === old)) row[j] = who; });   /* first step fills the rest that were empty / the same */
