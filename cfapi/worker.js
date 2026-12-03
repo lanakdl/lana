@@ -452,7 +452,7 @@ function lnPay(bk, staff) {
       if (extras.pay) add('ของเพิ่ม: ' + extras.label, extras.pay);
       return;
     }
-    if (staff.type === 'FT') {
+    if (lnIsShare(staff)) {
       var sale = (+pe.value || prog.price) + (lnTrue(prog.hairFree) ? 0 : hair.price) + style.price + (pe.addons || []).reduce(function (s, id) { var a = lnFind(LANA.ADDONS, id); return s + (a ? a.price : 0); }, 0);
       add('10% ' + prog.name_th, sale * LANA.FT_SHARE);
     } else {
@@ -467,7 +467,7 @@ function lnPay(bk, staff) {
   if (extPaid && bk.paidDue) {
     var p0 = lnFind(LANA.PROGRAMS, bk.people[0].prog);
     var extSum = (bk.due || []).filter(function (d) { return d.kind === 'ext'; }).reduce(function (s, d) { return s + (+d.amount || 0); }, 0);
-    if (staff.type === 'FT') add('10% ต่อเวลา', extSum * LANA.FT_SHARE);
+    if (lnIsShare(staff)) add('10% ต่อเวลา', extSum * LANA.FT_SHARE);
     else add('ต่อเวลา ' + extPaid * 30 + ' นาที', extPaid * lnRate(p0).ext);
   }
   if (+bk.tip) add('ทิป', +bk.tip);
@@ -516,7 +516,7 @@ function lnPayShare(bk, staff) {
       if (owner(firstR) === staff.id) add('ตั๋วฟรีพาร์ทเนอร์ (เหมา) · ' + prog.name_th, R.partner);
       dryByOther();
       shareExtras();
-    } else if (staff.type === 'FT') {
+    } else if (lnIsShare(staff)) {
       var all = 0, me = 0; mine.forEach(function (r) { var m = Math.max(0, r.end - r.start); all += m; if (owner(r) === staff.id) me += m; });
       var sale = (+pe.value || prog.price) + (lnTrue(prog.hairFree) ? 0 : hair.price) + style.price + (pe.addons || []).reduce(function (t, id) { var x = lnFind(LANA.ADDONS, id); return t + (x ? x.price : 0); }, 0);
       if (all && me) add('10% ' + prog.name_th + ' (ทำ ' + me + ' จาก ' + all + ' นาที)', sale * LANA.FT_SHARE * me / all);
@@ -536,7 +536,7 @@ function lnPayShare(bk, staff) {
       var myExt = segs.slice(0, extN).filter(function (i) { return owner(mine.filter(function (r) { return r.i === i; })[0]) === staff.id; });
       if (myExt.length && !bk.paidDue) lines.push({ label: 'ต่อเวลา ' + myExt.length * 30 + ' นาที · รอลูกค้าจ่าย ยังไม่นับ', amount: 0, pending: true });
       if (myExt.length && bk.paidDue) {
-        if (staff.type === 'FT') add('10% ต่อเวลา', myExt.length * lnBkExtPrice(bk) * LANA.FT_SHARE);
+        if (lnIsShare(staff)) add('10% ต่อเวลา', myExt.length * lnBkExtPrice(bk) * LANA.FT_SHARE);
         else myExt.forEach(function () { add('ต่อเวลา 30 นาที', R.ext); });
       }
     }
@@ -614,6 +614,7 @@ function staffApi(req, store, now) {
   if (a === 'handoff') return store.lock(function () { return apiHandoff(me, req, store, now); });
   if (a === 'release') return store.lock(function () { return apiRelease(me, req, store, now); });
   if (a === 'move') return store.lock(function () { return apiMove(me, req, store, now); });
+  if (a === 'ot') return store.lock(function () { return apiOT(me, req, store, now); });
   if (a === 'pay') return apiPayReport(me, store, now);
   if (a === 'unlink') return store.lock(function () { me.lineUserId = ''; store.saveStaff(me); store.log(me.id, '', 'line_unlink', ''); return { ok: true }; });
   throw new Error('UNKNOWN');
@@ -704,6 +705,7 @@ function apiFeed(me, store, now) {
   return {
     jobsInApp: !!LN_PUSH.jobsInApp, todayPay: pr.today, todayJobs: todayJobs, dailyMin: pr.dailyMin, topUpToday: pr.topUpToday,
     now: now, me: apiStaffPublic(me), onShift: !!shift, shiftIn: shift ? shift.in : '',
+    ot: (function () { var t = store.shifts().filter(function (r) { return r.staffId === me.id && r.date === now.date; }).pop(); return t && t.otUntil ? { until: t.otUntil, status: t.otStatus || 'pending', min: lnOtMin(t), pay: Math.round(lnOtMin(t) * lnOtRate()) } : null; })(), otFrom: LANA.OT.from,
     waiting: shift && !mine ? waiting.map(function (b) { return apiJobView(b, store, now, false); }) : [],
     waitingCount: waiting.length,
     mine: mine ? apiJobView(mine, store, now, true) : null,
@@ -861,7 +863,7 @@ function apiFinish(me, req, store, now) {
 }
 /* guaranteed minimum per day for part-timers on days they clocked in: the shop tops their pay (without tips) up to DAILY_MIN */
 function lnTopUp(store, staff, date, fee) {
-  if (!LANA.DAILY_MIN || !staff || staff.type === 'FT') return 0;
+  if (!LANA.DAILY_MIN || !staff || lnIsShare(staff)) return 0;
   if (!store.shifts().some(function (r) { return r.staffId === staff.id && r.date === date; })) return 0;
   return Math.max(0, Math.round((LANA.DAILY_MIN - fee) * 100) / 100);
 }
@@ -874,6 +876,7 @@ function apiPayReport(me, store, now) {
     if (!held) { days[b.date] = (days[b.date] || 0) + p.total; fees[b.date] = (fees[b.date] || 0) + p.total - (p.tip || 0); }
   });
   store.shifts().forEach(function (r) { if (r.staffId === me.id && !(r.date in fees)) { fees[r.date] = 0; days[r.date] = days[r.date] || 0; } });
+  if (me.type === 'HR') store.shifts().forEach(function (r) { if (r.staffId !== me.id) return; var w = lnWage(me, r, now), m = lnWageMin(r, now); if (!w) return; days[r.date] = (days[r.date] || 0) + w; out.push({ date: r.date, q: '', prog: 'ค่าแรงรายชั่วโมง', lines: [{ label: Math.floor(m / 60) + ' ชม. ' + (m % 60) + ' นาที × ' + (+me.hourly || 50) + ' บาท/ชม.', amount: w }], total: w, held: false, status: 'done' }); });
   /* past days: top-up is final; today: shown as "so far" */
   Object.keys(fees).forEach(function (d) {
     var tu = lnTopUp(store, me, d, fees[d]);
@@ -881,7 +884,7 @@ function apiPayReport(me, store, now) {
   });
   out.sort(function (x, y) { return x.date < y.date ? 1 : -1; });
   var feeToday = fees[now.date] || 0, tuToday = lnTopUp(store, me, now.date, feeToday);
-  return { me: apiStaffPublic(me), today: days[now.date] || 0, jobs: out.slice(0, 40), byDay: days, dailyMin: me.type === 'FT' ? 0 : LANA.DAILY_MIN, topUpToday: tuToday };
+  return { me: apiStaffPublic(me), today: days[now.date] || 0, jobs: out.slice(0, 40), byDay: days, dailyMin: lnIsShare(me) ? 0 : LANA.DAILY_MIN, topUpToday: tuToday };
 }
 
 /* ===== LINE ALERTS (run every minute by a time trigger; the demo runs it on every clock step) =====
@@ -891,6 +894,34 @@ function apiPayReport(me, store, now) {
 var LN_PUSH = { FIRST: 2, WAIT: 2, WARN: 10, warnOn: true, moveOn: true, jobsInApp: false };   /* jobsInApp false: jobs are taken at the station tablet; the LINE app is for clock in/out and pay */
 /* everyone still clocked in at 22:00 (or from an earlier day) is clocked out by the system */
 var LN_AUTO_OUT = 22 * 60;
+/* overtime: staff ask in the LINE app (until when + a photo), the owner approves. Pay per minute = salary / 30 days / hours a day / 60 x mult */
+LANA.OT = { salary: 13000, days: 30, hours: 8, mult: 1.5, from: '20:00' };
+function lnOtRate() { return LANA.OT.salary / LANA.OT.days / (LANA.OT.hours * 60) * LANA.OT.mult; }
+function lnOtMin(r) {   /* from the normal end of day to the asked end, cut at the real clock-out if they left earlier */
+  if (!r || !r.otUntil) return 0;
+  var a = lnHMtoMin(LANA.OT.from), z = lnHMtoMin(r.otUntil);
+  if (r.out && r.outNote !== 'ระบบออกงานให้อัตโนมัติ') z = Math.min(z, lnHMtoMin(r.out));
+  return Math.max(0, z - a);
+}
+/* hourly staff (type HR, column hourly = baht per hour): paid for time clocked in up to the normal end of day (later time is overtime), plus the 10% share like full-time */
+function lnIsShare(s) { return !!s && (s.type === 'FT' || s.type === 'HR'); }
+function lnWageMin(r, now) {
+  var a = lnHMtoMin(r.in), cap = lnHMtoMin(LANA.OT.from), z = r.out && r.outNote !== 'ระบบออกงานให้อัตโนมัติ' ? lnHMtoMin(r.out) : (now && r.date === now.date && !r.out ? now.min : cap);
+  return Math.max(0, Math.min(z, cap) - a);
+}
+function lnWage(s, r, now) { return s && s.type === 'HR' ? Math.round(lnWageMin(r, now) * (+s.hourly || 50) / 60) : 0; }
+function lnHMtoMin(s) { var p = String(s || '').split(':'); return (+p[0] || 0) * 60 + (+p[1] || 0); }
+function apiOT(me, req, store, now) {
+  var sh = store.shifts().filter(function (r) { return r.staffId === me.id && r.date === now.date; }).pop();
+  if (!sh) throw new Error('CLOCK_IN_FIRST');
+  var until = String(req.until || ''); if (!/^\d{1,2}:\d{2}$/.test(until) || lnHMtoMin(until) <= lnHMtoMin(LANA.OT.from) || lnHMtoMin(until) > 24 * 60) throw new Error('BAD_FORM');
+  if (!req.photo) throw new Error('NEED_PHOTO');
+  var ph = ''; try { ph = store.savePhoto ? store.savePhoto(String(req.photo), now.date + '_OT_' + me.name + '_' + me.id + '.jpg') || '' : ''; } catch (e) {}
+  sh.otUntil = until; sh.otNote = String(req.note || '').slice(0, 120); sh.otPhoto = ph; sh.otStatus = 'pending'; sh.otAt = lnHM(now.min); sh.otBy = '';
+  if (sh.out && sh.outNote === 'ระบบออกงานให้อัตโนมัติ') { sh.out = ''; sh.outNote = ''; }   /* still here: undo the system clock-out */
+  store.updateShift(sh); store.log(me.id, '', 'ot_request', now.date + ' -> ' + until);
+  return apiFeed(me, store, now);
+}
 function lnAutoClockOut(store, now) {
   var n = 0;
   store.shifts().forEach(function (r) {
@@ -975,7 +1006,7 @@ function lnReports(store) {
       var s = lnFind(staff, sid);
       if (s) {
         var p = lnPayShare(b, s), tip = p.tip || 0, k = b.date + '|' + s.id;
-        var P = pay[k] = pay[k] || { date: b.date, branch: b.branch, staffId: s.id, name: s.name, type: s.type === 'FT' ? 'ประจำ' : 'พาร์ทไทม์', jobs: 0, fee: 0, tips: 0, held: 0, early: 0, waiting: 0 };
+        var P = pay[k] = pay[k] || { date: b.date, branch: b.branch, staffId: s.id, name: s.name, type: s.type === 'FT' ? 'ประจำ' : s.type === 'HR' ? 'รายชั่วโมง' : 'พาร์ทไทม์', jobs: 0, fee: 0, tips: 0, held: 0, early: 0, waiting: 0 };
         P.jobs++;
         if (b.flagged) P.held += p.total; else { P.fee += p.total - tip; P.tips += tip; d.payroll += p.total; }
         if (b.earlyByStaff) P.early++;
@@ -995,8 +1026,9 @@ function lnReports(store) {
     else if (o.kind === 'checkout') { var tip = items(o).reduce(function (t, it) { return t + (it && it.en === 'Tip' ? +it.amount || 0 : 0); }, 0); d.tips += tip; d.sExtra += +o.amount - tip; }
   });
   /* daily guarantee for part-timers who clocked in (also on days with no job) */
-  store.shifts().forEach(function (r) { var s = lnFind(staff, r.staffId), k = r.date + '|' + r.staffId; if (!s || s.type === 'FT' || pay[k]) return;
-    pay[k] = { date: r.date, branch: s.branch, staffId: s.id, name: s.name, type: 'พาร์ทไทม์', jobs: 0, fee: 0, tips: 0, held: 0, early: 0, waiting: 0 }; });
+  store.shifts().forEach(function (r) { var s = lnFind(staff, r.staffId), k = r.date + '|' + r.staffId; if (!s || s.type === 'FT') return;
+    if (!pay[k]) pay[k] = { date: r.date, branch: s.branch, staffId: s.id, name: s.name, type: s.type === 'HR' ? 'รายชั่วโมง' : 'พาร์ทไทม์', jobs: 0, fee: 0, tips: 0, held: 0, early: 0, waiting: 0 };
+    var w = lnWage(s, r); if (w) { pay[k].wage = (pay[k].wage || 0) + w; pay[k].fee += w; D(r.date, s.branch).payroll += w; } });
   Object.keys(pay).forEach(function (k) { var P = pay[k], s = lnFind(staff, P.staffId), tu = lnTopUp(store, s, P.date, P.fee);
     P.topup = tu; if (tu) { P.fee += tu; D(P.date, P.branch).payroll += tu; } });
   var dl = Object.keys(days).map(function (k) { return days[k]; }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : a.branch < b.branch ? -1 : 1; });
@@ -1043,13 +1075,55 @@ function ownerApi(req, store, now) {
     sum.payroll = Math.round(sum.payroll);
     return { month: mon, sum: sum, prevSales: prevSales, days: Object.keys(days).sort().map(function (d) { return { date: d, sales: days[d] }; }) };
   }
+  /* cash drawer: every cash payment goes in, each pick-up by the owner (an order row kind 'cashout') comes out */
+  if (req.action === 'oCash' || req.action === 'oCashOut') {
+    if (req.action === 'oCashOut') {
+      var cbr = lnFind(store.branches(), String(req.branch || '')), camt = Math.round(+req.amount || 0);
+      if (!cbr || !(camt > 0)) throw new Error('BAD_FORM');
+      store.saveOrder({ id: 'C' + lnId(9), memberId: '', kind: 'cashout', amount: camt, status: 'cashout', prog: '', count: 1, bookingId: '', beamId: '', beamUrl: '', items: '[]', label: String(req.note || 'เก็บเงินสดจากตู้').slice(0, 80), createdAt: now.date + ' ' + lnHM(now.min), paidAt: now.date + ' ' + lnHM(now.min), method: 'cash', paidBy: 'owner', branch: cbr.id });
+      store.log('owner', '', 'cash_out', cbr.id + ' ' + camt);
+    }
+    var allO = store.orders(), cashBr = store.branches().filter(function (b) { return lnTrue(b.active) || allO.some(function (o) { return o.method === 'cash' && brOf(o) === b.id; }); });
+    return { branches: cashBr.filter(function (b) { return br === 'ALL' || b.id === br; }).map(function (b) {
+      var ins = allO.filter(function (o) { return o.status === 'paid' && o.method === 'cash' && brOf(o) === b.id; }), outs = allO.filter(function (o) { return o.kind === 'cashout' && o.branch === b.id; });
+      var last = outs.reduce(function (m, o) { return String(o.paidAt) > m ? String(o.paidAt) : m; }, '');
+      var inSum = ins.reduce(function (t, o) { return t + (+o.amount || 0); }, 0), outSum = outs.reduce(function (t, o) { return t + (+o.amount || 0); }, 0);
+      var days = {}; ins.forEach(function (o) { if (String(o.paidAt) <= last) return; var d = String(o.paidAt).slice(0, 10); days[d] = days[d] || { date: d, amount: 0, bills: 0, tips: 0 }; days[d].amount += +o.amount || 0; days[d].tips += tipOf(o); days[d].bills++; });
+      return { id: b.id, name: b.name_th || b.id, balance: inSum - outSum, since: last, days: Object.keys(days).sort().reverse().map(function (k) { return days[k]; }),
+        outs: outs.sort(function (x, y) { return String(x.paidAt) < String(y.paidAt) ? 1 : -1; }).slice(0, 12).map(function (o) { return { at: String(o.paidAt), amount: +o.amount, note: o.label || '' }; }) };
+    }) };
+  }
+  if (req.action === 'oOT' || req.action === 'oOTSet') {   /* overtime asked in the LINE app: approve or turn down, and what it costs */
+    if (req.action === 'oOTSet') {
+      var tk = String(req.k || ''), tsh = store.shifts().filter(function (r) { return r.staffId + '|' + r.date + '|' + r.in === tk; })[0];
+      if (!tsh || !tsh.otUntil) throw new Error('NOT_FOUND');
+      tsh.otStatus = req.ok ? 'ok' : 'no'; tsh.otBy = 'owner'; store.updateShift(tsh); store.log('owner', '', 'ot_' + tsh.otStatus, tk);
+    }
+    var of = String(req.from || now.date.slice(0, 7) + '-01'), ot = String(req.to || now.date), rate = lnOtRate();
+    var list = store.shifts().filter(function (r) { var s = lnFind(staff, r.staffId); return r.otUntil && r.date >= of && r.date <= ot && s && inBr(s.branch); }).map(function (r) {
+      var s = lnFind(staff, r.staffId), m = lnOtMin(r), p = String(r.otPhoto || '');
+      return { k: r.staffId + '|' + r.date + '|' + r.in, name: s.name, branch: s.branch, date: r.date, inAt: r.in, out: r.out || '', auto: r.outNote === 'ระบบออกงานให้อัตโนมัติ', until: r.otUntil, note: r.otNote || '', status: r.otStatus || 'pending', min: m, pay: Math.round(m * rate),
+        photo: /^https?:/i.test(p) ? p : p && store.photoUrl ? store.photoUrl(p) : '' };
+    }).sort(function (x, y) { return x.date < y.date ? 1 : -1; });
+    var per = {}; list.forEach(function (x) { if (x.status !== 'ok') return; var q = per[x.name] = per[x.name] || { name: x.name, days: 0, min: 0, pay: 0 }; q.days++; q.min += x.min; q.pay += x.pay; });
+    return { from: of, to: ot, rate: Math.round(rate * 100) / 100, rule: LANA.OT, list: list, per: Object.keys(per).map(function (k) { return per[k]; }) };
+  }
+  if (req.action === 'oVoid') {   /* owner removes a test / wrong sale: the order and its visit leave every report and the staff pay */
+    var vo = lnFind(store.orders(), String(req.id || ''));
+    if (!vo || vo.status !== 'paid') throw new Error('NOT_FOUND');
+    vo.status = 'void'; vo.voidAt = now.date + ' ' + lnHM(now.min); store.saveOrder(vo);
+    var vb = vo.bookingId ? lnFind(bks, vo.bookingId) : null;
+    if (vb && (vo.kind === 'walkin' || vo.kind === 'book')) { vb.status = 'void'; store.saveBooking(vb); }
+    store.log('owner', vo.bookingId || '', 'order_void', vo.id + ' ' + vo.kind + ' ' + vo.amount);
+    return { ok: true };
+  }
   if (req.action === 'oDay') {
     var date = String(req.date || now.date), rows = [], paidVisit = {};
     paid.forEach(function (o) {
       if (String(o.paidAt).slice(0, 10) !== date) return;
       var b = o.bookingId ? lnFind(bks, o.bookingId) : null, tip = tipOf(o);
       if (b && (o.kind === 'walkin' || o.kind === 'book')) paidVisit[b.id] = 1;
-      rows.push({ time: String(o.paidAt).slice(11, 16), name: who(o, b), what: what(o, b), kind: KIND[o.kind] || o.kind, branch: brOf(o), amount: +o.amount - tip, tip: tip, q: b ? b.q || '' : '', pay: o.kind === 'refund' ? 'คืนเงิน' : PAYM[o.method] || 'Beam', by: o.paidBy ? ((lnFind(staff, o.paidBy) || {}).name || o.paidBy) : '' });
+      rows.push({ id: o.id, time: String(o.paidAt).slice(11, 16), name: who(o, b), what: what(o, b), kind: KIND[o.kind] || o.kind, branch: brOf(o), amount: +o.amount - tip, tip: tip, q: b ? b.q || '' : '', pay: o.kind === 'refund' ? 'คืนเงิน' : PAYM[o.method] || 'Beam', by: o.paidBy ? ((lnFind(staff, o.paidBy) || {}).name || o.paidBy) : '' });
     });
     /* visits paid earlier with a course ticket: no money today, listed so the day is complete */
     bks.forEach(function (b) {
@@ -1099,7 +1173,7 @@ function ownerApi(req, store, now) {
       ids.forEach(function (sid) {
         var s = lnFind(staff, sid); if (!s) return;
         var p = lnPayShare(b, s), tip = p.tip || 0, fee = Math.round((p.total - tip) * 100) / 100, held = !!b.flagged;
-        var P = people[s.id] = people[s.id] || { id: s.id, name: s.name, type: s.type === 'FT' ? 'ประจำ' : 'พาร์ทไทม์', jobs: 0, fee: 0, tips: 0, held: 0 };
+        var P = people[s.id] = people[s.id] || { id: s.id, name: s.name, type: s.type === 'FT' ? 'ประจำ' : s.type === 'HR' ? 'รายชั่วโมง' : 'พาร์ทไทม์', jobs: 0, fee: 0, tips: 0, held: 0 };
         P.jobs++; if (held) P.held += p.total; else { P.fee += fee; P.tips += tip; }
         var STEP = { thai: 'นวด', wash: 'สระ', dry: 'ได', chair: 'นวด' }, did = [];
         (b.live || []).forEach(function (r) { if (r.staffId === sid && did.indexOf(STEP[r.res]) < 0) did.push(STEP[r.res]); });
@@ -1112,12 +1186,19 @@ function ownerApi(req, store, now) {
     var dayFee = {};
     list.forEach(function (x) { if (!x.held) { var k = x.date + '|' + x.sid; dayFee[k] = (dayFee[k] || 0) + x.fee; } });
     store.shifts().forEach(function (r) {
-      var s = lnFind(staff, r.staffId); if (!s || s.type === 'FT' || !inBr(s.branch) || r.date < from || r.date > to || r.date >= now.date) return;
+      var s = lnFind(staff, r.staffId); if (!s || lnIsShare(s) || !inBr(s.branch) || r.date < from || r.date > to || r.date >= now.date) return;
       var k = r.date + '|' + s.id; if (dayFee[k] === -1) return;
       var tu = lnTopUp(store, s, r.date, dayFee[k] || 0); dayFee[k] = -1; if (!tu) return;
       var P = people[s.id] = people[s.id] || { id: s.id, name: s.name, type: 'พาร์ทไทม์', jobs: 0, fee: 0, tips: 0, held: 0 };
       P.fee += tu; P.topup = (P.topup || 0) + tu;
       list.push({ date: r.date, time: '22:00', q: '', what: 'ประกันค่ามือขั้นต่ำ ' + LANA.DAILY_MIN + ' (ร้านเติมให้ครบ)', steps: '', shared: 1, name: s.name, sid: s.id, fee: tu, tip: 0, held: false, waiting: false, early: false, topup: true, lines: [] });
+    });
+    store.shifts().forEach(function (r) {   /* hourly staff: time clocked in */
+      var s = lnFind(staff, r.staffId); if (!s || s.type !== 'HR' || !inBr(s.branch) || r.date < from || r.date > to) return;
+      var w = lnWage(s, r, now), m = lnWageMin(r, now); if (!w) return;
+      var P = people[s.id] = people[s.id] || { id: s.id, name: s.name, type: 'รายชั่วโมง', jobs: 0, fee: 0, tips: 0, held: 0 };
+      P.fee += w; P.wage = (P.wage || 0) + w;
+      list.push({ date: r.date, time: r.in, q: '', what: 'ค่าแรงรายชั่วโมง ' + Math.floor(m / 60) + ' ชม. ' + (m % 60) + ' นาที × ' + (+s.hourly || 50), steps: '', shared: 1, name: s.name, sid: s.id, fee: w, tip: 0, held: false, waiting: false, early: false, lines: [] });
     });
     list.sort(function (a, b) { return a.date === b.date ? (a.time < b.time ? -1 : 1) : a.date < b.date ? -1 : 1; });
     var ppl = Object.keys(people).map(function (k) { var x = people[k]; x.fee = Math.round(x.fee); x.total = Math.round(x.fee + x.tips); return x; }).sort(function (a, b) { return b.total - a.total; });
@@ -1376,7 +1457,7 @@ function stationApi(req, store, now) {
       if (bst === 'PAID') { cFulfil(store, po, now); return { paidBy: 'beam', board: stBoard(br, store, now) }; }
       try { if (po.beamId) store.beamDisable(po.beamId); } catch (e) {}
       var pb0 = po.bookingId ? lnFind(store.bookings(), po.bookingId) : null;
-      po.status = 'pending'; po.method = 'card';   /* cashless shop: the counter takes cards only */ po.paidBy = payer.id; store.saveOrder(po);
+      po.status = 'pending'; po.method = req.method === 'cash' ? 'cash' : 'card';   /* the counter takes card or cash (cash goes into the branch drawer) */ po.paidBy = payer.id; store.saveOrder(po);
       cFulfil(store, po, now);
       store.log(payer.id, po.bookingId || '', 'paid_' + po.method, po.id + ' ' + po.amount);
       var pbk = po.bookingId ? lnFind(store.bookings(), po.bookingId) : null;
@@ -1634,7 +1715,7 @@ function stSlip(b, br, store) {
     }), ext: +b.ext || 0 };
 }
 /* backend version: the station page warns when the Apps Script deployment is older than the page */
-var LN_BUILD = 69;
+var LN_BUILD = 73;
 /* a guest who booked ahead (LINE / phone) and whose time has come */
 function stBookedDue(b, now) { var t = +b.bookedFor || b.people[0].alloc[0].start; return b.status === 'checkedin' && (b.src === 'line' || !!b.fromPhone) && t <= now.min + 5 ? t : 0; }
 /* booked guest is here but no seat or nobody free for the first step: which running job to hurry */
@@ -2663,6 +2744,7 @@ function cfApplyConfig(T) {
   if (c.extraShare !== undefined && c.extraShare !== '') LANA.EXTRA_SHARE = +c.extraShare;
   if (c.dailyMin !== undefined && c.dailyMin !== '') LANA.DAILY_MIN = +c.dailyMin;
   if (c.ftShare) LANA.FT_SHARE = +c.ftShare;
+  if (c.otSalary) LANA.OT.salary = +c.otSalary; if (c.otHours) LANA.OT.hours = +c.otHours; if (c.otMult) LANA.OT.mult = +c.otMult; if (c.otFrom) LANA.OT.from = String(c.otFrom);
   if (c.pushFirst) LN_PUSH.FIRST = +c.pushFirst;
   if (c.pushWait) LN_PUSH.WAIT = +c.pushWait;
   if (c.pushWarn) LN_PUSH.warnOn = String(c.pushWarn).toUpperCase() !== 'FALSE';
