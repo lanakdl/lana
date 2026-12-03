@@ -1227,7 +1227,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
         '<button class="kbig small" data-k="partner"><b>' + t('ลูกค้ามาจากคลินิกพาร์ทเนอร์', 'Guest from a partner clinic') + '</b><span>' + t('พนักงานกรอกให้ · ถ่ายรูปคูปองหรือบิล', 'Staff fill this in · photo of the coupon or bill') + '</span></button>' +
         '<button class="kbig small" data-k="shop"><b>' + t('ขายของฝาก · สต็อก', 'Gift shop · stock') + '</b><span>' + t('สำหรับพนักงาน', 'Staff only') + '</span></button>' +
         '<button class="kbig small" data-k="out"><b>' + t('จ่ายและให้ดาวก่อนกลับ', 'Pay & rate before you leave') + '</b><span>' + t('แตะหมายเลขคิวของคุณ', 'Tap your queue number') + '</span></button>' +
-        '<p class="hint">' + t('ไม่ต้องแอด LINE · ร้านไม่รับเงินสด จ่ายด้วย QR หรือบัตร', 'No LINE needed · cashless: QR or card') + '</p><button class="linkbtn" data-k="setup">' + t('ตั้งค่า (พนักงาน)', 'Settings (staff)') + '</button></div>';
+        '<p class="hint">' + t('ไม่ต้องแอด LINE · จ่ายด้วย QR บัตร หรือเงินสด', 'No LINE needed · pay by QR, card or cash') + '</p><button class="linkbtn" data-k="setup">' + t('ตั้งค่า (พนักงาน)', 'Settings (staff)') + '</button></div>';
     }
     if (k.screen === 'phone' && k.mode === 'email') return '<div class="kcol"><h2>' + t('อีเมลที่ใช้จองหรือสมัคร', 'Your email') + '</h2>' + idTabs() + '<input id="k-em" type="email" inputmode="email" placeholder="you@example.com" value="' + esc(k.email || '') + '" style="font-size:20px;padding:14px">' + (k.err ? '<p class="err">' + esc(k.err) + '</p>' : '') + '<button class="btn block kb" data-kemail>' + t('ถัดไป', 'Next') + '</button><p class="hint">' + t('นักท่องเที่ยวที่ไม่รู้เบอร์ซิม ใช้อีเมลได้เลย', 'Not sure of your SIM number? Use your email.') + '</p></div>';
     if (k.screen === 'phone') return '<div class="kcol"><h2>' + t('เบอร์โทรที่ใช้จองหรือสมัคร', 'Your phone number') + '</h2>' + idTabs() + keypad(k.val || '', k.intl ? t('รหัสประเทศ + เบอร์ เช่น 4479…', 'Country code + number, e.g. 4479…') : '08x-xxx-xxxx', true) + (k.err ? '<p class="err">' + esc(k.err) + '</p>' : '') + '</div>';
@@ -1288,11 +1288,11 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
     if (k.screen === 'paychoice') { var pr = k.r || {};
       return '<div class="khome"><span class="eyebrow">' + esc(k.label || '') + '</span><h1>' + t('ยอดชำระ ', 'Total ') + '฿' + Number(pr.amount || 0).toLocaleString('en-US') + '</h1><p class="hint">' + t('เลือกวิธีจ่าย', 'How would you like to pay?') + '</p>' +
         '<button class="btn kb" data-paybeam>' + t('สแกน QR / บัตร (จ่ายบนจอนี้)', 'QR / card on this screen') + '</button>' +
-        '<button class="btn kb ghost" data-paycounter="' + esc(pr.orderId) + '">' + t('รูดบัตรที่เคาน์เตอร์ (เครื่องรูด)', 'Card machine at the counter') + '</button>' +
+        '<button class="btn kb ghost" data-paycounter="' + esc(pr.orderId) + '">' + t('จ่ายที่เคาน์เตอร์ (บัตร / เงินสด)', 'Pay at the counter (card / cash)') + '</button>' +
         '<button class="btn ghost" data-paycancelk="' + esc(pr.orderId) + '">' + t('ยกเลิก', 'Cancel') + '</button></div>'; }
     if (k.screen === 'counter') return '<div class="khome"><span class="eyebrow">' + t('จ่ายที่เคาน์เตอร์', 'Pay at the counter') + '</span><h1>฿' + Number(k.amount || 0).toLocaleString('en-US') + '</h1>' +
-      '<p class="hint" style="font-size:20px">' + (k.shop ? t('รูดบัตรที่เครื่องรูด แล้วพนักงานกดยืนยันด้านล่าง', 'Take the card on the machine, then confirm below') : t('กรุณารูดบัตรกับพนักงานที่เคาน์เตอร์ (ร้านไม่รับเงินสด)<br>จ่ายแล้วหน้าจอนี้จะขึ้นเลขคิวให้เอง', 'Please pay by card with our staff at the counter (cashless shop).<br>Your queue number appears here once paid.')) + '</p>' +
-      (k.cp ? cardPayHtml(k) : '<div class="spin"></div><button class="btn kb" data-kcard>' + t('พนักงาน: รูดบัตรเสร็จแล้ว กดยืนยันที่นี่', 'Staff: card paid, confirm here') + '</button>') +
+      '<p class="hint" style="font-size:20px">' + (k.shop ? t('รับบัตรหรือเงินสด แล้วพนักงานกดยืนยันด้านล่าง', 'Take card or cash, then confirm below') : t('จ่ายด้วยบัตรหรือเงินสดกับพนักงานที่เคาน์เตอร์<br>จ่ายแล้วหน้าจอนี้จะขึ้นเลขคิวให้เอง', 'Please pay by card or cash with our staff at the counter.<br>Your queue number appears here once paid.')) + '</p>' +
+      (k.cp ? cardPayHtml(k) : '<div class="spin"></div><button class="btn kb" data-kcard="card">💳 ' + t('พนักงาน: รูดบัตรเสร็จแล้ว', 'Staff: card paid') + '</button><button class="btn kb" data-kcard="cash">💵 ' + t('พนักงาน: รับเงินสดแล้ว', 'Staff: cash received') + '</button>') +
       '<button class="btn ghost" data-paycancelk="' + esc(k.id) + '">' + t('ยกเลิก', 'Cancel') + '</button></div>';
     return '';
   }
@@ -1563,9 +1563,9 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
   }
   function cardPayHtml(k) {
     var cp = k.cp;
-    if (!cp.staff) return '<div class="ticket" style="width:min(560px,100%)"><b>' + t('ใครรูดบัตร (แตะชื่อตัวเอง)', 'Who took the card? (tap your name)') + '</b>' + (cp.list ? '<div class="chips" style="justify-content:center;margin-top:10px">' + cp.list.filter(function (s) { return s.pin !== false; }).map(function (s) { return '<button class="opt" style="min-width:120px" data-kcpstaff="' + esc(s.id) + '"><span class="t" style="text-align:center">' + esc(s.name) + '</span>' + (s.on ? '' : '<span class="s" style="text-align:center">' + t('ยังไม่เข้างาน', 'off shift') + '</span>') + '</button>'; }).join('') + '</div>' : '<div class="spin"></div>') + '</div>';
+    if (!cp.staff) return '<div class="ticket" style="width:min(560px,100%)"><b>' + (cp.method === 'cash' ? t('💵 รับเงินสด ฿', '💵 Cash ฿') + Number(k.amount || 0).toLocaleString('en-US') + t(' · ใครรับเงิน (แตะชื่อตัวเอง)', ' · who took it? (tap your name)') : t('ใครรูดบัตร (แตะชื่อตัวเอง)', 'Who took the card? (tap your name)')) + '</b>' + (cp.list ? '<div class="chips" style="justify-content:center;margin-top:10px">' + cp.list.filter(function (s) { return s.pin !== false; }).map(function (s) { return '<button class="opt" style="min-width:120px" data-kcpstaff="' + esc(s.id) + '"><span class="t" style="text-align:center">' + esc(s.name) + '</span>' + (s.on ? '' : '<span class="s" style="text-align:center">' + t('ยังไม่เข้างาน', 'off shift') + '</span>') + '</button>'; }).join('') + '</div>' : '<div class="spin"></div>') + '</div>';
     var nm0 = (cp.list || []).filter(function (s) { return s.id === cp.staff; })[0] || {};
-    return '<div class="ticket" style="width:min(420px,100%);text-align:center"><b>' + esc(nm0.name || '') + t(' · ใส่ PIN', ' · enter PIN') + '</b><div style="font-size:34px;letter-spacing:12px;margin:6px 0">' + '●●●●'.slice(0, cp.pin.length) + '<span style="opacity:.25">' + '●●●●'.slice(cp.pin.length) + '</span></div>' +
+    return '<div class="ticket" style="width:min(420px,100%);text-align:center"><b>' + (cp.method === 'cash' ? '💵 ' + t('เงินสด ฿', 'Cash ฿') + Number(k.amount || 0).toLocaleString('en-US') + ' · ' : '💳 ') + esc(nm0.name || '') + t(' · ใส่ PIN', ' · enter PIN') + '</b><div style="font-size:34px;letter-spacing:12px;margin:6px 0">' + '●●●●'.slice(0, cp.pin.length) + '<span style="opacity:.25">' + '●●●●'.slice(cp.pin.length) + '</span></div>' +
       (cp.busy ? '<div class="spin"></div>' : '<div class="keys">' + ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'DEL', '0', 'BACK'].map(function (x) { return '<button class="key" data-kcppin="' + x + '">' + (x === 'DEL' ? t('ลบ', 'Del') : x === 'BACK' ? '‹' : x) + '</button>'; }).join('') + '</div>') + (cp.err ? '<p class="err">' + esc(cp.err) + '</p>' : '') + '</div>';
   }
   function stApi(action, data) { return api(action, data); }   /* same one-tap guard and spinner as everything else */
@@ -1577,7 +1577,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
     if (cp.pin.length < 4) return render();
     cp.busy = true; render();
     var id = k.id, label = k.label;
-    stApi('sCounterPay', { id: id, staffId: cp.staff, pin: cp.pin, method: 'card', lite: true }).then(function (r) {
+    stApi('sCounterPay', { id: id, staffId: cp.staff, pin: cp.pin, method: cp.method === 'cash' ? 'cash' : 'card', lite: true }).then(function (r) {
       if (r.kind === 'checkout' || r.kind === 'shop') return paidDone(r.kind);
       if (r.vkey) return go('queue', { q: r.q, vkey: r.vkey, label: label, bid: r.bookingId, view: r.booking || undefined });
       return api('order', { id: id }).then(function (o) { if (o.kind === 'checkout' || o.kind === 'shop') return paidDone(o.kind); go('queue', { q: o.q, vkey: o.vkey, label: label, bid: o.bookingId }); });   /* older backend */
@@ -1712,7 +1712,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
     if (d.kplango !== undefined) { if (k.accBusy || !k.plan || !k.plan.every(function (r) { return r.every(Boolean); })) return; return kAcceptPlan(k); }
     if (d.kplanforce !== undefined) return kAcceptPlan(k, true);
     if (d.kaccforce !== undefined) { k.accPick = k.accForcePick || []; return kAccept(k, true); }
-    if (d.kcard !== undefined) { k.cp = { staff: '', pin: '', list: null }; render(); return api('kStaff', {}).then(function (r) { if (k.cp) { k.cp.list = r.staff; render(); } }).catch(function (e) { k.cp = null; toast(errT(e)); render(); }); }
+    if (d.kcard !== undefined) { k.cp = { staff: '', pin: '', list: null, method: d.kcard === 'cash' ? 'cash' : 'card' }; render(); return api('kStaff', {}).then(function (r) { if (k.cp) { k.cp.list = r.staff; render(); } }).catch(function (e) { k.cp = null; toast(errT(e)); render(); }); }
     if (d.kcpstaff) { k.cp.staff = d.kcpstaff; k.cp.pin = ''; return render(); }
     if (d.kcppin) return cardPin(d.kcppin);
     if (d.lang) { S.lang = d.lang; return render(); }
