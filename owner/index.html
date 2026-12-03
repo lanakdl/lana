@@ -431,7 +431,8 @@ tr.late td { background: color-mix(in srgb, #a4502f 8%, var(--card)); }
     }).catch(function (e) { S.busy = false; if (String(e.message) === 'OWNER_KEY') { S.key = ''; S.err = errT(e); try { localStorage.removeItem('lana-owner-key'); } catch (x) {} } else S.err = errT(e); render(); });
   }
   function loadPerson() { S.busy = true; render(); return api('oPerson', { id: S.person, from: S.pf, to: S.pt }).then(function (r) { S.pp = r; S.busy = false; S.err = ''; render(); }).catch(function (e) { S.busy = false; S.err = errT(e); render(); }); }
-  function loadPay() { if (S.person) return loadPerson(); S.busy = true; render(); return api('oPay', { from: S.pf, to: S.pt }).then(function (p) { S.p = p; S.busy = false; S.err = ''; render(); }).catch(function (e) { S.busy = false; S.err = errT(e); render(); }); }
+  function loadShop() { S.busy = true; render(); return api('oShop', { from: S.pf, to: S.pt }).then(function (r) { S.sh = r; S.busy = false; S.err = ''; render(); }).catch(function (e) { S.busy = false; S.err = errT(e); render(); }); }
+  function loadPay() { if (S.tab === 'shop') return loadShop(); if (S.tab === 'ot') return loadOT(); if (S.person) return loadPerson(); S.busy = true; render(); return api('oPay', { from: S.pf, to: S.pt }).then(function (p) { S.p = p; S.busy = false; S.err = ''; render(); }).catch(function (e) { S.busy = false; S.err = errT(e); render(); }); }
   function loadAll() { S.busy = true; render(); return Promise.all([api('oMonth', { month: S.month }), api('oDay', { date: S.date }), api('oPay', { from: S.pf, to: S.pt })]).then(function (r) { S.m = r[0]; S.d = r[1]; S.p = r[2]; S.busy = false; S.err = ''; render(); }).catch(function (e) { S.busy = false; S.err = errT(e); render(); }); }
   function loadMonth() { S.busy = true; render(); return api('oMonth', { month: S.month }).then(function (m) { S.m = m; S.busy = false; render(); }).catch(function (e) { S.busy = false; S.err = errT(e); render(); }); }
   function loadDay() { S.busy = true; render(); return api('oDay', { date: S.date }).then(function (d) { S.d = d; S.busy = false; render(); }).catch(function (e) { S.busy = false; S.err = errT(e); render(); }); }
@@ -452,8 +453,11 @@ tr.late td { background: color-mix(in srgb, #a4502f 8%, var(--card)); }
     var bars = '', n = daysIn(S.month);
     for (var i = 1; i <= n; i++) { var key = S.month + '-' + (i < 10 ? '0' : '') + i, v = dm[key] || 0;
       bars += '<button title="' + i + ' · ' + baht(v) + '" data-day="' + key + '" class="' + (v ? 'has' : '') + (key === S.date ? ' sel' : '') + '" style="height:' + Math.max(4, Math.round(v / max * 100)) + '%" aria-label="วันที่ ' + i + ' ยอด ' + baht(v) + '"></button>'; }
-    var head = '<div class="top"><div class="brand"><b>Lana</b><span>' + (S.tab === 'pay' ? 'ค่ามือพนักงาน' : 'สรุปยอดขาย') + (demo ? ' · ข้อมูลตัวอย่าง' : '') + '</span></div><select id="br" aria-label="สาขา">' + brOpts + '</select></div>' +
-      '<div class="tabs" role="tablist"><button role="tab" data-tab="sales" aria-selected="' + (S.tab === 'sales') + '">ยอดขาย</button><button role="tab" data-tab="pay" aria-selected="' + (S.tab === 'pay') + '">ค่ามือ</button></div>';
+    var head = '<div class="top"><div class="brand"><b>Lana</b><span>' + (S.tab === 'pay' ? 'ค่ามือพนักงาน' : S.tab === 'shop' ? 'ของฝาก · สต็อก' : S.tab === 'cash' ? 'เงินสดในตู้' : S.tab === 'ot' ? 'โอทีพนักงาน' : 'สรุปยอดขาย') + (demo ? ' · ข้อมูลตัวอย่าง' : '') + '</span></div><select id="br" aria-label="สาขา">' + brOpts + '</select></div>' +
+      '<div class="tabs" role="tablist"><button role="tab" data-tab="sales" aria-selected="' + (S.tab === 'sales') + '">ยอดขาย</button><button role="tab" data-tab="pay" aria-selected="' + (S.tab === 'pay') + '">ค่ามือ</button><button role="tab" data-tab="shop" aria-selected="' + (S.tab === 'shop') + '">ของฝาก</button><button role="tab" data-tab="cash" aria-selected="' + (S.tab === 'cash') + '">เงินสด</button><button role="tab" data-tab="ot" aria-selected="' + (S.tab === 'ot') + '">โอที</button></div>';
+    if (S.tab === 'ot') { app.innerHTML = '<div class="' + (S.busy ? 'load' : '') + '">' + head + otHtml() + (S.err ? '<p class="err">' + esc(S.err) + '</p>' : '') + '</div>'; $('br').value = S.branch; if (!S.ot && !S.busy && !S.err) loadOT(); return; }
+    if (S.tab === 'cash') { app.innerHTML = '<div class="' + (S.busy ? 'load' : '') + '">' + head + cashHtml() + (S.err ? '<p class="err">' + esc(S.err) + '</p>' : '') + '</div>'; $('br').value = S.branch; if (!S.cash && !S.busy && !S.err) loadCash(); return; }
+    if (S.tab === 'shop') { app.innerHTML = '<div class="' + (S.busy ? 'load' : '') + '">' + head + shopHtml() + (S.err ? '<p class="err">' + esc(S.err) + '</p>' : '') + '</div>'; $('br').value = S.branch; if (!S.sh && !S.busy && !S.err) loadShop(); return; }
     if (S.tab === 'pay') { app.innerHTML = '<div class="' + (S.busy ? 'load' : '') + '">' + head + (S.person && S.pp ? personHtml() : payHtml()) + (S.err ? '<p class="err">' + esc(S.err) + '</p>' : '') + '</div>'; $('br').value = S.branch; return; }
     var h = '<div class="' + (S.busy ? 'load' : '') + '">' + head +
       '<section class="hero"><div class="pick"><button id="mprev" aria-label="เดือนก่อน">‹</button><b>' + monthTh(S.month) + '</b><button id="mnext" aria-label="เดือนถัดไป"' + (S.month >= nowM ? ' disabled' : '') + '>›</button></div>' +
@@ -468,7 +472,8 @@ tr.late td { background: color-mix(in srgb, #a4502f 8%, var(--card)); }
       h += '<div class="tbl"><table><thead><tr><th class="hide">เวลา</th><th>ชื่อ</th><th>รายการ</th>' + (showBr ? '<th class="hide">สาขา</th>' : '') + '<th class="num">ยอดขาย</th></tr></thead><tbody>' +
         d.rows.map(function (r) {
           var brn = r.branch === 'LINE' ? 'LINE' : ((S.init.branches.filter(function (b) { return b.id === r.branch; })[0] || {}).name || r.branch);
-          return '<tr class="' + (r.amount ? '' : 'zero') + '"><td class="hide t">' + esc(r.time) + '</td><td>' + esc(r.name || '—') + (r.q ? ' <span class="t">' + esc(r.q) + '</span>' : '') + '<br><span class="tag' + (r.amount ? '' : ' tk') + '">' + esc(r.kind) + '</span>' + (r.pay && r.amount ? ' <span class="tag pm">' + esc(r.pay) + (r.by ? ' · รับโดย ' + esc(r.by) : '') + '</span>' : '') + '</td><td>' + esc(r.what) + (r.photo ? ' <a href="' + esc(r.photo) + '" target="_blank">ดูรูปหลักฐาน</a>' : '') + '</td>' +
+          return '<tr class="' + (r.amount ? '' : 'zero') + '"><td class="hide t">' + esc(r.time) + '</td><td>' + esc(r.name || '—') + (r.q ? ' <span class="t">' + esc(r.q) + '</span>' : '') + '<br><span class="tag' + (r.amount ? '' : ' tk') + '">' + esc(r.kind) + '</span>' + (r.pay && r.amount ? ' <span class="tag pm">' + esc(r.pay) + (r.by ? ' · รับโดย ' + esc(r.by) : '') + '</span>' : '') +
+            (r.id ? '<br><button class="void" data-void="' + esc(r.id) + '" style="margin-top:6px;font-size:12px;padding:3px 10px;border-radius:99px;border:1px solid ' + (S.voidAsk === r.id ? '#b3261e;background:#b3261e;color:#fff' : 'rgba(0,0,0,.15);background:transparent;color:inherit;opacity:.65') + '">' + (S.voidAsk === r.id ? 'แตะอีกครั้งเพื่อลบ' : 'ลบรายการนี้') + '</button>' : '') + '</td><td>' + esc(r.what) + (r.photo ? ' <a href="' + esc(r.photo) + '" target="_blank">ดูรูปหลักฐาน</a>' : '') + '</td>' +
             (showBr ? '<td class="hide t">' + esc(brn) + '</td>' : '') + '<td class="num"><b>' + baht(r.amount) + '</b>' + (r.tip ? '<span class="tip">+ทิป ' + baht(r.tip) + '</span>' : '') + '</td></tr>';
         }).join('') + '</tbody></table><div class="tfoot"><span>รวม ' + d.rows.length + ' รายการ</span><b>' + baht(d.total.sales) + '</b></div></div>';
     }
@@ -519,6 +524,58 @@ tr.late td { background: color-mix(in srgb, #a4502f 8%, var(--card)); }
       '</tbody></table><div class="tfoot"><span>' + r.list.length + ' รายการ · แตะแถวเพื่อดูรายละเอียด</span><b>' + baht(r.total) + '</b></div></div>' : '<div class="tbl"><div class="empty">ไม่มีรายการ</div></div>');
     return h + '<div class="foot"><span>มาสาย = เวลากดเข้างานครั้งแรกของวัน เทียบกับเวลาเข้างานในชีต Staff (ช่อง start) · ประจำที่ไม่ได้ตั้งไว้ใช้เวลาเปิดร้าน</span></div></section>';
   }
+  /* gift shop: what sold (cost, profit), stock at each branch, low stock, receive / count / move log */
+  /* cash drawer per branch: what is in it now, which days it came from, and the pick-ups */
+  function loadCash() { S.busy = true; render(); return api('oCash', {}).then(function (r) { S.cash = r; S.busy = false; S.err = ''; render(); }).catch(function (e) { S.busy = false; S.err = errT(e); render(); }); }
+  function loadOT(extra) { S.busy = true; render(); return api(extra && extra.k ? 'oOTSet' : 'oOT', Object.assign({ from: S.pf, to: S.pt }, extra || {})).then(function (r) { S.ot = r; S.busy = false; S.err = ''; render(); }).catch(function (e) { S.busy = false; S.err = errT(e); render(); }); }
+  function otHtml() {
+    var t = S.init.today, mon = S.init.month, pm = addMonth(mon, -1), r = S.ot;
+    var quick = [['วันนี้', t, t], ['เดือนนี้', mon + '-01', t], ['เดือนก่อน', pm + '-01', pm + '-' + daysIn(pm)]];
+    var h = '<section class="day"><div class="range"><div class="dates"><label>ตั้งแต่<input type="date" id="pf" value="' + S.pf + '" max="' + t + '"></label><label>ถึง<input type="date" id="pt" value="' + S.pt + '" max="' + t + '"></label></div>' +
+      '<div class="quick">' + quick.map(function (q) { return '<button data-pf="' + q[1] + '" data-pt="' + q[2] + '" class="' + (q[1] === S.pf && q[2] === S.pt ? 'on' : '') + '">' + q[0] + '</button>'; }).join('') + '</div></div>';
+    if (!r) return h + '<div class="empty">กำลังโหลด…</div></section>';
+    h += '<p class="hint" style="margin:8px 0">คิดโอทีนาทีละ ' + baht(r.rate).replace('.00', '') + ' (เงินเดือน ' + baht(r.rule.salary) + ' ÷ ' + r.rule.days + ' วัน ÷ ' + r.rule.hours + ' ชม. × ' + r.rule.mult + ') นับจาก ' + esc(r.rule.from) + '</p>';
+    h += '<div class="sum"><div class="box"><h3>โอทีที่อนุมัติแล้ว ' + esc(rangeTh(r.from, r.to)) + '</h3>' + (r.per.length ? r.per.map(function (x) { return '<div class="row"><span>' + esc(x.name) + ' · ' + x.days + ' วัน · ' + x.min + ' นาที</span><span>' + baht(x.pay) + '</span></div>'; }).join('') + '<div class="row tot"><span>รวมต้องจ่าย</span><span>' + baht(r.per.reduce(function (a, x) { return a + x.pay; }, 0)) + '</span></div>' : '<div class="empty" style="padding:12px">ยังไม่มี</div>') + '</div></div>';
+    var ST = { pending: 'รออนุมัติ', ok: 'อนุมัติแล้ว', no: 'ไม่อนุมัติ' };
+    h += '<h2 class="ttl">คำขอโอที</h2>' + (r.list.length ? r.list.map(function (x) {
+      return '<div class="box" style="margin-bottom:10px"><div class="row"><span><b>' + esc(x.name) + '</b> · ' + esc(shortTh(x.date)) + '</span><span>' + ST[x.status] + '</span></div>' +
+        '<div class="row"><span>เข้างาน ' + esc(x.inAt) + ' · ขอถึง ' + esc(x.until) + (x.out && !x.auto ? ' · ออกจริง ' + esc(x.out) : '') + '</span><span>' + x.min + ' นาที · ' + baht(x.pay) + '</span></div>' +
+        (x.note ? '<div class="row"><span>' + esc(x.note) + '</span></div>' : '') + (x.photo ? '<div class="row"><a href="' + esc(x.photo) + '" target="_blank">ดูรูปหลักฐาน</a></div>' : '') +
+        '<div style="display:flex;gap:8px;margin-top:8px">' + (x.status !== 'ok' ? '<button data-otok="' + esc(x.k) + '" style="flex:1;padding:9px;border-radius:10px;border:0;background:#3f6b2a;color:#fff">อนุมัติ</button>' : '') + (x.status !== 'no' ? '<button data-otno="' + esc(x.k) + '" style="flex:1;padding:9px;border-radius:10px;border:1px solid rgba(0,0,0,.2);background:transparent">ไม่อนุมัติ</button>' : '') + '</div></div>';
+    }).join('') : '<div class="tbl"><div class="empty">ไม่มีคำขอในช่วงนี้</div></div>');
+    return h + '</section>';
+  }
+  function cashHtml() {
+    var r = S.cash; if (!r) return '<section class="day"><div class="empty">กำลังโหลด…</div></section>';
+    if (!r.branches.length) return '<section class="day"><div class="empty">ยังไม่มีเงินสด</div></section>';
+    return '<section class="day">' + r.branches.map(function (b) {
+      var ask = S.cashAsk === b.id;
+      return '<h2 class="ttl">' + esc(b.name) + '</h2><div class="sum"><div class="box"><div class="row tot"><span>เงินสดในตู้ตอนนี้</span><span>' + baht(b.balance) + '</span></div>' +
+        '<div class="row"><span>เก็บเงินครั้งล่าสุด</span><span>' + (b.since ? esc(shortTh(b.since.slice(0, 10)) + ' ' + b.since.slice(11, 16)) : 'ยังไม่เคยเก็บ') + '</span></div>' +
+        (b.balance > 0 ? (ask ? '<div style="margin-top:10px"><label style="display:block;font-size:13px;opacity:.7">นับเงินได้จริงเท่าไหร่ (บาท)</label><input id="cashamt" type="number" inputmode="numeric" value="' + b.balance + '" style="font-size:20px;width:100%;padding:8px;border-radius:10px;border:1px solid rgba(0,0,0,.2);margin:4px 0 8px">' +
+          '<button data-cashgo="' + esc(b.id) + '" style="width:100%;padding:10px;border-radius:12px;border:0;background:#3d2219;color:#fff;font-size:15px">ยืนยัน เก็บเงินออกจากตู้แล้ว</button><button data-cashno style="width:100%;padding:8px;margin-top:6px;border:0;background:transparent">ยกเลิก</button></div>'
+          : '<button data-cashask="' + esc(b.id) + '" style="width:100%;margin-top:10px;padding:10px;border-radius:12px;border:0;background:#3d2219;color:#fff;font-size:15px">💵 เก็บเงินออกจากตู้</button>') : '') + '</div>' +
+        '<div class="box"><h3>เงินสดที่เข้าตู้ ตั้งแต่เก็บครั้งล่าสุด</h3>' + (b.days.length ? b.days.map(function (d) { return '<div class="row"><span>' + esc(shortTh(d.date)) + ' · ' + d.bills + ' บิล' + (d.tips ? ' (ทิป ' + baht(d.tips) + ')' : '') + '</span><span>' + baht(d.amount) + '</span></div>'; }).join('') : '<div class="empty" style="padding:12px">ไม่มี</div>') + '</div></div>' +
+        (b.outs.length ? '<div class="tbl"><table><thead><tr><th>เก็บเงินเมื่อ</th><th class="num">จำนวน</th></tr></thead><tbody>' + b.outs.map(function (o) { return '<tr><td>' + esc(shortTh(o.at.slice(0, 10)) + ' ' + o.at.slice(11, 16)) + '</td><td class="num">' + baht(o.amount) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '');
+    }).join('') + '<div class="foot"><span>ทุกครั้งที่พนักงานกด "รับเงินสดแล้ว" ที่แท็บเล็ต เงินจะนับเข้าตู้ของสาขานั้น · ถ้านับได้ไม่ตรง ใส่ตัวเลขที่นับได้จริง ส่วนต่างจะยังค้างในตู้ให้เห็น</span></div></section>';
+  }
+  function shopHtml() {
+    var t = S.init.today, mon = S.init.month, pm = addMonth(mon, -1), r = S.sh;
+    var quick = [['วันนี้', t, t], ['เมื่อวาน', addDay(t, -1), addDay(t, -1)], ['เดือนนี้', mon + '-01', t], ['เดือนก่อน', pm + '-01', pm + '-' + daysIn(pm)]];
+    var h = '<section class="day"><div class="range"><div class="dates"><label>ตั้งแต่<input type="date" id="pf" value="' + S.pf + '" max="' + t + '"></label><label>ถึง<input type="date" id="pt" value="' + S.pt + '" max="' + t + '"></label></div>' +
+      '<div class="quick">' + quick.map(function (q) { return '<button data-pf="' + q[1] + '" data-pt="' + q[2] + '" class="' + (q[1] === S.pf && q[2] === S.pt ? 'on' : '') + '">' + q[0] + '</button>'; }).join('') + '</div></div>';
+    if (!r) return h + '<div class="empty">กำลังโหลด…</div></section>';
+    h += '<h2 class="ttl">ขายของฝาก ' + esc(rangeTh(r.from, r.to)) + '</h2>';
+    h += '<div class="sum"><div class="box"><div class="row"><span>ยอดขาย</span><span>' + baht(r.total.sales) + '</span></div><div class="row"><span>ต้นทุน</span><span>−' + baht(r.total.cost) + '</span></div><div class="row tot"><span>กำไร</span><span>' + baht(r.total.profit) + '</span></div></div>' +
+      '<div class="box"><h3>ของใกล้หมด</h3>' + (r.low.length ? r.low.map(function (x) { return '<div class="row"><span>⚠️ ' + esc(x.name) + ' · ' + esc(x.branch) + '</span><span>เหลือ ' + x.have + '</span></div>'; }).join('') : '<div class="empty" style="padding:12px">ไม่มี</div>') + '</div></div>';
+    h += '<h2 class="ttl">ขายอะไรไปบ้าง</h2>' + (r.sold.length ? '<div class="tbl"><table><thead><tr><th>สินค้า</th><th class="num">ชิ้น</th><th class="num">ยอดขาย</th><th class="num hide">ต้นทุน</th><th class="num">กำไร</th></tr></thead><tbody>' +
+      r.sold.map(function (x) { return '<tr><td>' + esc(x.name) + '</td><td class="num">' + x.qty + '</td><td class="num">' + baht(x.sales) + '</td><td class="num hide">' + baht(x.cost) + '</td><td class="num"><b>' + baht(x.profit) + '</b></td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="tbl"><div class="empty">ยังไม่มีการขายในช่วงนี้</div></div>');
+    h += '<h2 class="ttl">สต็อกตอนนี้</h2><div class="tbl"><table><thead><tr><th>สินค้า</th>' + r.branches.map(function (b) { return '<th class="num">' + esc(b.name) + '</th>'; }).join('') + (r.branches.length > 1 ? '<th class="num">รวม</th>' : '') + '</tr></thead><tbody>' +
+      r.stock.map(function (x) { return '<tr class="' + (x.active ? '' : 'zero') + '"><td>' + esc(x.name) + '<br><span class="t">ขาย ' + baht(x.price) + ' · ทุน ' + baht(x.cost) + ' · เตือนเมื่อเหลือ ' + x.low + '</span></td>' + r.branches.map(function (b) { var v = x.per[b.id]; return '<td class="num">' + (x.active && v <= x.low ? '<b style="color:#b3261e">' + v + '</b>' : v) + '</td>'; }).join('') + (r.branches.length > 1 ? '<td class="num"><b>' + x.all + '</b></td>' : '') + '</tr>'; }).join('') + '</tbody></table></div>';
+    h += '<h2 class="ttl">รับเข้า · นับ · โอน · เสีย</h2>' + (r.log.length ? '<div class="tbl"><table><thead><tr><th class="hide">วันที่</th><th>รายการ</th><th class="num">จำนวน</th><th>ใครทำ</th></tr></thead><tbody>' +
+      r.log.map(function (x) { var bn = (r.branches.filter(function (b) { return b.id === x.branch; })[0] || {}).name || x.branch; return '<tr><td class="hide t">' + esc(shortTh(x.date) + ' ' + x.time) + '</td><td>' + esc(x.kind) + ' · ' + esc(x.name) + '<br><span class="t">' + esc(bn) + (x.note ? ' · ' + esc(x.note) : '') + '</span></td><td class="num">' + (x.qty > 0 ? '+' : '') + x.qty + '</td><td>' + esc(x.by) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="tbl"><div class="empty">ไม่มีรายการ</div></div>');
+    return h + '<div class="foot"><span>ราคา ต้นทุน และจุดเตือน แก้ในชีต Products · รับเข้า/นับ/โอน ทำที่ไอแพดหน้าร้าน (ปุ่มขายของฝาก › สต็อก)</span></div></section>';
+  }
   function payHtml() {
     var p = S.p, t = S.init.today, mon = S.init.month, pm = addMonth(mon, -1);
     var quick = [['วันนี้', t, t], ['เมื่อวาน', addDay(t, -1), addDay(t, -1)], ['เดือนนี้', mon + '-01', t], ['เดือนก่อน', pm + '-01', pm + '-' + daysIn(pm)]];
@@ -547,7 +604,17 @@ tr.late td { background: color-mix(in srgb, #a4502f 8%, var(--card)); }
     var pr = e.target.closest('tr[data-person]'); if (pr && !S.busy) { S.person = pr.dataset.person; S.open = {}; window.scrollTo(0, 0); return loadPerson(); }
     var tr = e.target.closest('tr[data-row]'); if (tr && !e.target.closest('button')) { S.open[tr.dataset.row] = !S.open[tr.dataset.row]; return render(); }
     var b = e.target.closest('button'); if (!b || S.busy && b.id !== 'logout') return;
-    if (b.dataset.tab) { S.tab = b.dataset.tab; try { localStorage.setItem('lana-owner-tab', S.tab); } catch (x) {} return render(); }
+    if (b.dataset.void) { var vid = b.dataset.void;   /* two taps: delete a test / wrong sale */
+      if (S.voidAsk !== vid) { S.voidAsk = vid; return render(); }
+      S.voidAsk = ''; S.busy = true; render();
+      return api('oVoid', { id: vid }).then(function () { S.busy = false; return loadAll(); }).catch(function (x) { S.busy = false; S.err = errT(x); render(); }); }
+    if (b.dataset.otok) return loadOT({ k: b.dataset.otok, ok: true });
+    if (b.dataset.otno) return loadOT({ k: b.dataset.otno, ok: false });
+    if (b.dataset.cashask) { S.cashAsk = b.dataset.cashask; return render(); }
+    if (b.dataset.cashno !== undefined) { S.cashAsk = ''; return render(); }
+    if (b.dataset.cashgo) { var camt = Math.round(+($('cashamt') || {}).value || 0); if (!(camt > 0)) return; S.cashAsk = ''; S.busy = true; render();
+      return api('oCashOut', { branch: b.dataset.cashgo, amount: camt }).then(function (r) { S.cash = r; S.busy = false; S.err = ''; render(); }).catch(function (x) { S.busy = false; S.err = errT(x); render(); }); }
+    if (b.dataset.tab) { S.tab = b.dataset.tab; try { localStorage.setItem('lana-owner-tab', S.tab); } catch (x) {} if (S.tab === 'shop') return loadShop(); if (S.tab === 'cash') return loadCash(); if (S.tab === 'ot') return loadOT(); return render(); }
     if (b.dataset.pf) { S.pf = b.dataset.pf; S.pt = b.dataset.pt; S.open = {}; return loadPay(); }
     if (b.id === 'pback') { S.person = ''; S.pp = null; S.open = {}; S.busy = true; render(); return api('oPay', { from: S.pf, to: S.pt }).then(function (p) { S.p = p; S.busy = false; render(); }).catch(function (x) { S.busy = false; S.err = errT(x); render(); }); }
     if (b.dataset.pmon) { var mon = addMonth(S.pf.slice(0, 7), +b.dataset.pmon); S.pf = mon + '-01'; S.pt = mon === S.init.month ? S.init.today : mon + '-' + daysIn(mon); S.open = {}; return loadPerson(); }
@@ -561,7 +628,7 @@ tr.late td { background: color-mix(in srgb, #a4502f 8%, var(--card)); }
     if (b.id === 'dtoday') { S.date = S.init.today; S.month = S.init.month; return loadAll(); }
   });
   document.addEventListener('change', function (e) {
-    if (e.target.id === 'br') { S.branch = e.target.value; try { localStorage.setItem('lana-owner-branch', S.branch); } catch (x) {} return loadAll(); }
+    if (e.target.id === 'br') { S.branch = e.target.value; S.sh = null; S.cash = null; S.ot = null; try { localStorage.setItem('lana-owner-branch', S.branch); } catch (x) {} return loadAll(); }
     if ((e.target.id === 'pf' || e.target.id === 'pt') && e.target.value) { S[e.target.id] = e.target.value; if (S.pf > S.pt) { if (e.target.id === 'pf') S.pt = S.pf; else S.pf = S.pt; } S.open = {}; return loadPay(); }
     if (e.target.id === 'dpick' && e.target.value) { S.date = e.target.value; if (S.date.slice(0, 7) !== S.month) { S.month = S.date.slice(0, 7); return loadAll(); } return loadDay(); }
   });
@@ -593,6 +660,10 @@ tr.late td { background: color-mix(in srgb, #a4502f 8%, var(--card)); }
         if (ext || tip) st.saveOrder({ id: 'OC' + b.id, kind: 'checkout', amount: (ext ? LANA.EXT_PRICE : 0) + tip, status: 'paid', bookingId: b.id, items: (ext ? [{ th: 'ต่อเวลา 30 นาที', en: 'Extra 30 min', amount: LANA.EXT_PRICE }] : []).concat(tip ? [{ th: 'ทิป', en: 'Tip', amount: tip }] : []), paidAt: stamp(m0 + 3) });
       }
       staff.forEach(function (sf) { if (sf.id === 'S8' && rnd() < 0.3) return; var ip = rnd() < 0.6; st.addShift({ staffId: sf.id, date: date, branch: sf.branch, in: (rnd() < 0.25 ? '10:' + String(3 + Math.floor(rnd() * 22)).padStart(2, '0') : '09:' + (40 + Math.floor(rnd() * 19))), out: back === 0 ? '' : '21:' + (10 + Math.floor(rnd() * 40)), inDistance: ip ? 'station' : String(20 + Math.floor(rnd() * 200)), photo: ip ? 'https://drive.google.com/' : '' }); });
+      if (back % 14 === 0) ['NIM', 'MCH'].forEach(function (b2) { LANA.PRODUCTS.forEach(function (pr) { lnStockMove(st, { date: date, min: 600 }, { branch: b2, product: pr.id, qty: 12, kind: 'in', by: 'S4' }); }); });
+      for (var si = 0; si < 3; si++) if (rnd() < 0.5) { var pr = pick(LANA.PRODUCTS), qn = 1 + Math.floor(rnd() * 2), b3 = rnd() < 0.6 ? 'NIM' : 'MCH', sid = 'OS' + date + si;
+        st.saveOrder({ id: sid, kind: 'shop', branch: b3, amount: qn * pr.price, status: 'paid', method: 'card', items: [{ kind: 'shop', id: pr.id, qty: qn, th: pr.name_th + (qn > 1 ? ' × ' + qn : ''), amount: qn * pr.price }], paidAt: date + ' 1' + (3 + si) + ':20' });
+        lnStockMove(st, { date: date, min: 800 }, { branch: b3, product: pr.id, qty: -qn, kind: 'sale', ref: sid }); }
       if (rnd() < 0.3) { var cp = lnFind(LANA.PROGRAMS, pick(progs)), mid = 'MD' + back; st.saveMember({ id: mid, name: pick(names) }); st.saveOrder({ id: 'OB' + date, memberId: mid, kind: 'buy', amount: lnPack(cp, 5), status: 'paid', prog: cp.id, count: 5, items: [], paidAt: date + ' 12:10' }); }
     }
   }
