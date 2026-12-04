@@ -1417,6 +1417,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
       '<span style="font-size:13px">' + (k.match.tickets ? t('บัญชีนี้มีตั๋วที่ใช้ที่สาขานี้ได้ ', 'This account has tickets usable here: ') + k.match.tickets + t(' ใบ ใช้แทนการจ่ายได้', '. Use one instead of paying.') : t('ซื้อครั้งนี้เข้าบัญชีเดิมได้ ตั๋ว ประวัติ และของขวัญอยู่ที่เดียวกัน', 'Add this purchase to the same account so tickets, history and gifts stay together.')) + '</span>' +
       '<div class="row2">' + (k.match.tickets ? '<button class="btn small" data-kmember="tickets">' + t('ใช้ตั๋วที่มี', 'Use my ticket') + '</button>' : '') + '<button class="btn small' + (k.match.tickets ? ' ghost' : '') + '" data-kmember="buy">' + t('ซื้อใหม่ เข้าบัญชีเดิม', 'Buy, add to my account') + '</button><button class="btn small ghost" data-kmember="edit">' + t('ไม่ใช่ฉัน แก้เบอร์', 'Not me, edit') + '</button></div></div>';
     if (k.err) h += '<p class="err">' + esc(k.err) + '</p>';
+    if (k.fullErr) h += '<button class="btn block" style="margin-bottom:8px" data-kforce>' + t('พนักงาน: เตียงว่างจริง / ลงยอดย้อนหลัง · รับซ้อนเลย', 'Staff: a bed is free / entering after the fact · start anyway') + '</button>';
     var ready = personOk(k.person, p0) && others.every(function (o) { return personOk(o, prog(o.prog) || p0); });
     h += '<button class="btn block kb" data-kpay' + (ready ? '' : ' disabled') + '>' + (total ? t('จ่าย ', 'Pay ') + baht(total) + t(' และรับคิว', ' & get queue number') : t('รับคิว', 'Get queue number')) + '</button>' + (ready ? '' : '<span class="hint">' + t('เลือกความยาวผมก่อน', 'Choose hair length first') + '</span>') + '</div></div>';
     return h;
@@ -1497,16 +1498,23 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
       '<button class="btn ghost" style="margin-top:8px" data-kreprint' + (k.reprinting ? ' disabled' : '') + '>🖨 ' + t('ปริ้นใบงานอีกครั้ง', 'Print the slip again') + '</button></div>';
     if (!k.accOpen) return '<button class="btn kb" data-kacc>' + t('หมอนวดรับงานเลย', 'Therapist: start this job') + '</button>';
     if (!k.accList) return '<div class="spin"></div>';
-    var on = k.accList.filter(function (s) { return s.on; }), ppl = k.view ? k.view.people : [], step = (k.accPick || []).length;
+    var on = k.accList.filter(function (s) { return s.on; }).sort(function (p, q) { return (p.busy.length ? 1 : 0) - (q.busy.length ? 1 : 0) || (p.lastMin == null ? -1 : p.lastMin) - (q.lastMin == null ? -1 : q.lastMin); }), ppl = k.view ? k.view.people : [], step = (k.accPick || []).length;
     if (k.accBusy) return '<div class="spin"></div>';
     if (planMode(k)) return planHtml(k, on, ppl);
     var title = ppl.length > 1 ? t('ใครทำคนที่ ', 'Who takes person ') + (step + 1) + ' (' + esc(ppl[step].name) + ')' + (step ? t(' · แตะชื่อเดิมได้ถ้าทำคนเดียวทั้งคู่', ' · tap the same name to do both') : '') : t('ใครรับงานนี้ (แตะชื่อตัวเอง)', 'Who takes this job? (tap your name)');
     return '<div class="ticket" style="width:min(560px,100%);margin:8px auto"><b>' + title + '</b>' +
-      (on.length ? '<div class="chips" style="justify-content:center;margin-top:10px">' + on.map(function (s) { return '<button class="opt" style="min-width:130px" data-kaccby="' + esc(s.id) + '"' + (k.accBusy ? ' disabled' : '') + '><span class="t" style="text-align:center">' + esc(s.name) + '</span>' + (s.busy.length ? '<span class="s" style="text-align:center">' + t('กำลังทำ ', 'busy ') + esc(s.busy.join(', ')) + '</span>' : '') + '</button>'; }).join('') + '</div>'
+      (on.length ? '<div class="chips" style="justify-content:center;margin-top:10px">' + on.map(function (s) { return '<button class="opt" style="min-width:130px" data-kaccby="' + esc(s.id) + '"' + (k.accBusy ? ' disabled' : '') + '><span class="t" style="text-align:center">' + esc(s.name) + '</span>' + staffTag(s, on) + '</button>'; }).join('') + '</div>'
         : '<p class="hint">' + t('ยังไม่มีใครเข้างาน · เข้างานที่หน้ารับงานก่อน', 'Nobody is clocked in yet') + '</p>') + (k.accErr ? '<p class="err">' + esc(k.accErr) + '</p>' : '') +
       (k.accSeat ? '<button class="btn kb" data-kaccforce>' + t('เตียงว่างจริง · รับซ้อนเลย', 'The seat is free · start anyway') + '</button>' : '') + '</div>';
   }
   /* more than one step (foot massage, wash, dry…) or two guests: pick who does each step, then one "start" button */
+  /* under each name: busy now, or when they last took a job today; the free person who waited longest gets "next in turn" */
+  function staffTag(s, on) {
+    if (s.busy.length) return '<span class="s" style="text-align:center">' + t('กำลังทำ ', 'busy ') + esc(s.busy.join(', ')) + '</span>';
+    var free = on.filter(function (x) { return !x.busy.length; }), first = free[0];
+    var txt = s.last ? t('รับล่าสุด ', 'last job ') + esc(s.last) : t('วันนี้ยังไม่ได้รับ', 'no job yet today');
+    return '<span class="s" style="text-align:center">' + (first && first.id === s.id && free.length > 1 ? '⭐ ' + t('ถึงคิว · ', 'next · ') : '') + txt + '</span>';
+  }
   function planMode(k) { var ppl = k.view ? k.view.people : []; return ppl.length && ppl.every(function (p) { return p.steps; }) && ppl.reduce(function (n, p) { return n + p.steps.length; }, 0) > 1; }
   function planHtml(k, on, ppl) {
     k.plan = k.plan || ppl.map(function (p) { return p.steps.map(function () { return ''; }); });
@@ -1518,7 +1526,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
       if (ppl.length > 1) h += '<div style="margin-top:12px;font-weight:600">' + t('คนที่ ', 'Guest ') + (pi + 1) + ' · ' + esc(pe.name) + '</div>';
       pe.steps.forEach(function (st, si) { var cur = k.plan[pi][si];
         h += '<div style="margin-top:8px"><span class="hint">' + (si + 1) + '. ' + esc(t(st.th, st.en)) + (st.min ? ' · ' + st.min + ' ' + t('นาที', 'min') : '') + (cur ? ' — <b>' + esc(nameOf(cur)) + '</b>' : '') + '</span>' +
-          '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:4px">' + on.map(function (x) { return '<button class="opt" style="width:auto;flex:0 0 auto;min-width:96px;padding:8px 14px" data-kplan="' + pi + '|' + si + '|' + esc(x.id) + '" aria-pressed="' + (cur === x.id) + '"><span class="t" style="text-align:center">' + esc(x.name) + '</span>' + (x.busy.length ? '<span class="s" style="text-align:center">' + t('กำลังทำ ', 'busy ') + esc(x.busy.join(', ')) + '</span>' : '') + '</button>'; }).join('') + '</div></div>'; });
+          '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:4px">' + on.map(function (x) { return '<button class="opt" style="width:auto;flex:0 0 auto;min-width:96px;padding:8px 14px" data-kplan="' + pi + '|' + si + '|' + esc(x.id) + '" aria-pressed="' + (cur === x.id) + '"><span class="t" style="text-align:center">' + esc(x.name) + '</span>' + staffTag(x, on) + '</button>'; }).join('') + '</div></div>'; });
     });
     return h + (k.accErr ? '<p class="err">' + esc(k.accErr) + '</p>' : '') +
       '<button class="btn block kb" style="margin-top:12px" data-kplango' + (done ? '' : ' disabled') + '>' + (done ? t('เริ่มงานเลย', 'Start the job') : t('เลือกคนให้ครบทุกขั้น', 'Pick someone for every step')) + '</button>' +
@@ -1680,11 +1688,13 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
       if ((k.pack || '1') !== '1' && !k.phoneRaw && !k.email) { k.err = t('ซื้อคอร์สต้องใส่เบอร์หรืออีเมล เพื่อเก็บตั๋วที่เหลือ', 'Courses need a phone or email to keep the remaining sessions'); return render(); }
       Object.assign(req, { name: k.name, phone: k.phoneRaw, email: k.email, consent: k.consent, memberChoice: k.choice || undefined });
     }
+    if (k.forceNext) { req.force = true; k.forceNext = false; }
     api('kStart', req).then(function (r) {
+      k.fullErr = false;
       if (r.match) { k.match = r.match; k.who = { phone: k.phoneRaw, email: k.email }; k.err = ''; return render(); }
       if (r.url) return goPay(r, nm(p));
       go('queue', { q: r.q, vkey: r.vkey, bid: r.bookingId, view: r.booking || undefined, label: nm(p) + ' · ' + t('เริ่ม ', 'starts ') + hm(r.start) });
-    }).catch(function (e) { k.err = errT(e); render(); });
+    }).catch(function (e) { var m = String(e.message); k.fullErr = m === 'FULL' || m === 'TOO_LATE'; k.err = errT(e); render(); });
   }
   /* demo only: try a photo from this device on a menu card (stays in this page, nothing is uploaded) */
   var picIn = document.createElement('input'); picIn.type = 'file'; picIn.accept = 'image/*'; picIn.hidden = true; document.body.appendChild(picIn);
@@ -1765,6 +1775,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
       if (d.kmember === 'tickets') return api('kFind', k.who).then(function (r) { go('walkin', { useT: true, tickets: r.tickets, who: k.who }); });
       k.memberChoice = 'buy'; k.match = null; return kpay();
     }
+    if (d.kforce !== undefined) { k.forceNext = true; return kpay(); }
     if (d.kpay !== undefined) return kpay();
     if (d.kpt) { savePt(); k.pt = d.kpt; k.err = ''; return render(); }
     if (d.kproof) { savePt(); k.proof = d.kproof; k.err = ''; return render(); }
