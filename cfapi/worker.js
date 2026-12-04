@@ -645,6 +645,7 @@ function apiOnShift(me, store, now) {
 }
 function apiClock(me, req, store, now) {
   var open = apiOnShift(me, store, now);
+  if (!req.on && open) return apiFeed(me, store, now);   /* no clock-out by hand: the system clocks everyone out at 22:00, so staff can still take late payments */
   /* clock-in only at your own branch, checked by GPS (within radiusM of the branch pin) */
   var dist = '';
   if (req.on && !open) {
@@ -1469,6 +1470,7 @@ function stationApi(req, store, now) {
       /* own PIN (Staff sheet) so nobody clocks in for a friend; a photo from the tablet camera is kept for the owner to check */
       if (!String(who.pin || '').trim() || String(req.pin || '').trim() !== String(who.pin).trim()) { store.log(who.id, '', 'clock_bad_pin', 'station'); throw new Error('BAD_PIN'); }
       var open = store.shifts().filter(function (r) { return r.staffId === who.id && r.date === now.date && !r.out; })[0];
+      if (!req.on && open) return stBoard(br, store, now);   /* clock-out happens by itself at 22:00 */
       var photo = '';
       if (req.on && !open && !/^data:image\/jpeg;base64,/.test(String(req.photo || ''))) throw new Error('NEED_PHOTO');
       if (req.on && !open && req.photo && store.savePhoto) { try { photo = store.savePhoto(String(req.photo), now.date + '_' + lnHM(now.min).replace(':', '') + '_' + who.name + '_' + who.id + '.jpg') || ''; } catch (e) { photo = ''; } }
@@ -1715,7 +1717,7 @@ function stSlip(b, br, store) {
     }), ext: +b.ext || 0 };
 }
 /* backend version: the station page warns when the Apps Script deployment is older than the page */
-var LN_BUILD = 73;
+var LN_BUILD = 76;
 /* a guest who booked ahead (LINE / phone) and whose time has come */
 function stBookedDue(b, now) { var t = +b.bookedFor || b.people[0].alloc[0].start; return b.status === 'checkedin' && (b.src === 'line' || !!b.fromPhone) && t <= now.min + 5 ? t : 0; }
 /* booked guest is here but no seat or nobody free for the first step: which running job to hurry */
@@ -2601,7 +2603,11 @@ function cKiosk(a, req, store, now) {
   }
   /* staff on shift at this branch: the kiosk lets one of them confirm a card payment with their PIN */
   if (a === 'kStaff') { var onIds = store.shifts().filter(function (r) { return r.date === now.date && !r.out; }).map(function (r) { return r.staffId; });
-    return { staff: store.staff().filter(function (s) { return s.branch === br.id && String(s.active).toUpperCase() !== 'FALSE'; }).map(function (s) { return { id: s.id, name: s.name, on: onIds.indexOf(s.id) >= 0, pin: !!String(s.pin || '').trim(), busy: store.bookings().filter(function (b) { return b.branch === br.id && b.date === now.date && b.status === 'inservice' && b.staffId === s.id; }).map(function (b) { return b.q || b.code; }) }; })
+    /* last job each person started today, so the next job goes to whoever has waited longest */
+    var lastBy = {}; store.bookings().forEach(function (b) { if (b.branch !== br.id || b.date !== now.date || !(+b.svcStart > 0)) return;
+      var ids = b.crew && b.crew.length ? b.crew.map(function (c) { return c.id; }) : [b.staffId]; (b.live || []).forEach(function (r) { if (r.staffId && ids.indexOf(r.staffId) < 0) ids.push(r.staffId); });
+      ids.forEach(function (id) { if (id && (!(id in lastBy) || +b.svcStart > lastBy[id])) lastBy[id] = +b.svcStart; }); });
+    return { staff: store.staff().filter(function (s) { return s.branch === br.id && String(s.active).toUpperCase() !== 'FALSE'; }).map(function (s) { return { id: s.id, name: s.name, on: onIds.indexOf(s.id) >= 0, pin: !!String(s.pin || '').trim(), lastMin: s.id in lastBy ? lastBy[s.id] : -1, last: s.id in lastBy ? lnHM(lastBy[s.id]) : '', busy: store.bookings().filter(function (b) { return b.branch === br.id && b.date === now.date && b.status === 'inservice' && b.staffId === s.id; }).map(function (b) { return b.q || b.code; }) }; })
       .sort(function (x, y) { return (y.on ? 1 : 0) - (x.on ? 1 : 0); }) }; }
   if (a === 'kOut') return { list: store.bookings().filter(function (b) { return b.branch === br.id && b.date === now.date && b.status === 'finished'; }).map(function (b) { return { id: b.id, q: b.q || b.code, name: b.people[0].name, due: lnSum(b.due || []), view: cView(b, store, now, false) }; }) };
   if (a === 'kBoard') return { board: apiBoard(br.id, store, now) };
@@ -2636,6 +2642,12 @@ function cKioskStart(req, store, now, br, preset) {   /* preset: a ticket made h
     var pst = Math.max(Math.ceil(now.min / 5) * 5, pb.people[0].alloc[0].start), old = pb.people[0].alloc, m0 = pst;
     al = [chain.map(function (c, j) { var o = old[j] || old[old.length - 1], ks = lnKinds(c.res, br), r = { branch: br.id, date: now.date, res: ks.indexOf(o.res) >= 0 ? o.res : ks[0], unit: ks.indexOf(o.res) >= 0 ? o.unit : 1, start: m0, end: m0 + c.min }; m0 += c.min; return r; })];
     store.log('', pb.id, 'phone_seat_kept', 'no clean slot at pay time');
+  }
+  if (!al && req.force) {
+    /* staff override ("the bed is free for real" / entering a job after the fact): start now on the first seat of each step, even if the plan says full or closed */
+    start = Math.ceil(now.min / 5) * 5;
+    al = chains.map(function (ch) { var m1 = start; return ch.map(function (c) { var ks = lnKinds(c.res, br), r = { branch: br.id, date: now.date, res: ks.filter(function (k2) { return +br[k2] > 0; })[0] || ks[0], unit: 1, start: m1, end: m1 + c.min }; m1 = r.end; return r; }); });
+    store.log('', '', 'walkin_forced', br.id + ' ' + lnHM(start));
   }
   if (!al) throw new Error(Math.ceil(now.min / 5) * 5 + longest > LANA.CLOSE ? 'TOO_LATE' : 'FULL');
   var member = null, tix = null;
