@@ -1,0 +1,176 @@
+/* Lana Inbox: one place for LINE OA, Facebook Messenger, Instagram DM and WhatsApp chats of the shop.
+   Cloudflare Worker + D1 (binding DB). Secrets (Cloudflare → Worker → Settings → Variables, type Secret):
+   INBOX_KEY          password the Inbox app uses
+   LINE_SECRET, LINE_TOKEN          LINE OA Messaging API (channel secret, long-lived token)      — optional
+   META_APP_SECRET, META_VERIFY     Meta app secret, and any word used when setting the webhook     — for FB / IG / WhatsApp
+   META_PAGE_TOKEN                  Page access token of the shop's Facebook Page (also sends Instagram DMs)
+   WA_TOKEN, WA_PHONE_ID            WhatsApp Cloud API token and phone number id                    — optional
+   Only the pages / numbers connected to THIS Meta app reach here, so the clinic's chats never mix in. */
+
+const GRAPH = 'https://graph.facebook.com/v20.0';
+const DAY = 24 * 3600 * 1000;
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' };
+const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8' }, CORS) });
+
+async function hmac(key, body, enc) {
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(key), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(body)));
+  if (enc === 'hex') return Array.from(sig).map(b => b.toString(16).padStart(2, '0')).join('');
+  let s = ''; sig.forEach(b => { s += String.fromCharCode(b); }); return btoa(s);
+}
+function same(a, b) { a = String(a || ''); b = String(b || ''); if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
+
+const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS contacts (id TEXT PRIMARY KEY, channel TEXT, name TEXT, pic TEXT, last_in_at INTEGER DEFAULT 0, last_at INTEGER DEFAULT 0, last_text TEXT, unread INTEGER DEFAULT 0, tag TEXT DEFAULT '', reply_token TEXT, reply_at INTEGER DEFAULT 0)`,
+  `CREATE TABLE IF NOT EXISTS msgs (id INTEGER PRIMARY KEY AUTOINCREMENT, c TEXT, dir TEXT, kind TEXT, text TEXT, media TEXT, by TEXT, at INTEGER, ext TEXT)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS msgs_ext ON msgs (ext)`,
+  `CREATE INDEX IF NOT EXISTS msgs_c ON msgs (c, id)`
+];
+async function setup(env) { for (const s of SCHEMA) await env.DB.prepare(s).run(); }
+
+/* ---------- store ---------- */
+async function contact(env, id) { return env.DB.prepare('SELECT * FROM contacts WHERE id = ?').bind(id).first(); }
+async function saveIn(env, c, ch, m, profile) {
+  /* returns false when this message was already stored (webhook retries) */
+  if (m.ext && await env.DB.prepare('SELECT id FROM msgs WHERE ext = ?').bind(m.ext).first()) return false;
+  const old = await contact(env, c);
+  if (!old) {
+    const p = profile ? await profile().catch(() => ({})) : {};
+    await env.DB.prepare('INSERT INTO contacts (id, channel, name, pic, last_in_at, last_at, last_text, unread, reply_token, reply_at) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)')
+      .bind(c, ch, p.name || c.split(':')[1].slice(-6), p.pic || '', m.at, m.at, preview(m), m.reply || null, m.reply ? m.at : 0).run();
+  } else {
+    await env.DB.prepare('UPDATE contacts SET last_in_at = ?, last_at = ?, last_text = ?, unread = unread + 1, reply_token = COALESCE(?, reply_token), reply_at = CASE WHEN ? IS NULL THEN reply_at ELSE ? END WHERE id = ?')
+      .bind(m.at, m.at, preview(m), m.reply || null, m.reply || null, m.at, c).run();
+  }
+  await env.DB.prepare('INSERT INTO msgs (c, dir, kind, text, media, by, at, ext) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(c, 'in', m.kind, m.text || '', m.media || '', '', m.at, m.ext || null).run();
+  return true;
+}
+function preview(m) { return m.kind === 'text' ? String(m.text || '').slice(0, 80) : m.kind === 'image' ? '📷 รูปภาพ' : m.kind === 'sticker' ? '😊 สติกเกอร์' : '📎 ' + m.kind; }
+async function saveOut(env, c, text, by, ext) {
+  const at = Date.now();
+  await env.DB.prepare('INSERT INTO msgs (c, dir, kind, text, media, by, at, ext) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(c, 'out', 'text', text, '', by || '', at, ext || null).run();
+  await env.DB.prepare('UPDATE contacts SET last_at = ?, last_text = ?, unread = 0 WHERE id = ?').bind(at, text.slice(0, 80), c).run();
+}
+
+/* ---------- LINE ---------- */
+async function lineHook(req, env, ctx) {
+  const body = await req.text();
+  if (!env.LINE_SECRET || !same(req.headers.get('x-line-signature'), await hmac(env.LINE_SECRET, body))) return new Response('bad signature', { status: 401 });
+  const evs = (JSON.parse(body || '{}').events || []).filter(e => e.type === 'message' && e.source && e.source.userId);
+  await (async () => {   /* stored before answering: LINE waits a few seconds, and D1 is quick */
+    for (const e of evs) {
+      const u = e.source.userId, msg = e.message || {}, kind = msg.type === 'text' ? 'text' : msg.type;
+      await saveIn(env, 'line:' + u, 'line', { kind, text: msg.text || '', media: kind === 'image' || kind === 'video' || kind === 'audio' || kind === 'file' ? 'line:' + msg.id : '', at: e.timestamp || Date.now(), ext: 'line:' + msg.id, reply: e.replyToken },
+        async () => { const r = await fetch('https://api.line.me/v2/bot/profile/' + u, { headers: { Authorization: 'Bearer ' + env.LINE_TOKEN } }); const p = await r.json(); return { name: p.displayName, pic: p.pictureUrl }; });
+    }
+  })();
+  return new Response('ok');
+}
+async function lineSend(env, k, text) {
+  /* the free reply token works about a minute after the guest's message, once; after that a paid push */
+  const fresh = k.reply_token && Date.now() - (+k.reply_at || 0) < 55 * 1000;
+  const url = 'https://api.line.me/v2/bot/message/' + (fresh ? 'reply' : 'push');
+  const payload = fresh ? { replyToken: k.reply_token, messages: [{ type: 'text', text }] } : { to: k.id.slice(5), messages: [{ type: 'text', text }] };
+  const r = await fetch(url, { method: 'POST', headers: { Authorization: 'Bearer ' + env.LINE_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+  if (fresh) await env.DB.prepare('UPDATE contacts SET reply_token = NULL WHERE id = ?').bind(k.id).run();
+  if (!r.ok) { const t = await r.text(); throw new Error(/limit/i.test(t) ? 'LINE_QUOTA' : 'SEND_FAILED'); }
+  return { paid: !fresh };
+}
+
+/* ---------- Meta: Messenger, Instagram, WhatsApp ---------- */
+async function metaHook(req, env, ctx) {
+  const url = new URL(req.url);
+  if (req.method === 'GET') {
+    if (url.searchParams.get('hub.mode') === 'subscribe' && env.META_VERIFY && url.searchParams.get('hub.verify_token') === env.META_VERIFY) return new Response(url.searchParams.get('hub.challenge') || '');
+    return new Response('forbidden', { status: 403 });
+  }
+  const body = await req.text();
+  if (!env.META_APP_SECRET || !same(req.headers.get('x-hub-signature-256'), 'sha256=' + await hmac(env.META_APP_SECRET, body, 'hex'))) return new Response('bad signature', { status: 401 });
+  const o = JSON.parse(body || '{}');
+  ctx.waitUntil((async () => {
+    if (o.object === 'whatsapp_business_account') {
+      for (const en of o.entry || []) for (const ch of en.changes || []) {
+        const v = ch.value || {}, names = {}; (v.contacts || []).forEach(x => { names[x.wa_id] = x.profile && x.profile.name; });
+        for (const m of v.messages || []) {
+          const kind = m.type === 'text' ? 'text' : m.type;
+          await saveIn(env, 'wa:' + m.from, 'wa', { kind, text: m.text ? m.text.body : (m[m.type] && m[m.type].caption) || '', media: m[m.type] && m[m.type].id ? 'wa:' + m[m.type].id : '', at: (+m.timestamp || Date.now() / 1000) * 1000, ext: 'wa:' + m.id }, async () => ({ name: names[m.from] || '+' + m.from }));
+        }
+      }
+      return;
+    }
+    const ch = o.object === 'instagram' ? 'ig' : 'fb';
+    for (const en of o.entry || []) for (const e of en.messaging || []) {
+      const m = e.message; if (!m) continue;
+      if (m.is_echo) continue;   /* our own reply coming back: already stored when sent */
+      const who = e.sender.id, att = (m.attachments || [])[0], kind = m.text ? 'text' : att ? (att.type === 'image' ? 'image' : att.type || 'file') : 'text';
+      await saveIn(env, ch + ':' + who, ch, { kind, text: m.text || '', media: att && att.payload && att.payload.url || '', at: e.timestamp || Date.now(), ext: ch + ':' + m.mid },
+        async () => {
+          const f = ch === 'ig' ? 'name,username,profile_pic' : 'first_name,last_name,profile_pic';
+          const r = await fetch(GRAPH + '/' + who + '?fields=' + f + '&access_token=' + encodeURIComponent(env.META_PAGE_TOKEN || '')); const p = await r.json();
+          return { name: ch === 'ig' ? (p.name || p.username) : [p.first_name, p.last_name].filter(Boolean).join(' ') || p.name, pic: p.profile_pic };
+        });
+    }
+  })());
+  return new Response('EVENT_RECEIVED');
+}
+async function metaSend(env, k, text) {
+  /* Meta lets a business answer freely for 24 h after the guest's last message */
+  if (Date.now() - (+k.last_in_at || 0) > DAY) throw new Error('WINDOW_24H');
+  const id = k.id.split(':')[1];
+  if (k.channel === 'wa') {
+    const r = await fetch(GRAPH + '/' + env.WA_PHONE_ID + '/messages', { method: 'POST', headers: { Authorization: 'Bearer ' + env.WA_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ messaging_product: 'whatsapp', to: id, type: 'text', text: { body: text } }) });
+    if (!r.ok) throw new Error('SEND_FAILED'); const j = await r.json(); return { ext: 'wa:' + ((j.messages || [])[0] || {}).id };
+  }
+  const r = await fetch(GRAPH + '/me/messages?access_token=' + encodeURIComponent(env.META_PAGE_TOKEN || ''), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ recipient: { id }, messaging_type: 'RESPONSE', message: { text } }) });
+  if (!r.ok) throw new Error('SEND_FAILED'); const j = await r.json(); return { ext: k.channel + ':' + j.message_id };
+}
+
+/* ---------- the app's API ---------- */
+async function api(req, env, url) {
+  const key = (req.headers.get('Authorization') || '').replace(/^Bearer /, '') || url.searchParams.get('k') || '';
+  if (!env.INBOX_KEY || !same(key, env.INBOX_KEY)) return json({ ok: false, error: 'BAD_KEY' }, 401);
+  const p = url.pathname, body = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
+  if (p === '/api/threads') {
+    const r = await env.DB.prepare('SELECT id, channel, name, pic, last_at, last_in_at, last_text, unread, tag FROM contacts ORDER BY last_at DESC LIMIT 300').all();
+    return json({ ok: true, threads: r.results, now: Date.now() });
+  }
+  if (p === '/api/msgs') {
+    const c = url.searchParams.get('c') || '', after = +url.searchParams.get('after') || 0;
+    const r = await env.DB.prepare('SELECT id, dir, kind, text, media, by, at FROM msgs WHERE c = ? AND id > ? ORDER BY id DESC LIMIT 200').bind(c, after).all();
+    return json({ ok: true, msgs: r.results.reverse() });
+  }
+  if (p === '/api/read') { await env.DB.prepare('UPDATE contacts SET unread = 0 WHERE id = ?').bind(String(body.c || '')).run(); return json({ ok: true }); }
+  if (p === '/api/tag') { await env.DB.prepare('UPDATE contacts SET tag = ? WHERE id = ?').bind(String(body.tag || '').slice(0, 30), String(body.c || '')).run(); return json({ ok: true }); }
+  if (p === '/api/send') {
+    const k = await contact(env, String(body.c || '')), text = String(body.text || '').trim().slice(0, 2000);
+    if (!k || !text) return json({ ok: false, error: 'BAD_FORM' });
+    try {
+      const r = k.channel === 'line' ? await lineSend(env, k, text) : await metaSend(env, k, text);
+      await saveOut(env, k.id, text, String(body.by || '').slice(0, 30), r.ext);
+      return json({ ok: true, paid: !!r.paid });
+    } catch (e) { return json({ ok: false, error: e.message }); }
+  }
+  if (p === '/api/media') {   /* LINE and WhatsApp keep pictures behind the token: pass them through */
+    const m = url.searchParams.get('m') || '';
+    let r = null;
+    if (m.startsWith('line:')) r = await fetch('https://api-data.line.me/v2/bot/message/' + m.slice(5) + '/content', { headers: { Authorization: 'Bearer ' + env.LINE_TOKEN } });
+    else if (m.startsWith('wa:')) { const meta = await (await fetch(GRAPH + '/' + m.slice(3), { headers: { Authorization: 'Bearer ' + env.WA_TOKEN } })).json(); if (meta.url) r = await fetch(meta.url, { headers: { Authorization: 'Bearer ' + env.WA_TOKEN } }); }
+    if (!r || !r.ok) return new Response('not found', { status: 404, headers: CORS });
+    return new Response(r.body, { headers: Object.assign({ 'Content-Type': r.headers.get('Content-Type') || 'application/octet-stream', 'Cache-Control': 'private, max-age=86400' }, CORS) });
+  }
+  return json({ ok: false, error: 'NOT_FOUND' }, 404);
+}
+
+export default {
+  async fetch(req, env, ctx) {
+    const url = new URL(req.url);
+    if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
+    try {
+      if (url.pathname === '/setup') { await setup(env); return new Response('Lana Inbox ready'); }
+      if (url.pathname === '/line') return await lineHook(req, env, ctx);
+      if (url.pathname === '/meta') return await metaHook(req, env, ctx);
+      if (url.pathname.startsWith('/api/')) return await api(req, env, url);
+      return json({ ok: true, msg: 'Lana Inbox is running', channels: { line: !!env.LINE_TOKEN, facebook_instagram: !!env.META_PAGE_TOKEN, whatsapp: !!env.WA_TOKEN } });
+    } catch (e) { return json({ ok: false, error: String(e.message || e) }, 500); }
+  }
+};
