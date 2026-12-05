@@ -62,7 +62,7 @@ html, body { overflow: hidden; }
 .av { position: relative; width: 46px; height: 46px; border-radius: 50%; background: var(--sand); display: grid; place-items: center; font-weight: 600; font-size: 17px; overflow: visible; }
 .av img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
 .ch { position: absolute; right: -3px; bottom: -3px; width: 19px; height: 19px; border-radius: 50%; border: 2px solid var(--card); display: grid; place-items: center; font-size: 9px; font-weight: 700; color: #fff; }
-.ch.line { background: #06c755; } .ch.fb { background: #1877f2; } .ch.ig { background: linear-gradient(45deg, #f58529, #dd2a7b, #8134af); } .ch.tiktok { background: #111; }
+.ch.line { background: #06c755; } .ch.fb { background: #1877f2; } .ch.ig { background: linear-gradient(45deg, #f58529, #dd2a7b, #8134af); } .ch.tiktok { background: #111; } .ch.wa { background: #25d366; }
 .th .nm { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .th .lt { color: var(--ink-2); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .th .rt { display: grid; justify-items: end; gap: 4px; font-size: 12px; color: var(--ink-2); }
@@ -120,8 +120,8 @@ html, body { overflow: hidden; }
   var demo = !!window.INBOX_DEMO, $ = function (id) { return document.getElementById(id); };
   var C = window.LANA_CONFIG || {};
   var S = { url: '', key: '', threads: [], cur: null, msgs: {}, filter: 'all', q: '', lastId: {}, unread: 0, cfg: null, by: '' };
-  try { S.url = localStorage.getItem('lana-inbox-url') || APP.WORKER || ''; S.key = localStorage.getItem('lana-inbox-key') || ''; S.by = localStorage.getItem('lana-inbox-by') || ''; } catch (e) {}
-  var CH = { line: ['LINE', 'L'], fb: ['Facebook', 'f'], ig: ['Instagram', 'IG'], tiktok: ['TikTok', 'T'] };
+  try { S.url = localStorage.getItem('lana-inbox-url') || APP.WORKER || 'https://lana-inbox.kandarlinclinic.workers.dev'; S.key = localStorage.getItem('lana-inbox-key') || ''; S.by = localStorage.getItem('lana-inbox-by') || ''; } catch (e) {}
+  var CH = { line: ['LINE', 'L'], fb: ['Facebook', 'f'], ig: ['Instagram', 'IG'], wa: ['WhatsApp', 'W'], tiktok: ['TikTok', 'T'] };
   var TAGS = ['รอตอบ', 'สนใจ', 'จองแล้ว'];
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function toast(m) { var t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { t.hidden = true; }, 3400); }
@@ -163,7 +163,7 @@ html, body { overflow: hidden; }
       '<div class="bar"><span class="brand">Lana<small>Inbox</small></span>' + (S.unread ? '<span class="tot">' + S.unread + '</span>' : '') + '<span class="sp"></span>' +
       (('Notification' in window) && Notification.permission !== 'granted' ? '<button id="bell">เปิดแจ้งเตือน</button>' : '') + (demo ? '' : '<button id="gear">ตั้งค่า</button>') + '</div>' +
       '<div class="main' + (cur ? ' open' : '') + '"><div class="list">' +
-      '<div>' + (demo ? '<div class="demo-note">ตัวอย่าง (ข้อมูลจำลอง) · จะมีแชทใหม่เด้งเข้ามาเรื่อยๆ</div>' : '') + '<div class="filters">' + [['all', 'ทั้งหมด'], ['unread', 'ยังไม่อ่าน'], ['line', 'LINE'], ['fb', 'Facebook'], ['ig', 'Instagram'], ['tiktok', 'TikTok']].map(function (f) {
+      '<div>' + (demo ? '<div class="demo-note">ตัวอย่าง (ข้อมูลจำลอง) · จะมีแชทใหม่เด้งเข้ามาเรื่อยๆ</div>' : '') + '<div class="filters">' + [['all', 'ทั้งหมด'], ['unread', 'ยังไม่อ่าน'], ['line', 'LINE'], ['fb', 'Facebook'], ['ig', 'Instagram'], ['wa', 'WhatsApp']].map(function (f) {
         var n = f[0] === 'all' ? 0 : f[0] === 'unread' ? S.threads.filter(function (t) { return t.unread; }).length : S.threads.filter(function (t) { return t.channel === f[0] && t.unread; }).length;
         return '<button data-f="' + f[0] + '" aria-pressed="' + (S.filter === f[0]) + '">' + f[1] + (n ? ' · ' + n : '') + '</button>'; }).join('') + '</div>' +
       '<div class="search"><input id="q" placeholder="ค้นหาชื่อ ข้อความ หรือป้าย" value="' + esc(S.q) + '"></div></div>' +
@@ -203,7 +203,7 @@ html, body { overflow: hidden; }
   function grow(t) { t.style.height = 'auto'; t.style.height = Math.min(160, t.scrollHeight + 2) + 'px'; }
   function setupView(app) {
     app.innerHTML = '<div class="setup"><h1>Lana Inbox</h1><p>ตั้งค่าครั้งแรกในเครื่องนี้ (ดูค่าในคู่มือ)</p>' +
-      '<label>ลิงก์ Worker (Cloudflare)<input id="s-url" placeholder="https://lana-inbox.xxxx.workers.dev" value="' + esc(S.url) + '"></label>' +
+      '<label>ลิงก์ Worker (Cloudflare)<input id="s-url" placeholder="https://lana-inbox.kandarlinclinic.workers.dev" value="' + esc(S.url) + '"></label>' +
       '<label>รหัสผ่าน Inbox<input id="s-key" type="password" value=""></label>' +
       '<label>ชื่อคนตอบในเครื่องนี้ (ไม่ใส่ก็ได้)<input id="s-by" placeholder="เช่น แอน" value="' + esc(S.by) + '"></label>' +
       (S.err ? '<span class="err">' + esc(S.err) + '</span>' : '') + '<button class="go" id="s-go">เข้าใช้งาน</button></div>';
