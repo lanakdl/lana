@@ -2801,6 +2801,7 @@ export class Shop {
     this.secrets = kv.secrets ? JSON.parse(kv.secrets) : {};
     this.photosMap = kv.photos ? JSON.parse(kv.photos) : {};
     this.gasUrl = kv.gasUrl || '';
+    this.groups = kv.lineGroups ? JSON.parse(kv.lineGroups) : {};   /* branch id -> LINE group id, for new-booking notes */
     this.cfgHash = kv.cfgHash || '';
     if (this.cfg) cfApplyConfig(this.cfg.tables || {});
     var from = cfDayBefore(cfNow().date, CF_KEEP_DAYS), self = this;
@@ -3003,6 +3004,14 @@ export class Shop {
       if (url.pathname.indexOf('/photo/') === 0) return this.photo(url.pathname.slice(7));
       if (url.pathname === '/photos') return this.gallery(url);
       if (url.pathname === '/line-staff') return cfJson(await this.lineStaff(JSON.parse(await request.text())));
+      if (url.pathname === '/line-group') {   /* the company's group bot (คุณเลขา): links branch groups, posts new bookings */
+        var gb = await request.text(), gsec = this.env.LINE_GROUP_SECRET || '';
+        if (!gsec || !this.env.LINE_GROUP_TOKEN) return cfJson({ ok: true });
+        var gk = await crypto.subtle.importKey('raw', new TextEncoder().encode(gsec), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+        var gs0 = new Uint8Array(await crypto.subtle.sign('HMAC', gk, new TextEncoder().encode(gb))), gstr = ''; gs0.forEach(function (x) { gstr += String.fromCharCode(x); });
+        if (btoa(gstr) !== (request.headers.get('x-line-signature') || '')) return new Response('bad signature', { status: 401 });
+        return cfJson(await this.lineStaff(JSON.parse(gb || '{}'), 'group'));
+      }
       var raw = await request.text(), req = JSON.parse(raw || '{}');
       if (req.events) return cfJson(await this.lineStaff(req));
       if (!req.action) return cfJson(await this.beamWebhook(req));
@@ -3037,6 +3046,7 @@ export class Shop {
     this.flush(job.dirty);
     var failed = await this.after(job, st);
     if (job.push.length) await this.linePush(job.push, st);
+    if (!err && !failed && req.app === 'station' && req.action === 'sBook' && out && out.ok) await this.bookNote(req, out, st).catch(function () {});
     var res;
     if (err) res = { ok: false, error: err };
     else if (failed) res = { ok: false, error: failed };
@@ -3057,11 +3067,42 @@ export class Shop {
     this.flush(job.dirty); await this.after(job, st);
     return { ok: true };
   }
-  async lineStaff(req) {
-    var token = this.secrets.LINE_STAFF_TOKEN; if (!token || !this.cfg) return { ok: true };
+  /* a booking made at the counter or from the chat inbox: a short note in that branch's LINE group */
+  async bookNote(req, out, st) {
+    var to = this.groups[req.branch], token = this.env.LINE_GROUP_TOKEN || this.secrets.LINE_STAFF_TOKEN; if (!to || !token) return;
+    var pg = lnFind(LANA.PROGRAMS, req.prog) || {}, n = Math.max(1, Math.min(4, +req.n || 1)), b = out.booking || {}, d = String(req.date || '').split('-'), m = +req.time;
+    var ph = String(req.phone || '').replace(/\D/g, ''), price = (+pg.price || 0) * n;
+    var text = '📅 จองใหม่' + (/แชท/.test(req.by || '') ? ' (' + String(req.by).slice(0, 30) + ')' : '') + '\n' +
+      'คุณ ' + String(req.name || '').trim().slice(0, 40) + '\n' +
+      'เบอร์ ' + (ph.length === 10 ? ph.slice(0, 3) + '-' + ph.slice(3, 6) + '-' + ph.slice(6) : ph) + '\n' +
+      n + ' ท่าน\n' +
+      (pg.name_th || req.prog) + ' ' + price.toLocaleString('en-US') + '.-' + (n > 1 ? ' (ท่านละ ' + (+pg.price || 0).toLocaleString('en-US') + ')' : '') + '\n' +
+      'วันที่ ' + (+d[2]) + '/' + (+d[1]) + ' เวลา ' + lnHM(m) + ' น.' + (b.code ? '\nรหัส ' + b.code : '') + (req.note && !/^จองจากแชท/.test(req.note) ? '\nหมายเหตุ ' + String(req.note).slice(0, 80) : '');
+    var r = await fetch('https://api.line.me/v2/bot/message/push', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ to: to, messages: [{ type: 'text', text: text }] }) }).catch(function () { return { status: 0 }; });
+    st.log('', b.id || '', r.status === 200 ? 'group_book_note' : 'group_note_failed', req.branch);
+  }
+  async lineStaff(req, via) {
+    var token = via === 'group' ? this.env.LINE_GROUP_TOKEN : this.secrets.LINE_STAFF_TOKEN; if (!token || !this.cfg) return { ok: true };
     var self = this, job = this.newJob(), st = this.store(job), now = cfNow();
+    var say = function (ev, t) { return fetch('https://api.line.me/v2/bot/message/reply', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ replyToken: ev.replyToken, messages: [{ type: 'text', text: t }] }) }).catch(function () {}); };
     for (var i = 0; i < (req.events || []).length; i++) {
       var ev = req.events[i];
+      var gid = ev.source && ev.source.type === 'group' ? ev.source.groupId : '';
+      if (gid && ev.type === 'message' && ev.message && ev.message.type === 'text' && ev.replyToken) {
+        var gt = String(ev.message.text || '').trim(), gm = gt.match(/^(ผูกกลุ่ม|ยกเลิกผูกกลุ่ม)\s*([A-Za-z]{2,5})?$/);
+        if (gm) {
+          var bid = String(gm[2] || '').toUpperCase(), brx = st.branches().filter(function (b) { return b.id === bid; })[0];
+          if (gm[1] === 'ยกเลิกผูกกลุ่ม') { var gs = this.groups; Object.keys(gs).forEach(function (k) { if (gs[k] === gid) delete gs[k]; }); }
+          else if (!brx) { await say(ev, 'ไม่พบสาขานี้ พิมพ์ว่า ผูกกลุ่ม ' + st.branches().map(function (b) { return b.id; }).join(' / ')); continue; }
+          else this.groups[bid] = gid;
+          this.sql.exec('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)', 'lineGroups', JSON.stringify(this.groups));
+          st.log('', '', 'line_group_link', (gm[1] === 'ผูกกลุ่ม' ? bid : 'unlink') + ' ' + gid.slice(-6));
+          await say(ev, gm[1] === 'ผูกกลุ่ม' ? 'ผูกกลุ่มนี้กับสาขา ' + (brx.name_th || bid) + ' แล้วค่ะ ✅\nต่อไปมีการจองจากหน้าร้านหรือจากแชท จะแจ้งในกลุ่มนี้' : 'ยกเลิกการแจ้งการจองในกลุ่มนี้แล้วค่ะ');
+          continue;
+        }
+      }
+      /* the group bot sits in every company group (clinic too): only Lana-linked groups get Lana answers */
+      if (via === 'group') { var linked = false, gg = this.groups; Object.keys(gg).forEach(function (k) { if (gg[k] === gid) linked = true; }); if (!gid || !linked) continue; }
       if (ev.type !== 'message' || !ev.message || ev.message.type !== 'text' || !ev.replyToken) continue;
       var text = String(ev.message.text || '');
       if (!/ขอคิว|คิวว่าง|ตารางคิว|คิววันนี้|คิวพรุ่งนี้|queue|slot/i.test(text)) continue;
