@@ -3102,7 +3102,7 @@ export class Shop {
         }
       }
       /* the group bot sits in every company group (clinic too): only Lana-linked groups get Lana answers */
-      if (via === 'group') { var linked = false, gg = this.groups; Object.keys(gg).forEach(function (k) { if (gg[k] === gid) linked = true; }); if (!gid || !linked) continue; }
+      if (via === 'group') continue;   /* the group bot only links groups and posts new bookings, it never answers chat */
       if (ev.type !== 'message' || !ev.message || ev.message.type !== 'text' || !ev.replyToken) continue;
       var text = String(ev.message.text || '');
       if (!/ขอคิว|คิวว่าง|ตารางคิว|คิววันนี้|คิวพรุ่งนี้|queue|slot/i.test(text)) continue;
