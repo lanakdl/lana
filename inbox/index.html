@@ -144,7 +144,7 @@ html, body { overflow: hidden; }
     return fetch(C.API_URL, { method: 'POST', body: JSON.stringify(Object.assign({ app: app, action: action, kiosk: k, branch: br }, data || {})) })
       .then(function (r) { return r.json(); }).then(function (j) { if (!j.ok) throw new Error(j.error); return j.data; });
   }
-  var ERR = { KEY: 'รหัสผ่าน Inbox ไม่ถูกต้อง', NET: 'เชื่อมต่อไม่ได้ ลองใหม่', WINDOW_24H: 'เกิน 24 ชั่วโมงหลังลูกค้าทักล่าสุด Facebook/IG ไม่ให้ส่งแล้ว ต้องรอลูกค้าทักมาใหม่',
+  var ERR = { KEY: 'รหัสผ่าน Inbox ไม่ถูกต้อง', BAD_KEY: 'รหัสผ่าน Inbox ไม่ถูกต้อง', NET: 'เชื่อมต่อไม่ได้ ลองใหม่', WINDOW_24H: 'เกิน 24 ชั่วโมงหลังลูกค้าทักล่าสุด Facebook/IG ไม่ให้ส่งแล้ว ต้องรอลูกค้าทักมาใหม่',
     LINE_QUOTA: 'โควตาข้อความ LINE OA เดือนนี้หมดแล้ว ตอบในแอป LINE OA แทน หรืออัปแพ็กเกจ', CHANNEL_OFF: 'ช่องทางนี้ยังไม่ได้เปิดส่ง', KIOSK_KEY: 'ยังไม่ได้ตั้งรหัสแท็บเล็ตในเครื่องนี้ (ตั้งที่หน้ารับงานก่อน)', NO_LANA: 'ยังไม่ได้ตั้งลิงก์ระบบ Lana' };
   function errT(e) { var k = String(e && e.message || e); return ERR[k] || (/^META_SEND/.test(k) ? 'Facebook/IG ส่งไม่ได้: ' + k.slice(10) : /^LINE_SEND/.test(k) ? 'LINE ส่งไม่ได้ (' + k.slice(10) + ')' : k); }
 
@@ -219,7 +219,7 @@ html, body { overflow: hidden; }
       beeped = 1;
       if (S.cur && !S.threads.some(function (t) { return t.id === S.cur; })) S.cur = null;
       render();
-    }).catch(function (e) { if (String(e.message) === 'KEY') { S.key = ''; S.err = errT(e); try { localStorage.removeItem('lana-inbox-key'); } catch (x) {} render(); } });
+    }).catch(function (e) { if (/KEY$/.test(String(e.message))) { S.key = ''; S.err = errT(e); try { localStorage.removeItem('lana-inbox-key'); } catch (x) {} render(); } });
   }
   function loadMsgs(full) {
     var c = S.cur; if (!c) return Promise.resolve();
