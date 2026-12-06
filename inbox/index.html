@@ -68,7 +68,7 @@ html, body { overflow: hidden; }
 .th .rt { display: grid; justify-items: end; gap: 4px; font-size: 12px; color: var(--ink-2); }
 .th .un { background: var(--warn); color: #fff; border-radius: 99px; min-width: 20px; padding: 0 6px; text-align: center; font-weight: 600; }
 .tagchip { display: inline-block; font-size: 11px; padding: 0 7px; border-radius: 99px; background: var(--sand); color: var(--ink); margin-left: 4px; vertical-align: 1px; }
-.chat { display: grid; grid-template-rows: auto auto 1fr auto auto; min-height: 0; background: var(--chat); }
+.chat { display: grid; grid-template-rows: auto auto 1fr auto auto auto; min-height: 0; background: var(--chat); }
 .chead { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--card); border-bottom: 1px solid var(--line); }
 .chead .back { display: none; border: 0; background: transparent; font-size: 22px; padding: 0 6px; }
 .chead .who { flex: 1; min-width: 0; }
@@ -91,6 +91,41 @@ html, body { overflow: hidden; }
 .compose { display: flex; gap: 8px; align-items: flex-end; padding: 8px 10px max(10px, env(safe-area-inset-bottom, 0px)); background: var(--card); }
 .compose textarea { resize: none; min-height: 44px; max-height: 160px; border-radius: 18px; }
 .compose .send { flex: 0 0 auto; border: 0; background: var(--ink); color: var(--paper); border-radius: 99px; padding: 11px 18px; font-weight: 600; }
+.compose .pic { flex: 0 0 auto; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--line); background: var(--paper); border-radius: 50%; font-size: 19px; cursor: pointer; }
+.imgbar { display: flex; gap: 10px; align-items: center; padding: 8px 10px 0; background: var(--card); }
+.imgbar img { width: 64px; height: 64px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); }
+.imgbar .sp { flex: 1; font-size: 13px; color: var(--ink-2); }
+.imgbar button { border: 1px solid var(--line); background: var(--paper); border-radius: 99px; padding: 7px 14px; font-size: 13px; }
+.imgbar button.go { background: var(--ink); color: var(--paper); border-color: var(--ink); font-weight: 600; }
+.quick button.mine { background: color-mix(in srgb, var(--olive) 16%, var(--paper)); }
+.quick button.edit { border-style: dashed; color: var(--ink-2); }
+.ov { position: fixed; inset: 0; z-index: 40; background: rgba(20, 12, 8, .45); display: grid; place-items: center; padding: 16px; }
+.ovbox { width: min(560px, 100%); max-height: calc(100dvh - 32px); overflow-y: auto; background: var(--card); border-radius: 16px; padding: 16px; display: grid; gap: 12px; }
+.ovbox h2 { font-size: 18px; display: flex; align-items: center; gap: 8px; }
+.ovbox h2 .sp { flex: 1; }
+.ovbox h2 button { border: 0; background: transparent; font-size: 22px; line-height: 1; padding: 0 4px; }
+.rp { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
+.rp b { font-size: 14px; }
+.rp p { grid-column: 1 / -1; margin: 0; font-size: 13px; color: var(--ink-2); white-space: pre-wrap; max-height: 4.4em; overflow: hidden; }
+.rp .act { display: flex; gap: 4px; }
+.rp .act button { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 3px 9px; font-size: 12.5px; }
+.rp .act button.del { color: var(--warn); }
+.rpf { display: grid; gap: 8px; padding: 12px; border-radius: 12px; background: color-mix(in srgb, var(--olive) 10%, var(--card)); }
+.rpf textarea { min-height: 110px; resize: vertical; }
+.rpf .row { display: flex; gap: 8px; justify-content: flex-end; }
+.rpf .row button { border: 1px solid var(--line); background: var(--paper); border-radius: 99px; padding: 8px 16px; }
+.rpf .row button.go { background: var(--ink); color: var(--paper); border-color: var(--ink); font-weight: 600; }
+.ovbox .hint { font-size: 12.5px; color: var(--ink-2); margin: 0; }
+.chead .bkbtn { flex: 0 0 auto; border: 0; background: var(--olive); color: var(--olive-ink); border-radius: 99px; padding: 6px 12px; font-size: 13px; font-weight: 600; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chips button { border: 1px solid var(--line); background: var(--paper); border-radius: 99px; padding: 6px 11px; font-size: 13px; }
+.chips button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.chips button:disabled { opacity: .35; text-decoration: line-through; }
+.ovbox label { display: grid; gap: 4px; font-size: 13px; color: var(--ink-2); }
+.ovbox .lbl { font-size: 13px; color: var(--ink-2); }
+.ovbox .big { border: 0; background: var(--ink); color: var(--paper); border-radius: 12px; padding: 12px; font-weight: 600; }
+.ovbox .big:disabled { opacity: .45; }
+.ovbox .who { font-size: 13px; color: var(--ok); }
 .empty { display: grid; place-items: center; text-align: center; color: var(--ink-2); padding: 40px 20px; }
 .setup { max-width: 440px; margin: 40px auto; padding: 0 18px; display: grid; gap: 12px; }
 .setup h1 { font-family: var(--f-display); font-size: 30px; }
@@ -119,7 +154,7 @@ html, body { overflow: hidden; }
   'use strict';
   var demo = !!window.INBOX_DEMO, $ = function (id) { return document.getElementById(id); };
   var C = window.LANA_CONFIG || {};
-  var S = { url: '', key: '', threads: [], cur: null, msgs: {}, filter: 'all', q: '', lastId: {}, unread: 0, cfg: null, by: '' };
+  var S = { url: '', key: '', threads: [], cur: null, msgs: {}, filter: 'all', q: '', lastId: {}, unread: 0, cfg: null, by: '', replies: [], img: null, rpm: false, rpf: null, rpDel: 0, bk: null };
   try { S.url = localStorage.getItem('lana-inbox-url') || APP.WORKER || 'https://lana-inbox.kandarlinclinic.workers.dev'; S.key = localStorage.getItem('lana-inbox-key') || ''; S.by = localStorage.getItem('lana-inbox-by') || ''; } catch (e) {}
   var CH = { line: ['LINE', 'L'], fb: ['Facebook', 'f'], ig: ['Instagram', 'IG'], wa: ['WhatsApp', 'W'], tiktok: ['TikTok', 'T'] };
   var TAGS = ['รอตอบ', 'สนใจ', 'จองแล้ว'];
@@ -145,7 +180,7 @@ html, body { overflow: hidden; }
       .then(function (r) { return r.json(); }).then(function (j) { if (!j.ok) throw new Error(j.error); return j.data; });
   }
   var ERR = { KEY: 'รหัสผ่าน Inbox ไม่ถูกต้อง', BAD_KEY: 'รหัสผ่าน Inbox ไม่ถูกต้อง', NET: 'เชื่อมต่อไม่ได้ ลองใหม่', WINDOW_24H: 'เกิน 24 ชั่วโมงหลังลูกค้าทักล่าสุด Facebook/IG ไม่ให้ส่งแล้ว ต้องรอลูกค้าทักมาใหม่',
-    LINE_QUOTA: 'โควตาข้อความ LINE OA เดือนนี้หมดแล้ว ตอบในแอป LINE OA แทน หรืออัปแพ็กเกจ', CHANNEL_OFF: 'ช่องทางนี้ยังไม่ได้เปิดส่ง', KIOSK_KEY: 'ยังไม่ได้ตั้งรหัสแท็บเล็ตในเครื่องนี้ (ตั้งที่หน้ารับงานก่อน)', NO_LANA: 'ยังไม่ได้ตั้งลิงก์ระบบ Lana' };
+    LINE_QUOTA: 'โควตาข้อความ LINE OA เดือนนี้หมดแล้ว ตอบในแอป LINE OA แทน หรืออัปแพ็กเกจ', CHANNEL_OFF: 'ช่องทางนี้ยังไม่ได้เปิดส่ง', KIOSK_KEY: 'ยังไม่ได้ตั้งรหัสแท็บเล็ตในเครื่องนี้ (ตั้งที่หน้ารับงานก่อน)', NO_LANA: 'ยังไม่ได้ตั้งลิงก์ระบบ Lana', IMG_BIG: 'รูปใหญ่เกินไป ลองรูปอื่น', NOT_HERE: 'โปรแกรมนี้ไม่มีที่สาขานี้', BAD_TIME: 'เวลานี้จองไม่ได้แล้ว เลือกใหม่', NEED_NAME: 'ใส่ชื่อลูกค้าก่อน', BAD_PHONE: 'เบอร์โทรไม่ถูกต้อง', SLOT_TAKEN: 'เวลานี้เพิ่งเต็ม เลือกเวลาอื่น', IMG_READ: 'เปิดรูปนี้ไม่ได้ ลองรูปอื่น', BAD_FORM: 'กรอกข้อมูลไม่ครบ' };
   function errT(e) { var k = String(e && e.message || e); return ERR[k] || (/^META_SEND/.test(k) ? 'Facebook/IG ส่งไม่ได้: ' + k.slice(10) : /^LINE_SEND/.test(k) ? 'LINE ส่งไม่ได้ (' + k.slice(10) + ')' : k); }
 
   /* ---------- render ---------- */
@@ -173,7 +208,10 @@ html, body { overflow: hidden; }
           '<span class="rt"><span>' + ago(+t.last_at) + '</span>' + (t.unread ? '<span class="un">' + t.unread + '</span>' : '') + '</span></button>'; }).join('')
         : '<div class="empty">' + (S.threads.length ? 'ไม่มีแชทตรงกับที่เลือก' : 'ยังไม่มีแชท<br>พอลูกค้าทักมาที่ LINE / Facebook / IG จะขึ้นที่นี่') + '</div>') + '</div></div>' +
       '<div class="chat">' + (cur ? chatView(cur) : '<div></div><div></div><div class="empty">เลือกแชทด้านซ้าย</div><div></div><div></div>') + '</div></div></div>';
+    if (S.rpm) h += repliesView();
+    if (S.bk) h += bookView();
     app.innerHTML = h;
+    if (focused && /^(rp|bk)-/.test(focused) && $(focused)) { var fe = $(focused); fe.focus(); try { fe.setSelectionRange(fe.value.length, fe.value.length); } catch (x) {} }
     var m = $('msgs'); if (m && (keepScroll || S.jump)) { m.scrollTop = m.scrollHeight; S.jump = false; }
     if ($('txt')) { $('txt').value = draft; grow($('txt')); if (focused === 'txt') { $('txt').focus(); } }
     if (focused === 'q' && $('q')) { $('q').focus(); $('q').setSelectionRange(S.q.length, S.q.length); }
@@ -193,11 +231,13 @@ html, body { overflow: hidden; }
     });
     var c = CH[t.channel] || [t.channel];
     return '<div class="chead"><button class="back" data-back aria-label="กลับ">‹</button>' + avatar(t) + '<span class="who"><b>' + esc(t.name || 'ลูกค้า') + '</b><span>' + esc(c[0]) + '</span></span>' +
-      '<span class="tags">' + TAGS.map(function (g) { return '<button data-tag="' + g + '" aria-pressed="' + (t.tag === g) + '">' + g + '</button>'; }).join('') + '</span></div>' +
+      (demo ? '' : '<button class="bkbtn" data-bkopen>📅 ลงจอง</button>') + '<span class="tags">' + TAGS.map(function (g) { return '<button data-tag="' + g + '" aria-pressed="' + (t.tag === g) + '">' + g + '</button>'; }).join('') + '</span></div>' +
       (warn ? '<div class="warnbar">' + esc(warn) + '</div>' : '<div></div>') +
       '<div class="msgs" id="msgs">' + (h || '<div class="empty">กำลังโหลด…</div>') + '</div>' +
-      '<div class="quick">' + [['q-today', 'คิวว่างวันนี้'], ['q-tmr', 'คิวว่างพรุ่งนี้'], ['menu', 'เมนูราคา'], ['book', 'ลิงก์จอง'], ['pay', 'วิธีจ่าย'], ['hi', 'ทักทาย']].map(function (q) { return '<button data-qr="' + q[0] + '">' + q[1] + '</button>'; }).join('') + '</div>' +
-      '<div class="compose"><textarea id="txt" rows="1" placeholder="พิมพ์ข้อความ… (แก้ได้ก่อนส่ง)"></textarea><button class="send" id="send"' + (left != null && left <= 0 ? ' disabled' : '') + '>ส่ง</button></div>';
+      '<div class="quick">' + [['q-today', 'คิวว่างวันนี้'], ['q-tmr', 'คิวว่างพรุ่งนี้'], ['menu', 'เมนูราคา']].map(function (q) { return '<button data-qr="' + q[0] + '">' + q[1] + '</button>'; }).join('') +
+        S.replies.map(function (r) { return '<button class="mine" data-rp="' + r.id + '">' + esc(r.title) + '</button>'; }).join('') + (demo ? '' : '<button class="edit" data-rpm>✎ ข้อความสำเร็จรูป</button>') + '</div>' +
+      (S.img ? '<div class="imgbar"><img src="' + S.img.url + '" alt="รูปที่จะส่ง"><span class="sp">ส่งรูปนี้ให้ลูกค้า?</span><button data-imgx>ยกเลิก</button><button class="go" data-imgsend' + (left != null && left <= 0 ? ' disabled' : '') + '>ส่งรูป</button></div>' : '<div></div>') +
+      '<div class="compose">' + (demo ? '' : '<label class="pic" title="ส่งรูป" aria-label="ส่งรูป">📷<input id="imgin" type="file" accept="image/*" hidden></label>') + '<textarea id="txt" rows="1" placeholder="พิมพ์ข้อความ… (แก้ได้ก่อนส่ง · วางรูปได้)"></textarea><button class="send" id="send"' + (left != null && left <= 0 ? ' disabled' : '') + '>ส่ง</button></div>';
   }
   function mediaUrl(m) { if (/^https?:/.test(m)) return m; if (demo) return ''; return S.url.replace(/\/+$/, '') + '/api/media?m=' + encodeURIComponent(m) + '&k=' + encodeURIComponent(S.key); }
   function grow(t) { t.style.height = 'auto'; t.style.height = Math.min(160, t.scrollHeight + 2) + 'px'; }
@@ -241,11 +281,137 @@ html, body { overflow: hidden; }
       try { var n = new Notification((CH[t.channel] || ['แชท'])[0] + ' · ' + (t.name || 'ลูกค้า'), { body: t.last_text || '', tag: t.id, icon: 'icon-192.png' }); n.onclick = function () { window.focus(); open(t.id); n.close(); }; } catch (e) {}
     }
   }
-  function open(id) { S.cur = id; S.jump = true; if (!S.msgs[id]) S.msgs[id] = null; render(); loadMsgs(true); }
+  function open(id) { if (S.cur !== id) S.img = null; S.cur = id; S.jump = true; if (!S.msgs[id]) S.msgs[id] = null; render(); loadMsgs(true); }
 
   /* ---------- quick replies (filled into the box, edit before sending) ---------- */
+  function put(txt) { var t = $('txt'); if (!t) return; t.value = (t.value ? t.value.replace(/\s+$/, '') + '\n\n' : '') + txt; grow(t); t.focus(); }
+  /* saved replies: kept on the server so every tablet and phone shows the same list */
+  function defaults() {
+    return [
+      { title: 'ทักทาย', text: 'สวัสดีค่ะ Lana Sleep Salon & Massage ยินดีให้บริการค่ะ 😊\nHello from Lana Sleep Salon & Massage! How can we help?' },
+      { title: 'ลิงก์จอง', text: C.CUST_LIFF_ID ? 'จองคิวและดูเวลาว่างได้ที่ลิงก์นี้เลยค่ะ\nBook online here:\nhttps://liff.line.me/' + C.CUST_LIFF_ID : 'จองคิวได้ที่ LINE ของร้านเลยค่ะ หรือแจ้งวันเวลาที่สะดวกได้เลยนะคะ\nYou can book through our LINE, or just tell us the day and time.' },
+      { title: 'วิธีจ่าย', text: 'ร้านรับชำระด้วย QR พร้อมเพย์ บัตรเครดิต/เดบิต หรือเงินสดค่ะ\nWe accept Thai QR (PromptPay), credit/debit card or cash.' },
+      { title: 'ขอบคุณ', text: 'ขอบคุณที่ใช้บริการค่ะ แล้วพบกันใหม่นะคะ 🙏\nThank you for visiting us, see you again!' }
+    ];
+  }
+  function loadReplies() {
+    if (demo) return;
+    call('/api/replies').then(function (r) {
+      if (!r.seeded && !r.replies.length) return call('/api/replies', { seed: defaults() });
+      return r;
+    }).then(function (r) { S.replies = r.replies; render(); }).catch(function () {});
+  }
+  function saveReply(body) {
+    return call('/api/replies', body).then(function (r) { S.replies = r.replies; S.rpf = null; S.rpDel = 0; render(); }).catch(function (e) { toast(errT(e)); });
+  }
+  function repliesView() {
+    var f = S.rpf;
+    return '<div class="ov" data-ovbg><div class="ovbox" role="dialog" aria-label="ข้อความสำเร็จรูป"><h2>ข้อความสำเร็จรูป<span class="sp"></span><button data-rpclose aria-label="ปิด">×</button></h2>' +
+      '<p class="hint">กดชื่อข้อความที่แถบด้านล่างแชท ข้อความจะไปอยู่ในช่องพิมพ์ แก้ได้ก่อนส่ง · ใช้ร่วมกันทุกเครื่อง</p>' +
+      (f ? '<div class="rpf"><label>ชื่อปุ่ม (สั้นๆ)<input id="rp-t" maxlength="30" value="' + esc(f.title) + '" placeholder="เช่น เวลาเปิดร้าน"></label>' +
+        '<label>ข้อความ<textarea id="rp-x" placeholder="ข้อความที่จะส่งให้ลูกค้า">' + esc(f.text) + '</textarea></label>' +
+        '<div class="row"><button data-rpcancel>ยกเลิก</button><button class="go" data-rpsave>บันทึก</button></div></div>'
+        : '<button class="go" data-rpnew style="border:0;background:var(--ink);color:var(--paper);border-radius:12px;padding:10px;font-weight:600">＋ เพิ่มข้อความใหม่</button>') +
+      (S.replies.length ? S.replies.map(function (r, i) {
+        return '<div class="rp"><b>' + esc(r.title) + '</b><span class="act">' +
+          (i ? '<button data-rpup="' + r.id + '" aria-label="เลื่อนขึ้น">↑</button>' : '') + (i < S.replies.length - 1 ? '<button data-rpdn="' + r.id + '" aria-label="เลื่อนลง">↓</button>' : '') +
+          '<button data-rped="' + r.id + '">แก้</button><button class="del" data-rpdel="' + r.id + '">' + (S.rpDel === r.id ? 'กดอีกครั้งเพื่อลบ' : 'ลบ') + '</button></span><p>' + esc(r.text) + '</p></div>'; }).join('')
+        : '<p class="hint">ยังไม่มีข้อความ</p>') + '</div></div>';
+  }
+  /* pictures: shrink on this device first (quick to send, and LINE / Meta take it fine) */
+  function pickImage(file) {
+    if (!file || !/^image\//.test(file.type)) return;
+    var rd = new FileReader();
+    rd.onload = function () {
+      var im = new Image();
+      im.onload = function () {
+        var max = 1600, w = im.naturalWidth, h = im.naturalHeight, k = Math.min(1, max / Math.max(w, h));
+        var cv = document.createElement('canvas'); cv.width = Math.round(w * k); cv.height = Math.round(h * k);
+        var g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(im, 0, 0, cv.width, cv.height);
+        var url = cv.toDataURL('image/jpeg', .82);
+        if (url.length > 2400000) url = cv.toDataURL('image/jpeg', .6);
+        S.img = { url: url, b64: url.split(',')[1], mime: 'image/jpeg' }; render();
+      };
+      im.onerror = function () { toast(errT('IMG_READ')); };
+      im.src = rd.result;
+    };
+    rd.readAsDataURL(file);
+  }
+  function sendImg() {
+    var c = S.cur, img = S.img; if (!c || !img) return;
+    var b = document.querySelector('[data-imgsend]'); if (b) { b.disabled = true; b.textContent = 'กำลังส่ง…'; }
+    call('/api/sendimg', { c: c, data: img.b64, mime: img.mime, by: S.by }).then(function (r) {
+      S.img = null; render(); if (r.paid) toast('ส่งแล้ว (LINE นับเป็นข้อความ push)'); loadMsgs(false); loadThreads();
+    }).catch(function (e) { if (b) { b.disabled = false; b.textContent = 'ส่งรูป'; } toast(errT(e)); });
+  }
+  /* ---------- book straight from the chat (uses this tablet's branch login, like the station) ---------- */
+  function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function hhmm(m) { return pad(Math.floor(m / 60)) + ':' + pad(m % 60); }
+  var DOW = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
+  function dayLabel(ds, i) { var d = new Date(ds + 'T00:00:00'); return (i === 0 ? 'วันนี้' : i === 1 ? 'พรุ่งนี้' : DOW[d.getDay()]) + ' ' + d.getDate() + '/' + (d.getMonth() + 1); }
+  function bkBranch() { try { return localStorage.getItem('lana-kiosk-branch') || ''; } catch (e) { return ''; } }
+  function bookOpen() {
+    var t = S.threads.filter(function (x) { return x.id === S.cur; })[0] || {};
+    var nm = /^[0-9a-z]{4,}$/i.test(t.name || '') ? '' : (t.name || '');
+    S.bk = { branch: bkBranch(), brs: [], date: ymd(new Date()), n: 1, prog: '', time: null, name: nm, phone: '', note: 'จองจากแชท ' + ((CH[t.channel] || [''])[0]), progs: null, times: null, days: 8, who: null, busy: false };
+    render();
+    var k = S.bk;
+    (S.cfg ? Promise.resolve(S.cfg) : lana('cust', 'config').then(function (c) { S.cfg = c; return c; })).then(function (c) {
+      if (S.bk !== k) return;
+      k.brs = (c.branches || []).filter(function (b) { return b.active; });
+      if (!k.brs.some(function (b) { return b.id === k.branch; }) && k.brs.length) k.branch = k.brs[0].id;
+      bookProgs();
+    }).catch(function () { bookProgs(); });
+  }
+  function bookProgs() {
+    var k = S.bk; if (!k) return; k.progs = null; k.times = null; render();
+    lana('station', 'sBookInfo', { branch: k.branch }).then(function (r) {
+      if (S.bk !== k) return; k.progs = r.progs; k.days = r.days || 8;
+      if (k.prog && !r.progs.some(function (p) { return p.id === k.prog; })) { k.prog = ''; k.time = null; }
+      if (k.prog) bookTimes(); else render();
+    }).catch(function (e) { S.bk = null; render(); toast(errT(e)); });
+  }
+  function bookTimes() {
+    var k = S.bk; if (!k || !k.prog) return; k.times = null; render();
+    lana('station', 'sBookInfo', { branch: k.branch, date: k.date, prog: k.prog, n: k.n }).then(function (r) {
+      if (S.bk !== k) return; k.times = r.times; if (k.time != null && !r.times.some(function (x) { return x.m === k.time && x.ok; })) k.time = null; render();
+    }).catch(function (e) { toast(errT(e)); });
+  }
+  function bookWho() {
+    var k = S.bk, ph = (k.phone || '').replace(/\D/g, ''); if (ph.length < 9) { k.who = null; return; }
+    lana('station', 'sBookWho', { branch: k.branch, phone: ph }).then(function (r) { if (S.bk !== k) return; k.who = r.member; if (r.member && !k.name) k.name = r.member.name; render(); }).catch(function () {});
+  }
+  function bookView() {
+    var k = S.bk, days = []; for (var i = 0; i < (k.days || 8); i++) { var d = new Date(); d.setDate(d.getDate() + i); days.push(ymd(d)); }
+    var pg = (k.progs || []).filter(function (p) { return p.id === k.prog; })[0];
+    var ready = k.prog && k.time != null && k.name.trim() && k.phone.replace(/\D/g, '').length >= 9 && !k.busy;
+    return '<div class="ov" data-ovbg><div class="ovbox" role="dialog" aria-label="ลงจอง"><h2>ลงจองให้ลูกค้า<span class="sp"></span><button data-bkclose aria-label="ปิด">×</button></h2>' +
+      (k.brs.length > 1 ? '<div class="lbl">สาขา</div><div class="chips">' + k.brs.map(function (b) { return '<button data-bkb="' + esc(b.id) + '" aria-pressed="' + (k.branch === b.id) + '">' + esc(b.name_th || b.id) + '</button>'; }).join('') + '</div>' : '') +
+      '<p class="hint">ลูกค้าจ่ายที่ร้าน · ร้านได้รับแจ้งในกลุ่ม LINE ของสาขา</p>' +
+      (!k.progs ? '<p class="hint">กำลังโหลดเมนู…</p>' :
+        '<label>โปรแกรม<select id="bk-prog"><option value="">— เลือก —</option>' + k.progs.map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === k.prog ? ' selected' : '') + '>' + esc(p.name) + ' · ' + p.min + ' นาที · ' + Number(p.price).toLocaleString('en-US') + '.-</option>'; }).join('') + '</select></label>' +
+        '<div class="lbl">จำนวนคน</div><div class="chips">' + [1, 2, 3, 4].map(function (n) { return '<button data-bkn="' + n + '" aria-pressed="' + (k.n === n) + '">' + n + ' คน</button>'; }).join('') + '</div>' +
+        '<div class="lbl">วัน</div><div class="chips">' + days.map(function (ds, i) { return '<button data-bkd="' + ds + '" aria-pressed="' + (k.date === ds) + '">' + dayLabel(ds, i) + '</button>'; }).join('') + '</div>' +
+        '<div class="lbl">เวลา</div>' + (!k.prog ? '<p class="hint">เลือกโปรแกรมก่อน</p>' : !k.times ? '<p class="hint">กำลังหาเวลาว่าง…</p>' : !k.times.some(function (x) { return x.ok; }) ? '<p class="hint">วันนี้ไม่มีเวลาว่างสำหรับโปรแกรมนี้ ลองวันอื่น</p>' :
+          '<div class="chips">' + k.times.map(function (x) { return '<button data-bkt="' + x.m + '" aria-pressed="' + (k.time === x.m) + '"' + (x.ok ? '' : ' disabled') + '>' + hhmm(x.m) + '</button>'; }).join('') + '</div>') +
+        '<label>เบอร์โทร<input id="bk-phone" type="tel" inputmode="tel" value="' + esc(k.phone) + '" placeholder="08x-xxx-xxxx"></label>' + (k.who ? '<span class="who">สมาชิกเดิม: ' + esc(k.who.name) + '</span>' : '') +
+        '<label>ชื่อลูกค้า<input id="bk-name" value="' + esc(k.name) + '" placeholder="ชื่อที่ใช้เรียกที่ร้าน"></label>' +
+        '<label>หมายเหตุ<input id="bk-note" value="' + esc(k.note) + '"></label>' +
+        '<button class="big" data-bkgo' + (ready ? '' : ' disabled') + '>' + (k.busy ? 'กำลังจอง…' : 'ยืนยันจอง' + (pg && k.time != null ? ' · ' + dayLabel(k.date, days.indexOf(k.date)) + ' ' + hhmm(k.time) : '')) + '</button>') +
+      '</div></div>';
+  }
+  function bookGo() {
+    var k = S.bk; if (!k || k.busy) return; k.busy = true; render();
+    var pg = (k.progs || []).filter(function (p) { return p.id === k.prog; })[0] || {};
+    lana('station', 'sBook', { branch: k.branch, prog: k.prog, n: k.n, date: k.date, time: k.time, name: k.name.trim(), phone: k.phone.replace(/\D/g, ''), note: k.note, by: ('แชท ' + (S.by || '')).trim() }).then(function (r) {
+      var b = r.booking || {}, d = new Date(k.date + 'T00:00:00');
+      S.bk = null; render();
+      put('จองให้เรียบร้อยแล้วค่ะ ✅\n' + pg.name + (k.n > 1 ? ' · ' + k.n + ' ท่าน' : '') + '\nวันที่ ' + d.getDate() + '/' + (d.getMonth() + 1) + ' เวลา ' + hhmm(k.time) + ' น.\nชื่อ ' + k.name.trim() + (b.code ? ' · รหัส ' + b.code : '') +
+        '\nกรุณามาก่อนเวลาประมาณ 10 นาทีนะคะ\n\nBooked ✅ ' + d.getDate() + '/' + (d.getMonth() + 1) + ' at ' + hhmm(k.time) + '. Please arrive about 10 minutes early.');
+      toast('จองแล้ว · ข้อความยืนยันอยู่ในช่องพิมพ์ กดส่งได้เลย');
+    }).catch(function (e) { k.busy = false; render(); toast(errT(e)); if (String(e.message) === 'SLOT_TAKEN') bookTimes(); });
+  }
   function quick(kind) {
-    var put = function (txt) { var t = $('txt'); if (!t) return; t.value = (t.value ? t.value.replace(/\s+$/, '') + '\n\n' : '') + txt; grow(t); t.focus(); };
     if (kind === 'q-today' || kind === 'q-tmr') return lana('station', 'sQueueText', { tomorrow: kind === 'q-tmr' }).then(function (r) { put(r.text); }).catch(function (e) { toast(errT(e)); });
     if (kind === 'menu') return menuText().then(put).catch(function (e) { toast(errT(e)); });
     if (kind === 'book') return put(C.CUST_LIFF_ID ? 'จองคิวและดูเวลาว่างได้ที่ลิงก์นี้เลยค่ะ\nBook online here:\nhttps://liff.line.me/' + C.CUST_LIFF_ID : 'จองคิวได้ที่ LINE ของร้านเลยค่ะ หรือแจ้งวันเวลาที่สะดวกได้เลยนะคะ\nYou can book through our LINE, or just tell us the day and time.');
@@ -270,15 +436,34 @@ html, body { overflow: hidden; }
     if (el.id === 's-go') {
       S.url = $('s-url').value.trim(); S.key = $('s-key').value.trim(); S.by = $('s-by').value.trim(); S.err = '';
       try { localStorage.setItem('lana-inbox-url', S.url); localStorage.setItem('lana-inbox-key', S.key); localStorage.setItem('lana-inbox-by', S.by); } catch (x) {}
-      return loadThreads();
+      loadReplies(); return loadThreads();
     }
     if (el.id === 'gear') { S.key = ''; S.err = ''; return render(); }
     if (el.id === 'bell') { try { Notification.requestPermission().then(function () { render(); }); } catch (x) {} return; }
     if (d.f) { S.filter = d.f; return render(); }
     if (d.c) return open(d.c);
-    if (d.back !== undefined) { S.cur = null; return render(); }
+    if (d.back !== undefined) { S.cur = null; S.img = null; return render(); }
     if (d.tag) { var t = S.threads.filter(function (x) { return x.id === S.cur; })[0]; if (!t) return; t.tag = t.tag === d.tag ? '' : d.tag; render(); return call('/api/tag', { c: t.id, tag: t.tag }).catch(function (x) { toast(errT(x)); }); }
     if (d.qr) return quick(d.qr);
+    if (d.rp) { var rr = S.replies.filter(function (x) { return String(x.id) === d.rp; })[0]; if (rr) put(rr.text); return; }
+    if (d.rpm !== undefined) { S.rpm = true; S.rpf = null; S.rpDel = 0; return render(); }
+    if (d.rpclose !== undefined) { S.rpm = false; S.rpf = null; return render(); }
+    if (d.rpnew !== undefined) { S.rpf = { id: 0, title: '', text: '' }; render(); if ($('rp-t')) $('rp-t').focus(); return; }
+    if (d.rpcancel !== undefined) { S.rpf = null; return render(); }
+    if (d.rped) { var re = S.replies.filter(function (x) { return String(x.id) === d.rped; })[0]; if (re) { S.rpf = { id: re.id, title: re.title, text: re.text }; render(); if ($('rp-x')) $('rp-x').focus(); } return; }
+    if (d.rpsave !== undefined) { var f = S.rpf; if (!f || !f.title.trim() || !f.text.trim()) return toast('ใส่ชื่อปุ่มและข้อความก่อน'); return saveReply({ id: f.id || undefined, title: f.title, text: f.text }); }
+    if (d.rpdel) { if (S.rpDel !== +d.rpdel) { S.rpDel = +d.rpdel; return render(); } return saveReply({ del: +d.rpdel }); }
+    if (d.rpup) return saveReply({ move: +d.rpup, dir: -1 });
+    if (d.rpdn) return saveReply({ move: +d.rpdn, dir: 1 });
+    if (d.imgx !== undefined) { S.img = null; return render(); }
+    if (d.bkopen !== undefined) return bookOpen();
+    if (d.bkclose !== undefined) { S.bk = null; return render(); }
+    if (d.bkb) { if (S.bk.branch !== d.bkb) { S.bk.branch = d.bkb; S.bk.time = null; bookProgs(); } return; }
+    if (d.bkn) { S.bk.n = +d.bkn; return bookTimes(); }
+    if (d.bkd) { S.bk.date = d.bkd; S.bk.time = null; return bookTimes(); }
+    if (d.bkt) { S.bk.time = +d.bkt; return render(); }
+    if (d.bkgo !== undefined) return bookGo();
+    if (d.imgsend !== undefined) return sendImg();
     if (el.id === 'send') return send();
   });
   function send() {
@@ -288,13 +473,24 @@ html, body { overflow: hidden; }
       t.value = ''; grow(t); b.disabled = false; if (r.paid) toast('ส่งแล้ว (LINE นับเป็นข้อความ push)'); loadMsgs(false); loadThreads();
     }).catch(function (e) { b.disabled = false; toast(errT(e)); });
   }
-  document.addEventListener('input', function (e) { if (e.target.id === 'q') { S.q = e.target.value; render(); } if (e.target.id === 'txt') grow(e.target); });
+  document.addEventListener('input', function (e) { if (e.target.id === 'q') { S.q = e.target.value; render(); } if (e.target.id === 'txt') grow(e.target);
+    if (S.bk && e.target.id === 'bk-name') { S.bk.name = e.target.value; syncGo(); } if (S.bk && e.target.id === 'bk-note') S.bk.note = e.target.value;
+    if (S.bk && e.target.id === 'bk-phone') { S.bk.phone = e.target.value; syncGo(); if (e.target.value.replace(/\D/g, '').length === 10) bookWho(); }
+    if (S.rpf && e.target.id === 'rp-t') S.rpf.title = e.target.value; if (S.rpf && e.target.id === 'rp-x') S.rpf.text = e.target.value; });
+  function syncGo() { var k = S.bk, b = document.querySelector('[data-bkgo]'); if (b) b.disabled = !(k.prog && k.time != null && k.name.trim() && k.phone.replace(/\D/g, '').length >= 9 && !k.busy); }
+  document.addEventListener('change', function (e) { if (e.target.id === 'bk-prog') { S.bk.prog = e.target.value; S.bk.time = null; return bookTimes(); } if (e.target.id === 'imgin') { pickImage(e.target.files && e.target.files[0]); e.target.value = ''; } });
+  document.addEventListener('paste', function (e) {
+    if (!S.cur || !e.clipboardData) return;
+    var it = [].slice.call(e.clipboardData.items || []).filter(function (x) { return x.kind === 'file' && /^image\//.test(x.type); })[0];
+    if (it) { e.preventDefault(); pickImage(it.getAsFile()); }
+  });
+  document.addEventListener('click', function (e) { if (e.target.hasAttribute && e.target.hasAttribute('data-ovbg')) { S.rpm = false; S.rpf = null; S.bk = null; render(); } });
   document.addEventListener('keydown', function (e) { if (e.target.id === 'txt' && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } });
   document.addEventListener('visibilitychange', function () { if (!document.hidden && S.cur) loadMsgs(false); });
 
   if (!demo && 'serviceWorker' in navigator) { try { navigator.serviceWorker.register('sw.js'); } catch (e) {} }
   render();
-  if (demo || (S.url && S.key)) loadThreads();
+  if (demo || (S.url && S.key)) { loadThreads(); loadReplies(); }
   setInterval(function () { if (demo || (S.url && S.key)) loadThreads(); }, 6000);
   setInterval(function () { if (S.cur && !document.hidden) loadMsgs(false); }, 3000);
 })();
