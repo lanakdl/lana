@@ -127,7 +127,10 @@ async function metaSend(env, k, text) {
 
 /* ---------- the app's API ---------- */
 async function api(req, env, url) {
-  const key = (req.headers.get('Authorization') || '').replace(/^Bearer /, '') || url.searchParams.get('k') || '';
+  /* the app sends the password URL-encoded, so a Thai password fits in the header */
+  let key = (req.headers.get('Authorization') || '').replace(/^Bearer /, '');
+  try { key = decodeURIComponent(key); } catch (e) {}
+  key = key || url.searchParams.get('k') || '';
   if (!env.INBOX_KEY || !same(key, env.INBOX_KEY)) return json({ ok: false, error: 'BAD_KEY' }, 401);
   const p = url.pathname, body = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
   if (p === '/api/threads') {

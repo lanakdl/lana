@@ -7,3 +7,6 @@ workers_dev = true
 binding = "DB"
 database_name = "lana-inbox"
 database_id = "27b6451d-115c-4b19-9757-5d28886a74d3"
+
+[observability]
+enabled = true
