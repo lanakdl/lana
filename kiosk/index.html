@@ -1427,9 +1427,25 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
   function qrSvg(text) {
     try { var q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); } catch (e) { return '<span class="hint">' + esc(text) + '</span>'; }
   }
+  /* shared chat inbox: tablets that have signed in to Lana Inbox once show its unread count here, so whoever is free can answer */
+  var CHAT = { n: 0, on: false };
+  function chatLink() {
+    var n = CHAT.n, st = 'font-size:13px;color:inherit;text-decoration:none;margin-right:10px;' + (n ? 'opacity:1;font-weight:600' : 'opacity:.6');
+    return '<a href="../inbox/" target="lana-inbox" style="' + st + '">💬 แชท' + (n ? ' <span style="background:#a4502f;color:#fff;border-radius:99px;padding:0 7px;font-size:12px">' + n + '</span>' : '') + '</a>';
+  }
+  function chatPoll() {
+    var u = '', k = ''; try { u = localStorage.getItem('lana-inbox-url') || ''; k = localStorage.getItem('lana-inbox-key') || ''; } catch (e) {}
+    if (!u || !k || document.hidden) return;
+    fetch(u.replace(/\/+$/, '') + '/api/unread', { headers: { Authorization: 'Bearer ' + encodeURIComponent(k) } }).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j || !j.ok) return; var before = CHAT.n; CHAT.n = +j.unread || 0;
+      if (CHAT.n > before && CHAT.on) { try { var a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; g.gain.value = .06; o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + .15); } catch (e) {} }
+      CHAT.on = true; if (CHAT.n !== before && !demo && S.key) render();
+    }).catch(function () {});
+  }
+  setInterval(chatPoll, 15000); setTimeout(chatPoll, 1500);
   function render() {
     $('app').lang = S.lang;
-    $('tlang').innerHTML = (demo || !S.key ? '' : '<a href="../station/?tab=beds" style="font-size:13px;color:inherit;opacity:.6;margin-right:12px;text-decoration:none">🛏 สถานะเตียง</a><a href="../station/?tab=sched" style="font-size:13px;color:inherit;opacity:.6;margin-right:12px;text-decoration:none">📅 ตารางนัด</a><a href="../station/?tab=queue" style="font-size:13px;color:inherit;opacity:.6;margin-right:10px;text-decoration:none">หน้ารับงาน ›</a>') + '<button data-lang="th" aria-pressed="' + (S.lang === 'th') + '">ไทย</button><button data-lang="en" aria-pressed="' + (S.lang === 'en') + '">EN</button><button data-lang="zh" aria-pressed="' + (S.lang === 'zh') + '">中文</button>';
+    $('tlang').innerHTML = (demo || !S.key ? '' : '<a href="../station/?tab=beds" style="font-size:13px;color:inherit;opacity:.6;margin-right:12px;text-decoration:none">🛏 สถานะเตียง</a><a href="../station/?tab=sched" style="font-size:13px;color:inherit;opacity:.6;margin-right:12px;text-decoration:none">📅 ตารางนัด</a><a href="../station/?tab=queue" style="font-size:13px;color:inherit;opacity:.6;margin-right:12px;text-decoration:none">หน้ารับงาน ›</a>' + chatLink()) + '<button data-lang="th" aria-pressed="' + (S.lang === 'th') + '">ไทย</button><button data-lang="en" aria-pressed="' + (S.lang === 'en') + '">EN</button><button data-lang="zh" aria-pressed="' + (S.lang === 'zh') + '">中文</button>';
     if (!S.cfg) { $('tbody').innerHTML = '<div class="khome"><div class="spin"></div></div>'; return; }
     $('tback').style.visibility = S.k.screen === 'home' ? 'hidden' : 'visible';
     $('tname').textContent = 'Lana · ' + nm(branch(S.branch));
