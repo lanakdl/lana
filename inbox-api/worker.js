@@ -24,8 +24,13 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS contacts (id TEXT PRIMARY KEY, channel TEXT, name TEXT, pic TEXT, last_in_at INTEGER DEFAULT 0, last_at INTEGER DEFAULT 0, last_text TEXT, unread INTEGER DEFAULT 0, tag TEXT DEFAULT '', reply_token TEXT, reply_at INTEGER DEFAULT 0)`,
   `CREATE TABLE IF NOT EXISTS msgs (id INTEGER PRIMARY KEY AUTOINCREMENT, c TEXT, dir TEXT, kind TEXT, text TEXT, media TEXT, by TEXT, at INTEGER, ext TEXT)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS msgs_ext ON msgs (ext)`,
-  `CREATE INDEX IF NOT EXISTS msgs_c ON msgs (c, id)`
+  `CREATE INDEX IF NOT EXISTS msgs_c ON msgs (c, id)`,
+  `CREATE TABLE IF NOT EXISTS replies (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, text TEXT, ord INTEGER DEFAULT 0)`,
+  `CREATE TABLE IF NOT EXISTS files (id TEXT PRIMARY KEY, mime TEXT, data BLOB, at INTEGER)`,
+  `CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)`
 ];
+let ready = false;   /* new tables appear by themselves after an update, no need to open /setup again */
+async function ensure(env) { if (!ready) { await setup(env); ready = true; } }
 async function setup(env) { for (const s of SCHEMA) await env.DB.prepare(s).run(); }
 
 /* ---------- store ---------- */
@@ -46,10 +51,11 @@ async function saveIn(env, c, ch, m, profile) {
   return true;
 }
 function preview(m) { return m.kind === 'text' ? String(m.text || '').slice(0, 80) : m.kind === 'image' ? '📷 รูปภาพ' : m.kind === 'sticker' ? '😊 สติกเกอร์' : '📎 ' + m.kind; }
-async function saveOut(env, c, text, by, ext) {
+async function saveOut(env, c, text, by, ext, kind, media) {
   const at = Date.now();
-  await env.DB.prepare('INSERT INTO msgs (c, dir, kind, text, media, by, at, ext) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(c, 'out', 'text', text, '', by || '', at, ext || null).run();
-  await env.DB.prepare('UPDATE contacts SET last_at = ?, last_text = ?, unread = 0 WHERE id = ?').bind(at, text.slice(0, 80), c).run();
+  kind = kind || 'text';
+  await env.DB.prepare('INSERT INTO msgs (c, dir, kind, text, media, by, at, ext) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(c, 'out', kind, text || '', media || '', by || '', at, ext || null).run();
+  await env.DB.prepare('UPDATE contacts SET last_at = ?, last_text = ?, unread = 0 WHERE id = ?').bind(at, kind === 'image' ? '📷 รูปภาพ' : text.slice(0, 80), c).run();
 }
 
 /* ---------- LINE ---------- */
@@ -66,11 +72,12 @@ async function lineHook(req, env, ctx) {
   })();
   return new Response('ok');
 }
-async function lineSend(env, k, text) {
+async function lineSend(env, k, text, img) {
   /* the free reply token works about a minute after the guest's message, once; after that a paid push */
   const fresh = k.reply_token && Date.now() - (+k.reply_at || 0) < 55 * 1000;
   const url = 'https://api.line.me/v2/bot/message/' + (fresh ? 'reply' : 'push');
-  const payload = fresh ? { replyToken: k.reply_token, messages: [{ type: 'text', text }] } : { to: k.id.slice(5), messages: [{ type: 'text', text }] };
+  const messages = img ? [{ type: 'image', originalContentUrl: img, previewImageUrl: img }] : [{ type: 'text', text }];
+  const payload = fresh ? { replyToken: k.reply_token, messages } : { to: k.id.slice(5), messages };
   const r = await fetch(url, { method: 'POST', headers: { Authorization: 'Bearer ' + env.LINE_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
   if (fresh) await env.DB.prepare('UPDATE contacts SET reply_token = NULL WHERE id = ?').bind(k.id).run();
   if (!r.ok) { const t = await r.text(); throw new Error(/limit/i.test(t) ? 'LINE_QUOTA' : 'SEND_FAILED'); }
@@ -113,15 +120,15 @@ async function metaHook(req, env, ctx) {
   })());
   return new Response('EVENT_RECEIVED');
 }
-async function metaSend(env, k, text) {
+async function metaSend(env, k, text, img) {
   /* Meta lets a business answer freely for 24 h after the guest's last message */
   if (Date.now() - (+k.last_in_at || 0) > DAY) throw new Error('WINDOW_24H');
   const id = k.id.split(':')[1];
   if (k.channel === 'wa') {
-    const r = await fetch(GRAPH + '/' + env.WA_PHONE_ID + '/messages', { method: 'POST', headers: { Authorization: 'Bearer ' + env.WA_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ messaging_product: 'whatsapp', to: id, type: 'text', text: { body: text } }) });
+    const r = await fetch(GRAPH + '/' + env.WA_PHONE_ID + '/messages', { method: 'POST', headers: { Authorization: 'Bearer ' + env.WA_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify(img ? { messaging_product: 'whatsapp', to: id, type: 'image', image: { link: img } } : { messaging_product: 'whatsapp', to: id, type: 'text', text: { body: text } }) });
     if (!r.ok) throw new Error('SEND_FAILED'); const j = await r.json(); return { ext: 'wa:' + ((j.messages || [])[0] || {}).id };
   }
-  const r = await fetch(GRAPH + '/me/messages?access_token=' + encodeURIComponent(env.META_PAGE_TOKEN || ''), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ recipient: { id }, messaging_type: 'RESPONSE', message: { text } }) });
+  const r = await fetch(GRAPH + '/me/messages?access_token=' + encodeURIComponent(env.META_PAGE_TOKEN || ''), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ recipient: { id }, messaging_type: 'RESPONSE', message: img ? { attachment: { type: 'image', payload: { url: img, is_reusable: true } } } : { text } }) });
   if (!r.ok) throw new Error('SEND_FAILED'); const j = await r.json(); return { ext: k.channel + ':' + j.message_id };
 }
 
@@ -141,6 +148,49 @@ async function api(req, env, url) {
     const c = url.searchParams.get('c') || '', after = +url.searchParams.get('after') || 0;
     const r = await env.DB.prepare('SELECT id, dir, kind, text, media, by, at FROM msgs WHERE c = ? AND id > ? ORDER BY id DESC LIMIT 200').bind(c, after).all();
     return json({ ok: true, msgs: r.results.reverse() });
+  }
+  if (p === '/api/unread') {   /* the kiosk's chat badge */
+    const r = await env.DB.prepare('SELECT COALESCE(SUM(unread), 0) AS n, COUNT(CASE WHEN unread > 0 THEN 1 END) AS t FROM contacts').first();
+    return json({ ok: true, unread: r.n, threads: r.t });
+  }
+  if (p === '/api/replies') {   /* saved replies, shared by every device */
+    if (req.method === 'POST') {
+      if (Array.isArray(body.seed)) {   /* first-time defaults from the app, only once */
+        const done = await env.DB.prepare("SELECT v FROM meta WHERE k = 'seeded'").first();
+        if (!done) {
+          let i = 0; for (const x of body.seed.slice(0, 20)) await env.DB.prepare('INSERT INTO replies (title, text, ord) VALUES (?, ?, ?)').bind(String(x.title || '').slice(0, 30), String(x.text || '').slice(0, 2000), i++).run();
+          await env.DB.prepare("INSERT OR REPLACE INTO meta (k, v) VALUES ('seeded', '1')").run();
+        }
+      } else if (body.del) await env.DB.prepare('DELETE FROM replies WHERE id = ?').bind(+body.del).run();
+      else if (body.move) {   /* {move: id, dir: -1 | 1} */
+        const all = (await env.DB.prepare('SELECT id FROM replies ORDER BY ord, id').all()).results.map(x => x.id);
+        const i = all.indexOf(+body.move), j = i + (+body.dir || 0);
+        if (i >= 0 && j >= 0 && j < all.length) { [all[i], all[j]] = [all[j], all[i]]; for (let n = 0; n < all.length; n++) await env.DB.prepare('UPDATE replies SET ord = ? WHERE id = ?').bind(n, all[n]).run(); }
+      } else {
+        const title = String(body.title || '').trim().slice(0, 30), text = String(body.text || '').trim().slice(0, 2000);
+        if (!title || !text) return json({ ok: false, error: 'BAD_FORM' });
+        if (body.id) await env.DB.prepare('UPDATE replies SET title = ?, text = ? WHERE id = ?').bind(title, text, +body.id).run();
+        else { const m = await env.DB.prepare('SELECT COALESCE(MAX(ord), -1) + 1 AS o FROM replies').first(); await env.DB.prepare('INSERT INTO replies (title, text, ord) VALUES (?, ?, ?)').bind(title, text, m.o).run(); }
+      }
+    }
+    const r = await env.DB.prepare('SELECT id, title, text FROM replies ORDER BY ord, id').all();
+    const seeded = !!(await env.DB.prepare("SELECT v FROM meta WHERE k = 'seeded'").first());
+    return json({ ok: true, replies: r.results, seeded });
+  }
+  if (p === '/api/sendimg') {   /* a picture from the shop: kept here so LINE / Meta can fetch it by link */
+    const k = await contact(env, String(body.c || ''));
+    const mime = /^image\/(jpeg|png)$/.test(body.mime) ? body.mime : '';
+    let bytes = null; try { bytes = Uint8Array.from(atob(String(body.data || '')), ch => ch.charCodeAt(0)); } catch (e) {}
+    if (!k || !mime || !bytes || !bytes.length) return json({ ok: false, error: 'BAD_FORM' });
+    if (bytes.length > 1900000) return json({ ok: false, error: 'IMG_BIG' });
+    const id = Array.from(crypto.getRandomValues(new Uint8Array(16))).map(b => b.toString(16).padStart(2, '0')).join('');
+    await env.DB.prepare('INSERT INTO files (id, mime, data, at) VALUES (?, ?, ?, ?)').bind(id, mime, bytes, Date.now()).run();
+    const link = url.origin + '/f/' + id + (mime === 'image/png' ? '.png' : '.jpg');
+    try {
+      const r = k.channel === 'line' ? await lineSend(env, k, '', link) : await metaSend(env, k, '', link);
+      await saveOut(env, k.id, '', String(body.by || '').slice(0, 30), r.ext, 'image', link);
+      return json({ ok: true, paid: !!r.paid });
+    } catch (e) { return json({ ok: false, error: e.message }); }
   }
   if (p === '/api/read') { await env.DB.prepare('UPDATE contacts SET unread = 0 WHERE id = ?').bind(String(body.c || '')).run(); return json({ ok: true }); }
   if (p === '/api/tag') { await env.DB.prepare('UPDATE contacts SET tag = ? WHERE id = ?').bind(String(body.tag || '').slice(0, 30), String(body.c || '')).run(); return json({ ok: true }); }
@@ -172,7 +222,12 @@ export default {
       if (url.pathname === '/setup') { await setup(env); return new Response('Lana Inbox ready'); }
       if (url.pathname === '/line') return await lineHook(req, env, ctx);
       if (url.pathname === '/meta') return await metaHook(req, env, ctx);
-      if (url.pathname.startsWith('/api/')) return await api(req, env, url);
+      if (url.pathname.startsWith('/f/')) {   /* pictures the shop sent, public by an unguessable link (LINE / Meta fetch them) */
+        const f = await env.DB.prepare('SELECT mime, data FROM files WHERE id = ?').bind(url.pathname.slice(3).replace(/\.\w+$/, '')).first();
+        if (!f) return new Response('not found', { status: 404 });
+        return new Response(new Uint8Array(f.data), { headers: { 'Content-Type': f.mime, 'Cache-Control': 'public, max-age=31536000, immutable' } });
+      }
+      if (url.pathname.startsWith('/api/')) { await ensure(env); return await api(req, env, url); }
       return json({ ok: true, msg: 'Lana Inbox is running', channels: { line: !!env.LINE_TOKEN, facebook_instagram: !!env.META_PAGE_TOKEN, whatsapp: !!env.WA_TOKEN } });
     } catch (e) { return json({ ok: false, error: String(e.message || e) }, 500); }
   }
