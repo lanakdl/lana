@@ -194,12 +194,14 @@ async function api(req, env, url) {
   }
   if (p === '/api/wa-check') {   /* is the WhatsApp account still sending its messages to this app? body.fix re-subscribes it */
     if (!env.WA_TOKEN) return json({ ok: false, error: 'NO_WA' });
-    const waba = env.WA_WABA_ID || '1779245583165229', h = { Authorization: 'Bearer ' + env.WA_TOKEN };
+    const scopes = await (await fetch(GRAPH + '/debug_token?input_token=' + env.WA_TOKEN, { headers: { Authorization: 'Bearer ' + env.WA_TOKEN } })).json().catch(() => ({}));
+    const g = ((scopes.data || {}).granular_scopes || []).find(x => x.scope === 'whatsapp_business_management') || {};
+    const waba = String(body.waba || env.WA_WABA_ID || (g.target_ids || [])[0] || ''), h = { Authorization: 'Bearer ' + env.WA_TOKEN };
     let fixed = null;
     if (body.fix) fixed = await (await fetch(GRAPH + '/' + waba + '/subscribed_apps', { method: 'POST', headers: h })).json();
     const subs = await (await fetch(GRAPH + '/' + waba + '/subscribed_apps', { headers: h })).json();
     const phone = await (await fetch(GRAPH + '/' + env.WA_PHONE_ID + '?fields=display_phone_number,verified_name,name_status,status,platform_type,code_verification_status,quality_rating', { headers: h })).json();
-    return json({ ok: true, fixed, subs, phone });
+    return json({ ok: true, waba, wabas: g.target_ids || null, fixed, subs, phone });
   }
   if (p === '/api/read') { await env.DB.prepare('UPDATE contacts SET unread = 0 WHERE id = ?').bind(String(body.c || '')).run(); return json({ ok: true }); }
   if (p === '/api/tag') { await env.DB.prepare('UPDATE contacts SET tag = ? WHERE id = ?').bind(String(body.tag || '').slice(0, 30), String(body.c || '')).run(); return json({ ok: true }); }
