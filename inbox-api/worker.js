@@ -210,7 +210,7 @@ async function api(req, env, url) {
     if (body.page_sub) {   /* the Page also sends the replies typed in the Page inbox (message_echoes), so they count as answered here */
       const pr = await (await fetch(GRAPH + '/me/subscribed_apps?subscribed_fields=messages,messaging_postbacks,message_echoes&access_token=' + encodeURIComponent(env.META_PAGE_TOKEN || ''), { method: 'POST' })).json();
       const pg = await (await fetch(GRAPH + '/me/subscribed_apps?access_token=' + encodeURIComponent(env.META_PAGE_TOKEN || ''))).json();
-      const ig = await (await fetch(GRAPH + '/me?fields=name,instagram_business_account{id,username}&access_token=' + encodeURIComponent(env.META_PAGE_TOKEN || ''))).json();
+      const ig = await (await fetch(GRAPH + '/' + (env.IG_ID || '17841427334208718') + '?fields=username,name&access_token=' + encodeURIComponent(env.META_PAGE_TOKEN || ''))).json();
       return json({ ok: true, page: pr, now: pg, ig });
     }
     if (body.fix)fixed = await (await fetch(GRAPH + '/' + waba + '/subscribed_apps', { method: 'POST', headers: h })).json();
