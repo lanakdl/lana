@@ -1717,7 +1717,10 @@ function stSlip(b, br, store) {
     }), ext: +b.ext || 0 };
 }
 /* backend version: the station page warns when the Apps Script deployment is older than the page */
-var LN_BUILD = 76;
+var LN_BUILD = 77;
+var LN_CHAT_ALERT_AT = [540, 720, 900, 1080];   /* 09:00 12:00 15:00 18:00 Bangkok */
+var LN_CHAT_ALERT_STAFF = 'S2';   /* the owner's own staff record (test), linked to lanastaff */
+var LN_INBOX = 'https://lana-inbox.kandarlinclinic.workers.dev';
 /* a guest who booked ahead (LINE / phone) and whose time has come */
 function stBookedDue(b, now) { var t = +b.bookedFor || b.people[0].alloc[0].start; return b.status === 'checkedin' && (b.src === 'line' || !!b.fromPhone) && t <= now.min + 5 ? t : 0; }
 /* booked guest is here but no seat or nobody free for the first step: which running job to hurry */
@@ -3105,6 +3108,14 @@ export class Shop {
       if (via === 'group') continue;   /* the group bot only links groups and posts new bookings, it never answers chat */
       if (ev.type !== 'message' || !ev.message || ev.message.type !== 'text' || !ev.replyToken) continue;
       var text = String(ev.message.text || '');
+      /* the owner asks for a reminder when customer chats in Lana Inbox wait unread (09:00 12:00 15:00 18:00) */
+      var am = text.trim().match(/^(แจ้งแชท|ปิดแจ้งแชท)$/);
+      if (am && ev.source && ev.source.type === 'user' && ev.source.userId) {
+        this.sql.exec('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)', 'chatAlertTo', am[1] === 'แจ้งแชท' ? ev.source.userId : '');
+        st.log('', '', 'chat_alert_' + (am[1] === 'แจ้งแชท' ? 'on' : 'off'), ev.source.userId.slice(-6));
+        await say(ev, am[1] === 'แจ้งแชท' ? 'เปิดแจ้งเตือนแชทแล้วค่ะ ✅\nถ้ามีแชทลูกค้ายังไม่ได้อ่าน จะแจ้งตอน 9:00 12:00 15:00 18:00\n(พิมพ์ ปิดแจ้งแชท เพื่อปิด)' : 'ปิดแจ้งเตือนแชทแล้วค่ะ');
+        continue;
+      }
       if (!/ขอคิว|คิวว่าง|ตารางคิว|คิววันนี้|คิวพรุ่งนี้|queue|slot/i.test(text)) continue;
       var uid = ev.source && ev.source.userId, me = uid ? st.staff().filter(function (s) { return s.lineUserId === uid; })[0] : null;
       var named = st.branches().filter(function (b) { return text.indexOf(b.name_th) >= 0 || text.indexOf(String(b.name_th).replace('สาขา', '')) >= 0 || new RegExp('\\b' + b.id + '\\b', 'i').test(text); }).map(function (b) { return b.id; });
@@ -3130,8 +3141,19 @@ export class Shop {
     this.flush(job.dirty);
     await this.after(job, st);
     if (job.push.length) await this.linePush(job.push, st);
+    if (LN_CHAT_ALERT_AT.indexOf(now.min) >= 0) await this.chatAlert(st).catch(function () {});
     this.flush(job.dirty);
     return out;
+  }
+  /* the owner's LINE (lanastaff OA): "N customer chats wait unread" — only when there are any */
+  async chatAlert(st) {
+    var token = this.secrets.LINE_STAFF_TOKEN; if (!token) return;
+    var row = this.q("SELECT v FROM kv WHERE k = 'chatAlertTo'")[0], to = row ? row.v : null;
+    if (to === null) { var me = st.staff().filter(function (s) { return String(s.id).toUpperCase() === LN_CHAT_ALERT_STAFF; })[0]; to = me && me.lineUserId; }
+    if (!to) return;
+    var c = await (await fetch(LN_INBOX + '/count')).json(); if (!c || !(c.threads > 0)) return;
+    var r = await fetch('https://api.line.me/v2/bot/message/push', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ to: to, messages: [{ type: 'text', text: '💬 มีแชทลูกค้ายังไม่ได้อ่าน ' + c.threads + ' แชท\nเปิดตอบ: https://lanakdl.github.io/lana/inbox/' }] }) }).catch(function () { return { status: 0 }; });
+    st.log('', '', r.status === 200 ? 'chat_alert' : 'chat_alert_failed', String(c.threads));
   }
   photo(id) {
     var r = this.q('SELECT data FROM photos WHERE id = ?', String(id).replace(/[^a-f0-9]/g, ''))[0];
