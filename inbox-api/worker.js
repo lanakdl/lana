@@ -108,7 +108,16 @@ async function metaHook(req, env, ctx) {
     const ch = o.object === 'instagram' ? 'ig' : 'fb';
     for (const en of o.entry || []) for (const e of en.messaging || []) {
       const m = e.message; if (!m) continue;
-      if (m.is_echo) continue;   /* our own reply coming back: already stored when sent */
+      if (m.is_echo) {
+        /* a reply the shop sent: from this app it is already stored; from the Page inbox / Business Suite / Instagram app
+           it is stored here too, and the chat counts as answered (no more unread badge or LINE reminder) */
+        if (String(m.app_id || '') === String(env.META_APP_ID || '1864502508332686')) continue;
+        const c = ch + ':' + (e.recipient && e.recipient.id), ext = ch + ':' + m.mid;
+        if (!await contact(env, c) || await env.DB.prepare('SELECT id FROM msgs WHERE ext = ?').bind(ext).first()) continue;
+        const att = (m.attachments || [])[0], isImg = !m.text && att && att.type === 'image';
+        await saveOut(env, c, m.text || (isImg ? '' : '📎 ไฟล์'), ch === 'ig' ? 'ตอบจาก Instagram' : 'ตอบจากเพจ', ext, isImg ? 'image' : 'text', isImg ? att.payload.url : '');
+        continue;
+      }
       const who = e.sender.id, att = (m.attachments || [])[0], kind = m.text ? 'text' : att ? (att.type === 'image' ? 'image' : att.type || 'file') : 'text';
       await saveIn(env, ch + ':' + who, ch, { kind, text: m.text || '', media: att && att.payload && att.payload.url || '', at: e.timestamp || Date.now(), ext: ch + ':' + m.mid },
         async () => {
@@ -198,7 +207,12 @@ async function api(req, env, url) {
     const g = ((scopes.data || {}).granular_scopes || []).find(x => x.scope === 'whatsapp_business_management') || {};
     const waba = String(body.waba || env.WA_WABA_ID || (g.target_ids || [])[0] || ''), h = { Authorization: 'Bearer ' + env.WA_TOKEN };
     let fixed = null;
-    if (body.fix) fixed = await (await fetch(GRAPH + '/' + waba + '/subscribed_apps', { method: 'POST', headers: h })).json();
+    if (body.page_sub) {   /* the Page also sends the replies typed in the Page inbox (message_echoes), so they count as answered here */
+      const pr = await (await fetch(GRAPH + '/me/subscribed_apps?subscribed_fields=messages,messaging_postbacks,message_echoes&access_token=' + encodeURIComponent(env.META_PAGE_TOKEN || ''), { method: 'POST' })).json();
+      const pg = await (await fetch(GRAPH + '/me/subscribed_apps?access_token=' + encodeURIComponent(env.META_PAGE_TOKEN || ''))).json();
+      return json({ ok: true, page: pr, now: pg });
+    }
+    if (body.fix)fixed = await (await fetch(GRAPH + '/' + waba + '/subscribed_apps', { method: 'POST', headers: h })).json();
     const subs = await (await fetch(GRAPH + '/' + waba + '/subscribed_apps', { headers: h })).json();
     const phone = await (await fetch(GRAPH + '/' + env.WA_PHONE_ID + '?fields=display_phone_number,verified_name,name_status,status,platform_type,code_verification_status,quality_rating', { headers: h })).json();
     return json({ ok: true, waba, wabas: g.target_ids || null, fixed, subs, phone });
@@ -237,6 +251,11 @@ export default {
         const f = await env.DB.prepare('SELECT mime, data FROM files WHERE id = ?').bind(url.pathname.slice(3).replace(/\.\w+$/, '')).first();
         if (!f) return new Response('not found', { status: 404 });
         return new Response(new Uint8Array(f.data), { headers: { 'Content-Type': f.mime, 'Cache-Control': 'public, max-age=31536000, immutable' } });
+      }
+      if (url.pathname === '/count') {   /* only how many chats wait for an answer (no names, no text): the shop's LINE reminder reads it */
+        await ensure(env);
+        const r = await env.DB.prepare('SELECT COUNT(CASE WHEN unread > 0 THEN 1 END) AS t FROM contacts').first();
+        return json({ ok: true, threads: r.t });
       }
       if (url.pathname.startsWith('/api/')) { await ensure(env); return await api(req, env, url); }
       return json({ ok: true, msg: 'Lana Inbox is running', channels: { line: !!env.LINE_TOKEN, facebook_instagram: !!env.META_PAGE_TOKEN, whatsapp: !!env.WA_TOKEN } });
