@@ -1,6 +1,7 @@
 /* Lana Inbox: one place for LINE OA, Facebook Messenger, Instagram DM and WhatsApp chats of the shop.
    Cloudflare Worker + D1 (binding DB). Secrets (Cloudflare → Worker → Settings → Variables, type Secret):
    INBOX_KEY          password the Inbox app uses
+   REVIEW_KEY         optional: a separate code for Meta's app reviewers (sees only recent Facebook / Instagram chats)
    LINE_SECRET, LINE_TOKEN          LINE OA Messaging API (channel secret, long-lived token)      — optional
    META_APP_SECRET, META_VERIFY     Meta app secret, and any word used when setting the webhook     — for FB / IG / WhatsApp
    META_PAGE_TOKEN                  Page access token of the shop's Facebook Page (also sends Instagram DMs)
@@ -147,10 +148,19 @@ async function api(req, env, url) {
   let key = (req.headers.get('Authorization') || '').replace(/^Bearer /, '');
   try { key = decodeURIComponent(key); } catch (e) {}
   key = key || url.searchParams.get('k') || '';
-  if (!env.INBOX_KEY || !same(key, env.INBOX_KEY)) return json({ ok: false, error: 'BAD_KEY' }, 401);
+  /* REVIEW_KEY: a separate code for Meta's app reviewers. It sees only Facebook / Instagram chats with a message
+     in the last 7 days (their own test chats), never LINE or WhatsApp customers, and can't change settings */
+  const staff = !!env.INBOX_KEY && same(key, env.INBOX_KEY), review = !staff && !!env.REVIEW_KEY && same(key, env.REVIEW_KEY);
+  if (!staff && !review) return json({ ok: false, error: 'BAD_KEY' }, 401);
   const p = url.pathname, body = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
+  const REVIEW_SQL = "channel IN ('fb','ig') AND last_in_at > " + (Date.now() - 7 * DAY);
+  if (review) {
+    if (!/^\/api\/(threads|msgs|unread|read|send|sendimg|replies)$/.test(p) || (p === '/api/replies' && req.method === 'POST')) return json({ ok: false, error: 'NOT_FOR_REVIEW' }, 403);
+    const c = String(body.c || url.searchParams.get('c') || '');
+    if (c && !await env.DB.prepare('SELECT id FROM contacts WHERE id = ? AND ' + REVIEW_SQL).bind(c).first()) return json({ ok: false, error: 'NOT_FOUND' }, 404);
+  }
   if (p === '/api/threads') {
-    const r = await env.DB.prepare('SELECT id, channel, name, pic, last_at, last_in_at, last_text, unread, tag FROM contacts ORDER BY last_at DESC LIMIT 300').all();
+    const r = await env.DB.prepare('SELECT id, channel, name, pic, last_at, last_in_at, last_text, unread, tag FROM contacts' + (review ? ' WHERE ' + REVIEW_SQL : '') + ' ORDER BY last_at DESC LIMIT 300').all();
     return json({ ok: true, threads: r.results, now: Date.now() });
   }
   if (p === '/api/msgs') {
@@ -159,7 +169,7 @@ async function api(req, env, url) {
     return json({ ok: true, msgs: r.results.reverse() });
   }
   if (p === '/api/unread') {   /* the kiosk's chat badge */
-    const r = await env.DB.prepare('SELECT COALESCE(SUM(unread), 0) AS n, COUNT(CASE WHEN unread > 0 THEN 1 END) AS t FROM contacts').first();
+    const r = await env.DB.prepare('SELECT COALESCE(SUM(unread), 0) AS n, COUNT(CASE WHEN unread > 0 THEN 1 END) AS t FROM contacts' + (review ? ' WHERE ' + REVIEW_SQL : '')).first();
     return json({ ok: true, unread: r.n, threads: r.t });
   }
   if (p === '/api/replies') {   /* saved replies, shared by every device */
