@@ -222,7 +222,7 @@ html, body { overflow: hidden; }
     var ms = S.msgs[t.id] || [], lastDay = '', h = '';
     var left = t.channel === 'fb' || t.channel === 'ig' ? 24 * 3600000 - (Date.now() - (+t.last_in_at || 0)) : null;
     var warn = left != null ? (left <= 0 ? 'เกิน 24 ชม. หลังลูกค้าทักล่าสุด: Facebook/IG ไม่ให้ส่งข้อความแล้ว รอลูกค้าทักมาใหม่' : left < 3 * 3600000 ? 'ต้องตอบภายใน ' + Math.ceil(left / 3600000) + ' ชม. (กติกา Facebook/IG 24 ชม.)' : '')
-      : t.channel === 'line' ? 'LINE: ตอบภายใน 1 นาทีหลังลูกค้าทักไม่เสียโควตา ช้ากว่านั้นนับเป็นข้อความ push' : '';
+      : t.channel === 'line' ? 'LINE: ข้อความที่ตอบจากแอป LINE OA จะไม่ขึ้นที่นี่ (LINE ไม่ส่งมาให้) ตอบลูกค้า LINE ผ่านหน้านี้ ทุกคนจะได้เห็น' : '';
     ms.forEach(function (m) {
       var d = new Date(+m.at).toDateString(); if (d !== lastDay) { lastDay = d; h += '<div class="day">' + new Date(+m.at).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' }) + '</div>'; }
       if (m.kind === 'event') { h += '<div class="bub ev">' + esc(m.text) + ' · ' + hm(+m.at) + '</div>'; return; }
