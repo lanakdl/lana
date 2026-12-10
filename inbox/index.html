@@ -154,7 +154,7 @@ html, body { overflow: hidden; }
   'use strict';
   var demo = !!window.INBOX_DEMO, $ = function (id) { return document.getElementById(id); };
   var C = window.LANA_CONFIG || {};
-  var S = { url: '', key: '', threads: [], cur: null, msgs: {}, filter: 'all', q: '', lastId: {}, unread: 0, cfg: null, by: '', replies: [], img: null, rpm: false, rpf: null, rpDel: 0, bk: null };
+  var S = { url: '', key: '', threads: [], cur: null, msgs: {}, filter: 'all', q: '', lastId: {}, unread: 0, cfg: null, by: '', replies: [], img: null, rpm: false, rpf: null, rpDel: 0, bk: null, cp: null };
   try { S.url = localStorage.getItem('lana-inbox-url') || APP.WORKER || 'https://lana-inbox.kandarlinclinic.workers.dev'; S.key = localStorage.getItem('lana-inbox-key') || ''; S.by = localStorage.getItem('lana-inbox-by') || ''; } catch (e) {}
   var CH = { line: ['LINE', 'L'], fb: ['Facebook', 'f'], ig: ['Instagram', 'IG'], wa: ['WhatsApp', 'W'], tiktok: ['TikTok', 'T'] };
   var TAGS = ['รอตอบ', 'สนใจ', 'จองแล้ว'];
@@ -179,7 +179,7 @@ html, body { overflow: hidden; }
     return fetch(C.API_URL, { method: 'POST', body: JSON.stringify(Object.assign({ app: app, action: action, kiosk: k, branch: br }, data || {})) })
       .then(function (r) { return r.json(); }).then(function (j) { if (!j.ok) throw new Error(j.error); return j.data; });
   }
-  var ERR = { KEY: 'รหัสผ่าน Inbox ไม่ถูกต้อง', BAD_KEY: 'รหัสผ่าน Inbox ไม่ถูกต้อง', NET: 'เชื่อมต่อไม่ได้ ลองใหม่', WINDOW_24H: 'เกิน 24 ชั่วโมงหลังลูกค้าทักล่าสุด Facebook/IG ไม่ให้ส่งแล้ว ต้องรอลูกค้าทักมาใหม่',
+  var ERR = { LINE_COUPON: 'ดึงคูปองจาก LINE ไม่ได้ ลองใหม่', NO_LINE: 'ยังไม่ได้เชื่อม LINE', KEY: 'รหัสผ่าน Inbox ไม่ถูกต้อง', BAD_KEY: 'รหัสผ่าน Inbox ไม่ถูกต้อง', NET: 'เชื่อมต่อไม่ได้ ลองใหม่', WINDOW_24H: 'เกิน 24 ชั่วโมงหลังลูกค้าทักล่าสุด Facebook/IG ไม่ให้ส่งแล้ว ต้องรอลูกค้าทักมาใหม่',
     LINE_QUOTA: 'โควตาข้อความ LINE OA เดือนนี้หมดแล้ว ตอบในแอป LINE OA แทน หรืออัปแพ็กเกจ', CHANNEL_OFF: 'ช่องทางนี้ยังไม่ได้เปิดส่ง', KIOSK_KEY: 'ยังไม่ได้ตั้งรหัสแท็บเล็ตในเครื่องนี้ (ตั้งที่หน้ารับงานก่อน)', NO_LANA: 'ยังไม่ได้ตั้งลิงก์ระบบ Lana', IMG_BIG: 'รูปใหญ่เกินไป ลองรูปอื่น', NOT_HERE: 'โปรแกรมนี้ไม่มีที่สาขานี้', BAD_TIME: 'เวลานี้จองไม่ได้แล้ว เลือกใหม่', NEED_NAME: 'ใส่ชื่อลูกค้าก่อน', BAD_PHONE: 'เบอร์โทรไม่ถูกต้อง', SLOT_TAKEN: 'เวลานี้เพิ่งเต็ม เลือกเวลาอื่น', IMG_READ: 'เปิดรูปนี้ไม่ได้ ลองรูปอื่น', BAD_FORM: 'กรอกข้อมูลไม่ครบ' };
   function errT(e) { var k = String(e && e.message || e); return ERR[k] || (/^META_SEND/.test(k) ? 'Facebook/IG ส่งไม่ได้: ' + k.slice(10) : /^LINE_SEND/.test(k) ? 'LINE ส่งไม่ได้ (' + k.slice(10) + ')' : k); }
 
@@ -210,6 +210,7 @@ html, body { overflow: hidden; }
       '<div class="chat">' + (cur ? chatView(cur) : '<div></div><div></div><div class="empty">เลือกแชทด้านซ้าย</div><div></div><div></div>') + '</div></div></div>';
     if (S.rpm) h += repliesView();
     if (S.bk) h += bookView();
+    if (S.cp) h += couponView();
     app.innerHTML = h;
     if (focused && /^(rp|bk)-/.test(focused) && $(focused)) { var fe = $(focused); fe.focus(); try { fe.setSelectionRange(fe.value.length, fe.value.length); } catch (x) {} }
     var m = $('msgs'); if (m && (keepScroll || S.jump)) { m.scrollTop = m.scrollHeight; S.jump = false; }
@@ -235,7 +236,7 @@ html, body { overflow: hidden; }
       (warn ? '<div class="warnbar">' + esc(warn) + '</div>' : '<div></div>') +
       '<div class="msgs" id="msgs">' + (h || '<div class="empty">กำลังโหลด…</div>') + '</div>' +
       '<div class="quick">' + [['q-today', 'คิวว่างวันนี้'], ['q-tmr', 'คิวว่างพรุ่งนี้'], ['menu', 'เมนูราคา']].map(function (q) { return '<button data-qr="' + q[0] + '">' + q[1] + '</button>'; }).join('') +
-        S.replies.map(function (r) { return '<button class="mine" data-rp="' + r.id + '">' + esc(r.title) + '</button>'; }).join('') + (demo ? '' : '<button class="edit" data-rpm>✎ ข้อความสำเร็จรูป</button>') + '</div>' +
+        S.replies.map(function (r) { return '<button class="mine" data-rp="' + r.id + '">' + esc(r.title) + '</button>'; }).join('') + (!demo && t.channel === 'line' ? '<button class="mine" data-cpopen>🎟️ ส่งคูปอง</button>' : '') + (demo ? '' : '<button class="edit" data-rpm>✎ ข้อความสำเร็จรูป</button>') + '</div>' +
       (S.img ? '<div class="imgbar"><img src="' + S.img.url + '" alt="รูปที่จะส่ง"><span class="sp">ส่งรูปนี้ให้ลูกค้า?</span><button data-imgx>ยกเลิก</button><button class="go" data-imgsend' + (left != null && left <= 0 ? ' disabled' : '') + '>ส่งรูป</button></div>' : '<div></div>') +
       '<div class="compose">' + (demo ? '' : '<label class="pic" title="ส่งรูป" aria-label="ส่งรูป">📷<input id="imgin" type="file" accept="image/*" hidden></label>') + '<textarea id="txt" rows="1" placeholder="พิมพ์ข้อความ… (แก้ได้ก่อนส่ง · วางรูปได้)"></textarea><button class="send" id="send"' + (left != null && left <= 0 ? ' disabled' : '') + '>ส่ง</button></div>';
   }
@@ -317,6 +318,28 @@ html, body { overflow: hidden; }
           (i ? '<button data-rpup="' + r.id + '" aria-label="เลื่อนขึ้น">↑</button>' : '') + (i < S.replies.length - 1 ? '<button data-rpdn="' + r.id + '" aria-label="เลื่อนลง">↓</button>' : '') +
           '<button data-rped="' + r.id + '">แก้</button><button class="del" data-rpdel="' + r.id + '">' + (S.rpDel === r.id ? 'กดอีกครั้งเพื่อลบ' : 'ลบ') + '</button></span><p>' + esc(r.text) + '</p></div>'; }).join('')
         : '<p class="hint">ยังไม่มีข้อความ</p>') + '</div></div>';
+  }
+  /* LINE coupons made in LINE OA Manager: pick one and it goes to the guest as a LINE coupon card */
+  function couponOpen() {
+    S.cp = { list: null, err: '', busy: '' }; render();
+    call('/api/coupons').then(function (r) { if (S.cp) { S.cp.list = r.coupons; render(); } })
+      .catch(function (e) { if (S.cp) { S.cp.err = errT(e); render(); } });
+  }
+  function couponView() {
+    var k = S.cp;
+    return '<div class="ov" data-ovbg><div class="ovbox" role="dialog" aria-label="ส่งคูปอง LINE"><h2>ส่งคูปอง LINE<span class="sp"></span><button data-cpclose aria-label="ปิด">×</button></h2>' +
+      '<p class="hint">คูปองที่สร้างไว้ใน LINE OA Manager · กดส่ง ลูกค้าจะได้การ์ดคูปองในแชท LINE</p>' +
+      (k.err ? '<p class="hint">' + esc(k.err) + '</p>' : !k.list ? '<p class="hint">กำลังโหลด…</p>' : !k.list.length ? '<p class="hint">ยังไม่มีคูปองที่ใช้ได้ (สร้างใน LINE OA Manager › คูปอง)</p>' :
+        k.list.map(function (c) { return '<div class="rp"><b>' + esc(c.title || c.id) + '</b><span class="act"><button data-cpsend="' + esc(c.id) + '"' + (k.busy ? ' disabled' : '') + '>' + (k.busy === c.id ? 'กำลังส่ง…' : 'ส่ง') + '</button></span></div>'; }).join('')) +
+      '</div></div>';
+  }
+  function couponSend(id) {
+    var k = S.cp, c = S.cur; if (!k || !c || k.busy) return;
+    var cp = (k.list || []).filter(function (x) { return x.id === id; })[0] || { title: '' };
+    k.busy = id; render();
+    call('/api/sendcoupon', { c: c, couponId: id, title: cp.title, by: S.by }).then(function (r) {
+      S.cp = null; render(); toast(r.paid ? 'ส่งคูปองแล้ว (LINE นับเป็นข้อความ push)' : 'ส่งคูปองแล้ว'); loadMsgs(false); loadThreads();
+    }).catch(function (e) { if (S.cp) { S.cp.busy = ''; render(); } toast(errT(e)); });
   }
   /* pictures: shrink on this device first (quick to send, and LINE / Meta take it fine) */
   function pickImage(file) {
@@ -457,6 +480,9 @@ html, body { overflow: hidden; }
     if (d.rpdn) return saveReply({ move: +d.rpdn, dir: 1 });
     if (d.imgx !== undefined) { S.img = null; return render(); }
     if (d.bkopen !== undefined) return bookOpen();
+    if (d.cpopen !== undefined) return couponOpen();
+    if (d.cpclose !== undefined) { S.cp = null; return render(); }
+    if (d.cpsend) return couponSend(d.cpsend);
     if (d.bkclose !== undefined) { S.bk = null; return render(); }
     if (d.bkb) { if (S.bk.branch !== d.bkb) { S.bk.branch = d.bkb; S.bk.time = null; bookProgs(); } return; }
     if (d.bkn) { S.bk.n = +d.bkn; return bookTimes(); }
@@ -484,7 +510,7 @@ html, body { overflow: hidden; }
     var it = [].slice.call(e.clipboardData.items || []).filter(function (x) { return x.kind === 'file' && /^image\//.test(x.type); })[0];
     if (it) { e.preventDefault(); pickImage(it.getAsFile()); }
   });
-  document.addEventListener('click', function (e) { if (e.target.hasAttribute && e.target.hasAttribute('data-ovbg')) { S.rpm = false; S.rpf = null; S.bk = null; render(); } });
+  document.addEventListener('click', function (e) { if (e.target.hasAttribute && e.target.hasAttribute('data-ovbg')) { S.rpm = false; S.rpf = null; S.bk = null; S.cp = null; render(); } });
   document.addEventListener('keydown', function (e) { if (e.target.id === 'txt' && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } });
   document.addEventListener('visibilitychange', function () { if (!document.hidden && S.cur) loadMsgs(false); });
 
