@@ -73,11 +73,11 @@ async function lineHook(req, env, ctx) {
   })();
   return new Response('ok');
 }
-async function lineSend(env, k, text, img) {
+async function lineSend(env, k, text, img, msg) {
   /* the free reply token works about a minute after the guest's message, once; after that a paid push */
   const fresh = k.reply_token && Date.now() - (+k.reply_at || 0) < 55 * 1000;
   const url = 'https://api.line.me/v2/bot/message/' + (fresh ? 'reply' : 'push');
-  const messages = img ? [{ type: 'image', originalContentUrl: img, previewImageUrl: img }] : [{ type: 'text', text }];
+  const messages = msg ? [msg] : img ? [{ type: 'image', originalContentUrl: img, previewImageUrl: img }] : [{ type: 'text', text }];
   const payload = fresh ? { replyToken: k.reply_token, messages } : { to: k.id.slice(5), messages };
   const r = await fetch(url, { method: 'POST', headers: { Authorization: 'Bearer ' + env.LINE_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
   if (fresh) await env.DB.prepare('UPDATE contacts SET reply_token = NULL WHERE id = ?').bind(k.id).run();
@@ -208,6 +208,23 @@ async function api(req, env, url) {
     try {
       const r = k.channel === 'line' ? await lineSend(env, k, '', link) : await metaSend(env, k, '', link);
       await saveOut(env, k.id, '', String(body.by || '').slice(0, 30), r.ext, 'image', link);
+      return json({ ok: true, paid: !!r.paid });
+    } catch (e) { return json({ ok: false, error: e.message }); }
+  }
+  if (p === '/api/coupons') {   /* the LINE OA's coupons (made in LINE OA Manager), to send one in a LINE chat */
+    if (!env.LINE_TOKEN) return json({ ok: false, error: 'NO_LINE' });
+    const r = await fetch('https://api.line.me/v2/bot/coupon?limit=100', { headers: { Authorization: 'Bearer ' + env.LINE_TOKEN } });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) return json({ ok: false, error: 'LINE_COUPON', detail: String(j.message || r.status).slice(0, 120) });
+    const items = (j.items || []).filter(x => !x.status || /RUNNING|ACTIVE|PUBLISH|VALID/i.test(String(x.status)));
+    return json({ ok: true, coupons: items.map(x => ({ id: x.couponId, title: x.title || '', status: x.status || '' })) });
+  }
+  if (p === '/api/sendcoupon') {
+    const k = await contact(env, String(body.c || '')), id = String(body.couponId || '').slice(0, 80), title = String(body.title || '').slice(0, 100);
+    if (!k || k.channel !== 'line' || !id) return json({ ok: false, error: 'BAD_FORM' });
+    try {
+      const r = await lineSend(env, k, '', '', { type: 'coupon', couponId: id });
+      await saveOut(env, k.id, '🎟️ คูปอง: ' + (title || id), String(body.by || '').slice(0, 30), r.ext, 'text', '');
       return json({ ok: true, paid: !!r.paid });
     } catch (e) { return json({ ok: false, error: e.message }); }
   }
