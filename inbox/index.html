@@ -156,6 +156,13 @@ html, body { overflow: hidden; }
   var C = window.LANA_CONFIG || {};
   var S = { url: '', key: '', threads: [], cur: null, msgs: {}, filter: 'all', q: '', lastId: {}, unread: 0, cfg: null, by: '', replies: [], img: null, rpm: false, rpf: null, rpDel: 0, bk: null, cp: null };
   try { S.url = localStorage.getItem('lana-inbox-url') || APP.WORKER || 'https://lana-inbox.kandarlinclinic.workers.dev'; S.key = localStorage.getItem('lana-inbox-key') || ''; S.by = localStorage.getItem('lana-inbox-by') || ''; } catch (e) {}
+  /* Meta's app reviewers open /inbox/?review: no code needed. The server shows them only the test chat where they typed META REVIEW */
+  var RV = /[?&]review\b/.test(location.search);
+  if (RV) { S.key = 'review'; S.by = 'Meta reviewer'; S.url = S.url || 'https://lana-inbox.kandarlinclinic.workers.dev';
+    document.addEventListener('DOMContentLoaded', function () { var d = document.createElement('div');
+      d.style.cssText = 'background:#1877f2;color:#fff;font:14px/1.45 system-ui,sans-serif;padding:10px 14px';
+      d.innerHTML = '<b>Meta App Review mode</b> &middot; From your test Facebook or Instagram account, send the message <b>META REVIEW</b> to the Lana Sleep Salon Page / @lana_sleepsalon. Your conversation appears below within a few seconds. Open it, type a reply and press Send: the reply is delivered through the Messenger / Instagram API. Only conversations that contain META REVIEW are shown here.';
+      document.body.insertBefore(d, document.body.firstChild); }); }
   var CH = { line: ['LINE', 'L'], fb: ['Facebook', 'f'], ig: ['Instagram', 'IG'], wa: ['WhatsApp', 'W'], tiktok: ['TikTok', 'T'] };
   var TAGS = ['รอตอบ', 'สนใจ', 'จองแล้ว'];
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -461,6 +468,7 @@ html, body { overflow: hidden; }
       try { localStorage.setItem('lana-inbox-url', S.url); localStorage.setItem('lana-inbox-key', S.key); localStorage.setItem('lana-inbox-by', S.by); } catch (x) {}
       loadReplies(); return loadThreads();
     }
+    if (el.id === 'gear' && RV) return;
     if (el.id === 'gear') { S.key = ''; S.err = ''; return render(); }
     if (el.id === 'bell') { try { Notification.requestPermission().then(function () { render(); }); } catch (x) {} return; }
     if (d.f) { S.filter = d.f; return render(); }
