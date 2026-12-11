@@ -150,10 +150,14 @@ async function api(req, env, url) {
   key = key || url.searchParams.get('k') || '';
   /* REVIEW_KEY: a separate code for Meta's app reviewers. It sees only Facebook / Instagram chats with a message
      in the last 7 days (their own test chats), never LINE or WhatsApp customers, and can't change settings */
-  const staff = !!env.INBOX_KEY && same(key, env.INBOX_KEY), review = !staff && !!env.REVIEW_KEY && same(key, env.REVIEW_KEY);
+  /* The public review page (/inbox/?review) sends the key 'review' and needs no code. It sees only Facebook / Instagram
+     chats whose sender typed "META REVIEW" (the reviewer's own test chat), never a real customer */
+  const staff = !!env.INBOX_KEY && same(key, env.INBOX_KEY), open = !staff && key === 'review',
+    review = open || (!staff && !!env.REVIEW_KEY && same(key, env.REVIEW_KEY));
   if (!staff && !review) return json({ ok: false, error: 'BAD_KEY' }, 401);
   const p = url.pathname, body = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
-  const REVIEW_SQL = "channel IN ('fb','ig') AND last_in_at > " + (Date.now() - 7 * DAY);
+  const REVIEW_SQL = open ? "channel IN ('fb','ig') AND id IN (SELECT c FROM msgs WHERE dir = 'in' AND UPPER(text) LIKE '%META REVIEW%')"
+    : "channel IN ('fb','ig') AND last_in_at > " + (Date.now() - 7 * DAY);
   if (review) {
     if (!/^\/api\/(threads|msgs|unread|read|send|sendimg|replies)$/.test(p) || (p === '/api/replies' && req.method === 'POST')) return json({ ok: false, error: 'NOT_FOR_REVIEW' }, 403);
     const c = String(body.c || url.searchParams.get('c') || '');
