@@ -271,9 +271,10 @@ export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
-    /* the shop's own address for the Inbox app (lana.kandarlin789.com) opens the app page */
+    /* the shop's own address lana.kandarlin789.com: / = link page, /inbox = staff Inbox, /privacy = privacy policy */
     if (/(^|\.)kandarlin789\.com$/.test(url.hostname) && !/^\/(api|line|meta|f|count)(\/|$)/.test(url.pathname)) {
-      return Response.redirect('https://lanakdl.github.io/lana/' + (url.pathname === '/privacy' || url.pathname === '/privacy/' ? 'privacy/' : 'inbox/'), 302);
+      const page = (url.pathname.replace(/^\/+|\/+$/g, '') || 'links');   /* the root is the shop's link page (book, LINE, WhatsApp, IG, FB) */
+      return Response.redirect('https://lanakdl.github.io/lana/' + (['inbox', 'privacy', 'links'].indexOf(page) >= 0 ? page : 'links') + '/', 302);
     }
     try {
       if (url.pathname === '/setup') { await setup(env); return new Response('Lana Inbox ready'); }
