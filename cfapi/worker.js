@@ -1717,7 +1717,7 @@ function stSlip(b, br, store) {
     }), ext: +b.ext || 0 };
 }
 /* backend version: the station page warns when the Apps Script deployment is older than the page */
-var LN_BUILD = 77;
+var LN_BUILD = 78;
 var LN_CHAT_ALERT_AT = [540, 720, 900, 1080];   /* 09:00 12:00 15:00 18:00 Bangkok */
 var LN_CHAT_ALERT_STAFF = 'S2';   /* the owner's own staff record (test), linked to lanastaff */
 var LN_INBOX = 'https://lana-inbox.kandarlinclinic.workers.dev';
@@ -3111,7 +3111,10 @@ export class Shop {
       /* the owner asks for a reminder when customer chats in Lana Inbox wait unread (09:00 12:00 15:00 18:00) */
       var am = text.trim().match(/^(แจ้งแชท|ปิดแจ้งแชท)$/);
       if (am && ev.source && ev.source.type === 'user' && ev.source.userId) {
-        this.sql.exec('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)', 'chatAlertTo', am[1] === 'แจ้งแชท' ? ev.source.userId : '');
+        var alertTo = this.chatAlertList(st), uid = ev.source.userId;
+        alertTo = alertTo.filter(function (u) { return u !== uid; });
+        if (am[1] === 'แจ้งแชท') alertTo.push(uid);
+        this.sql.exec('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)', 'chatAlertTo', JSON.stringify(alertTo));
         st.log('', '', 'chat_alert_' + (am[1] === 'แจ้งแชท' ? 'on' : 'off'), ev.source.userId.slice(-6));
         await say(ev, am[1] === 'แจ้งแชท' ? 'เปิดแจ้งเตือนแชทแล้วค่ะ ✅\nถ้ามีแชทลูกค้ายังไม่ได้อ่าน จะแจ้งตอน 9:00 12:00 15:00 18:00\n(พิมพ์ ปิดแจ้งแชท เพื่อปิด)' : 'ปิดแจ้งเตือนแชทแล้วค่ะ');
         continue;
@@ -3145,14 +3148,20 @@ export class Shop {
     this.flush(job.dirty);
     return out;
   }
-  /* the owner's LINE (lanastaff OA): "N customer chats wait unread" — only when there are any */
+  /* who gets the chat reminder: everyone who typed แจ้งแชท in lanastaff (kv chatAlertTo, a JSON list).
+     Before anyone typed it, the owner's own staff record (S2) gets it, and the first แจ้งแชท keeps the owner on the list */
+  chatAlertList(st) {
+    var row = this.q("SELECT v FROM kv WHERE k = 'chatAlertTo'")[0], v = row ? String(row.v || '') : null, list;
+    if (v === null) { var me = st.staff().filter(function (s) { return String(s.id).toUpperCase() === LN_CHAT_ALERT_STAFF; })[0]; return me && me.lineUserId ? [me.lineUserId] : []; }
+    try { list = v.charAt(0) === '[' ? JSON.parse(v) : (v ? [v] : []); } catch (e) { list = []; }
+    return list.filter(function (u, i) { return /^U[0-9a-f]{32}$/.test(u) && list.indexOf(u) === i; }).slice(0, 20);
+  }
+  /* the owners' LINE (lanastaff OA): "N customer chats wait unread" — only when there are any */
   async chatAlert(st) {
     var token = this.secrets.LINE_STAFF_TOKEN; if (!token) return;
-    var row = this.q("SELECT v FROM kv WHERE k = 'chatAlertTo'")[0], to = row ? row.v : null;
-    if (to === null) { var me = st.staff().filter(function (s) { return String(s.id).toUpperCase() === LN_CHAT_ALERT_STAFF; })[0]; to = me && me.lineUserId; }
-    if (!to) return;
+    var to = this.chatAlertList(st); if (!to.length) return;
     var c = await (await fetch(LN_INBOX + '/count')).json(); if (!c || !(c.threads > 0)) return;
-    var r = await fetch('https://api.line.me/v2/bot/message/push', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ to: to, messages: [{ type: 'text', text: '💬 มีแชทลูกค้ายังไม่ได้อ่าน ' + c.threads + ' แชท\nเปิดตอบ: https://lanakdl.github.io/lana/inbox/' }] }) }).catch(function () { return { status: 0 }; });
+    var r = await fetch('https://api.line.me/v2/bot/message/multicast', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ to: to, messages: [{ type: 'text', text: '💬 มีแชทลูกค้ายังไม่ได้อ่าน ' + c.threads + ' แชท\nเปิดตอบ: https://lanakdl.github.io/lana/inbox/' }] }) }).catch(function () { return { status: 0 }; });
     st.log('', '', r.status === 200 ? 'chat_alert' : 'chat_alert_failed', String(c.threads));
   }
   photo(id) {
