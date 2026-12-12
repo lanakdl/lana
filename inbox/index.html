@@ -166,7 +166,7 @@ html, body { overflow: hidden; }
   var CH = { line: ['LINE', 'L'], fb: ['Facebook', 'f'], ig: ['Instagram', 'IG'], wa: ['WhatsApp', 'W'], tiktok: ['TikTok', 'T'] };
   var TAGS = ['รอตอบ', 'สนใจ', 'จองแล้ว'];
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function toast(m) { var t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { t.hidden = true; }, 3400); }
+  function toast(m) { if (!m) return; var t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { t.hidden = true; }, 3400); }
   function ago(ms) { var d = (Date.now() - ms) / 60000; if (d < 1) return 'เมื่อกี้'; if (d < 60) return Math.floor(d) + ' นาที'; var t = new Date(ms), n = new Date(); if (t.toDateString() === n.toDateString()) return pad(t.getHours()) + ':' + pad(t.getMinutes()); return t.getDate() + '/' + (t.getMonth() + 1); }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function hm(ms) { var t = new Date(ms); return pad(t.getHours()) + ':' + pad(t.getMinutes()); }
@@ -183,12 +183,24 @@ html, body { overflow: hidden; }
     if (demo) return Promise.resolve(DEMO.lana(app, action, data));
     if (!C.API_URL) return Promise.reject(new Error('NO_LANA'));
     var k = '', br = ''; try { k = localStorage.getItem('lana-kiosk-key') || ''; br = localStorage.getItem('lana-kiosk-branch') || ''; } catch (e) {}
+    /* no tablet code on this phone (e.g. opened in LINE): ask for it right here instead of sending staff to the station page */
+    if (!k && app === 'station') { S.kset = { err: '' }; render(); return Promise.reject(new Error('KIOSK_SET')); }
     return fetch(C.API_URL, { method: 'POST', body: JSON.stringify(Object.assign({ app: app, action: action, kiosk: k, branch: br }, data || {})) })
-      .then(function (r) { return r.json(); }).then(function (j) { if (!j.ok) throw new Error(j.error); return j.data; });
+      .then(function (r) { return r.json(); }).then(function (j) {
+        if (!j.ok && app === 'station' && /KIOSK|BAD_KEY|KEY$/.test(String(j.error))) { S.kset = { err: 'รหัสแท็บเล็ตไม่ถูกต้อง ลองใหม่' }; render(); throw new Error('KIOSK_SET'); }
+        if (!j.ok) throw new Error(j.error); return j.data; });
   }
-  var ERR = { LINE_COUPON: 'ดึงคูปองจาก LINE ไม่ได้ ลองใหม่', NO_LINE: 'ยังไม่ได้เชื่อม LINE', KEY: 'รหัสผ่าน Inbox ไม่ถูกต้อง', BAD_KEY: 'รหัสผ่าน Inbox ไม่ถูกต้อง', NET: 'เชื่อมต่อไม่ได้ ลองใหม่', WINDOW_24H: 'เกิน 24 ชั่วโมงหลังลูกค้าทักล่าสุด Facebook/IG ไม่ให้ส่งแล้ว ต้องรอลูกค้าทักมาใหม่',
+  function ksetView() {
+    var k = S.kset, br = ''; try { br = localStorage.getItem('lana-kiosk-branch') || ''; } catch (e) {}
+    return '<div class="ov" data-ovbg><div class="ovbox" role="dialog" aria-label="ตั้งรหัสแท็บเล็ต"><h2>ตั้งรหัสแท็บเล็ตในเครื่องนี้<span class="sp"></span><button data-kclose aria-label="ปิด">×</button></h2>' +
+      '<p class="hint">ใช้รหัสเดียวกับแท็บเล็ตหน้าร้าน ตั้งครั้งเดียว เครื่องนี้จะลงจอง ดูคิวว่าง และเมนูราคาได้</p>' + (k.err ? '<p class="hint" style="color:#b3261e">' + esc(k.err) + '</p>' : '') +
+      '<label>รหัสแท็บเล็ต<input id="k-key" type="password" autocomplete="off"></label>' +
+      '<label>สาขา<select id="k-br"><option value="NIM"' + (br === 'CBP' ? '' : ' selected') + '>Nimman (NIM)</option><option value="CBP"' + (br === 'CBP' ? ' selected' : '') + '>Chiang Mai Business Park (CBP)</option></select></label>' +
+      '<button class="big" data-ksave>บันทึก</button></div></div>';
+  }
+  var ERR = { KIOSK_SET: '', LINE_COUPON: 'ดึงคูปองจาก LINE ไม่ได้ ลองใหม่', NO_LINE: 'ยังไม่ได้เชื่อม LINE', KEY: 'รหัสผ่าน Inbox ไม่ถูกต้อง', BAD_KEY: 'รหัสผ่าน Inbox ไม่ถูกต้อง', NET: 'เชื่อมต่อไม่ได้ ลองใหม่', WINDOW_24H: 'เกิน 24 ชั่วโมงหลังลูกค้าทักล่าสุด Facebook/IG ไม่ให้ส่งแล้ว ต้องรอลูกค้าทักมาใหม่',
     LINE_QUOTA: 'โควตาข้อความ LINE OA เดือนนี้หมดแล้ว ตอบในแอป LINE OA แทน หรืออัปแพ็กเกจ', CHANNEL_OFF: 'ช่องทางนี้ยังไม่ได้เปิดส่ง', KIOSK_KEY: 'ยังไม่ได้ตั้งรหัสแท็บเล็ตในเครื่องนี้ (ตั้งที่หน้ารับงานก่อน)', NO_LANA: 'ยังไม่ได้ตั้งลิงก์ระบบ Lana', IMG_BIG: 'รูปใหญ่เกินไป ลองรูปอื่น', NOT_HERE: 'โปรแกรมนี้ไม่มีที่สาขานี้', BAD_TIME: 'เวลานี้จองไม่ได้แล้ว เลือกใหม่', NEED_NAME: 'ใส่ชื่อลูกค้าก่อน', BAD_PHONE: 'เบอร์โทรไม่ถูกต้อง', SLOT_TAKEN: 'เวลานี้เพิ่งเต็ม เลือกเวลาอื่น', IMG_READ: 'เปิดรูปนี้ไม่ได้ ลองรูปอื่น', BAD_FORM: 'กรอกข้อมูลไม่ครบ' };
-  function errT(e) { var k = String(e && e.message || e); return ERR[k] || (/^META_SEND/.test(k) ? 'Facebook/IG ส่งไม่ได้: ' + k.slice(10) : /^LINE_SEND/.test(k) ? 'LINE ส่งไม่ได้ (' + k.slice(10) + ')' : k); }
+  function errT(e) { var k = String(e && e.message || e); return k in ERR ? ERR[k] : (/^META_SEND/.test(k) ? 'Facebook/IG ส่งไม่ได้: ' + k.slice(10) : /^LINE_SEND/.test(k) ? 'LINE ส่งไม่ได้ (' + k.slice(10) + ')' : k); }
 
   /* ---------- render ---------- */
   function render() {
@@ -218,6 +230,7 @@ html, body { overflow: hidden; }
     if (S.rpm) h += repliesView();
     if (S.bk) h += bookView();
     if (S.cp) h += couponView();
+    if (S.kset) h += ksetView();
     app.innerHTML = h;
     if (focused && /^(rp|bk)-/.test(focused) && $(focused)) { var fe = $(focused); fe.focus(); try { fe.setSelectionRange(fe.value.length, fe.value.length); } catch (x) {} }
     var m = $('msgs'); if (m && (keepScroll || S.jump)) { m.scrollTop = m.scrollHeight; S.jump = false; }
@@ -490,6 +503,8 @@ html, body { overflow: hidden; }
     if (d.bkopen !== undefined) return bookOpen();
     if (d.cpopen !== undefined) return couponOpen();
     if (d.cpclose !== undefined) { S.cp = null; return render(); }
+    if (d.kclose !== undefined) { S.kset = null; return render(); }
+    if (d.ksave !== undefined) { var kk = ($('k-key') || {}).value || ''; if (!kk.trim()) return; try { localStorage.setItem('lana-kiosk-key', kk.trim()); localStorage.setItem('lana-kiosk-branch', $('k-br').value); } catch (x) {} S.kset = null; render(); return toast('บันทึกแล้ว กดอีกครั้งได้เลย'); }
     if (d.cpsend) return couponSend(d.cpsend);
     if (d.bkclose !== undefined) { S.bk = null; return render(); }
     if (d.bkb) { if (S.bk.branch !== d.bkb) { S.bk.branch = d.bkb; S.bk.time = null; bookProgs(); } return; }
@@ -518,7 +533,7 @@ html, body { overflow: hidden; }
     var it = [].slice.call(e.clipboardData.items || []).filter(function (x) { return x.kind === 'file' && /^image\//.test(x.type); })[0];
     if (it) { e.preventDefault(); pickImage(it.getAsFile()); }
   });
-  document.addEventListener('click', function (e) { if (e.target.hasAttribute && e.target.hasAttribute('data-ovbg')) { S.rpm = false; S.rpf = null; S.bk = null; S.cp = null; render(); } });
+  document.addEventListener('click', function (e) { if (e.target.hasAttribute && e.target.hasAttribute('data-ovbg')) { S.rpm = false; S.rpf = null; S.bk = null; S.cp = null; S.kset = null; render(); } });
   document.addEventListener('keydown', function (e) { if (e.target.id === 'txt' && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } });
   document.addEventListener('visibilitychange', function () { if (!document.hidden && S.cur) loadMsgs(false); });
 
