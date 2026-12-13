@@ -33,6 +33,10 @@ const SCHEMA = [
 let ready = false;   /* new tables appear by themselves after an update, no need to open /setup again */
 async function ensure(env) { if (!ready) { await setup(env); ready = true; } }
 async function setup(env) { for (const s of SCHEMA) await env.DB.prepare(s).run(); }
+/* a version stamp that changes whenever any chat changes: apps that poll ask "anything new since v?" and get a
+   one-row answer when nothing moved, instead of re-reading every chat every few seconds */
+async function bump(env) { await env.DB.prepare("INSERT OR REPLACE INTO meta (k, v) VALUES ('ver', ?)").bind(Date.now() + '.' + Math.random().toString(36).slice(2, 7)).run(); }
+async function ver(env) { const r = await env.DB.prepare("SELECT v FROM meta WHERE k = 'ver'").first(); return r ? String(r.v) : '0'; }
 
 /* ---------- store ---------- */
 async function contact(env, id) { return env.DB.prepare('SELECT * FROM contacts WHERE id = ?').bind(id).first(); }
@@ -49,6 +53,7 @@ async function saveIn(env, c, ch, m, profile) {
       .bind(m.at, m.at, preview(m), m.reply || null, m.reply || null, m.at, c).run();
   }
   await env.DB.prepare('INSERT INTO msgs (c, dir, kind, text, media, by, at, ext) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(c, 'in', m.kind, m.text || '', m.media || '', '', m.at, m.ext || null).run();
+  await bump(env);
   return true;
 }
 function preview(m) { return m.kind === 'text' ? String(m.text || '').slice(0, 80) : m.kind === 'image' ? '📷 รูปภาพ' : m.kind === 'sticker' ? '😊 สติกเกอร์' : '📎 ' + m.kind; }
@@ -57,6 +62,7 @@ async function saveOut(env, c, text, by, ext, kind, media) {
   kind = kind || 'text';
   await env.DB.prepare('INSERT INTO msgs (c, dir, kind, text, media, by, at, ext) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(c, 'out', kind, text || '', media || '', by || '', at, ext || null).run();
   await env.DB.prepare('UPDATE contacts SET last_at = ?, last_text = ?, unread = 0 WHERE id = ?').bind(at, kind === 'image' ? '📷 รูปภาพ' : text.slice(0, 80), c).run();
+  await bump(env);
 }
 
 /* ---------- LINE ---------- */
@@ -164,8 +170,10 @@ async function api(req, env, url) {
     if (c && !await env.DB.prepare('SELECT id FROM contacts WHERE id = ? AND ' + REVIEW_SQL).bind(c).first()) return json({ ok: false, error: 'NOT_FOUND' }, 404);
   }
   if (p === '/api/threads') {
+    const v = await ver(env), was = url.searchParams.get('v');
+    if (was && was === v) return json({ ok: true, same: true, v, now: Date.now() });
     const r = await env.DB.prepare('SELECT id, channel, name, pic, last_at, last_in_at, last_text, unread, tag FROM contacts' + (review ? ' WHERE ' + REVIEW_SQL : '') + ' ORDER BY last_at DESC LIMIT 300').all();
-    return json({ ok: true, threads: r.results, now: Date.now() });
+    return json({ ok: true, threads: r.results, v, now: Date.now() });
   }
   if (p === '/api/msgs') {
     const c = url.searchParams.get('c') || '', after = +url.searchParams.get('after') || 0;
@@ -173,8 +181,10 @@ async function api(req, env, url) {
     return json({ ok: true, msgs: r.results.reverse() });
   }
   if (p === '/api/unread') {   /* the kiosk's chat badge */
+    const v = await ver(env), was = url.searchParams.get('v');
+    if (was && was === v) return json({ ok: true, same: true, v });
     const r = await env.DB.prepare('SELECT COALESCE(SUM(unread), 0) AS n, COUNT(CASE WHEN unread > 0 THEN 1 END) AS t FROM contacts' + (review ? ' WHERE ' + REVIEW_SQL : '')).first();
-    return json({ ok: true, unread: r.n, threads: r.t });
+    return json({ ok: true, unread: r.n, threads: r.t, v });
   }
   if (p === '/api/replies') {   /* saved replies, shared by every device */
     if (req.method === 'POST') {
@@ -249,8 +259,8 @@ async function api(req, env, url) {
     const phone = await (await fetch(GRAPH + '/' + env.WA_PHONE_ID + '?fields=display_phone_number,verified_name,name_status,status,platform_type,code_verification_status,quality_rating', { headers: h })).json();
     return json({ ok: true, waba, wabas: g.target_ids || null, fixed, subs, phone });
   }
-  if (p === '/api/read') { await env.DB.prepare('UPDATE contacts SET unread = 0 WHERE id = ?').bind(String(body.c || '')).run(); return json({ ok: true }); }
-  if (p === '/api/tag') { await env.DB.prepare('UPDATE contacts SET tag = ? WHERE id = ?').bind(String(body.tag || '').slice(0, 30), String(body.c || '')).run(); return json({ ok: true }); }
+  if (p === '/api/read') { await env.DB.prepare('UPDATE contacts SET unread = 0 WHERE id = ?').bind(String(body.c || '')).run(); await bump(env); return json({ ok: true }); }
+  if (p === '/api/tag') { await env.DB.prepare('UPDATE contacts SET tag = ? WHERE id = ?').bind(String(body.tag || '').slice(0, 30), String(body.c || '')).run(); await bump(env); return json({ ok: true }); }
   if (p === '/api/send') {
     const k = await contact(env, String(body.c || '')), text = String(body.text || '').trim().slice(0, 2000);
     if (!k || !text) return json({ ok: false, error: 'BAD_FORM' });
