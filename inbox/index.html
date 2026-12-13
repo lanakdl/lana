@@ -273,7 +273,8 @@ html, body { overflow: hidden; }
   /* ---------- data loading ---------- */
   var beeped = 0;
   function loadThreads() {
-    return call('/api/threads').then(function (r) {
+    return call('/api/threads' + (S.tv && !S.err ? '?v=' + encodeURIComponent(S.tv) : '')).then(function (r) {
+      if (r.same) return; S.tv = r.v || '';
       var sig = JSON.stringify(r.threads); if (sig === S.sig && !S.err) return; S.sig = sig;
       var before = S.unread; S.threads = r.threads; S.unread = r.threads.reduce(function (s, t) { return s + (+t.unread || 0); }, 0);
       if (S.unread > before && beeped) notify(r.threads.filter(function (t) { return t.unread; })[0]);
@@ -477,7 +478,7 @@ html, body { overflow: hidden; }
   document.addEventListener('click', function (e) {
     var el = e.target.closest('button'); if (!el) return; var d = el.dataset;
     if (el.id === 's-go') {
-      S.url = $('s-url').value.trim(); S.key = $('s-key').value.trim(); S.by = $('s-by').value.trim(); S.err = '';
+      S.url = $('s-url').value.trim(); S.key = $('s-key').value.trim(); S.by = $('s-by').value.trim(); S.err = ''; S.tv = '';
       try { localStorage.setItem('lana-inbox-url', S.url); localStorage.setItem('lana-inbox-key', S.key); localStorage.setItem('lana-inbox-by', S.by); } catch (x) {}
       loadReplies(); return loadThreads();
     }
@@ -540,7 +541,9 @@ html, body { overflow: hidden; }
   if (!demo && 'serviceWorker' in navigator) { try { navigator.serviceWorker.register('sw.js'); } catch (e) {} }
   render();
   if (demo || (S.url && S.key)) { loadThreads(); loadReplies(); }
-  setInterval(function () { if (demo || (S.url && S.key)) loadThreads(); }, 6000);
+  /* every 6 s on screen, every 18 s in the background (still enough for the new-message alert); each check costs one row when nothing changed */
+  var tick = 0; setInterval(function () { tick++; if ((demo || (S.url && S.key)) && (!document.hidden || tick % 3 === 0)) loadThreads(); }, 6000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && (demo || (S.url && S.key))) loadThreads(); });
   setInterval(function () { if (S.cur && !document.hidden) loadMsgs(false); }, 3000);
 })();
 </script>
