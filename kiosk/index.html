@@ -1437,8 +1437,8 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
     var u = '', k = ''; try { u = localStorage.getItem('lana-inbox-url') || 'https://lana-inbox.kandarlinclinic.workers.dev'; k = localStorage.getItem('lana-inbox-key') || ''; } catch (e) {}
     chatBubble();
     if (!u || !k || document.hidden) return;
-    fetch(u.replace(/\/+$/, '') + '/api/unread', { headers: { Authorization: 'Bearer ' + encodeURIComponent(k) } }).then(function (r) { return r.json(); }).then(function (j) {
-      if (!j || !j.ok) return; var before = CHAT.n; CHAT.n = +j.unread || 0;
+    fetch(u.replace(/\/+$/, '') + '/api/unread' + (CHAT.v ? '?v=' + encodeURIComponent(CHAT.v) : ''), { headers: { Authorization: 'Bearer ' + encodeURIComponent(k) } }).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j || !j.ok || j.same) return; CHAT.v = j.v || ''; var before = CHAT.n; CHAT.n = +j.unread || 0;
       if (CHAT.n > before && CHAT.on) { try { var a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; g.gain.value = .06; o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + .15); } catch (e) {} }
       CHAT.on = true; chatBubble(); if (CHAT.n !== before && !demo && S.key) render();
     }).catch(function () {});
