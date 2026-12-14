@@ -423,8 +423,17 @@ function lnBkExtPrice(b) { return lnExtPrice(lnFind(LANA.PROGRAMS, b.people[0].p
 var LN_PAY_HIST = [{ before: '2026-12-12', price: { HEAD60: 399, SNECK90H: 599, SNECK90T: 599, SHEAD90H: 599, SHEAD90T: 599, SFOOT90H: 599, SFOOT90T: 599, SFGS90H: 599, SFGS90T: 599 },
   wash: { HEAD60: 40, SNECK90H: 60, SHEAD90H: 60, SFOOT90H: 45, SFGS90H: 60 } }];
 /* hair pay for one person of a visit: the rate on the visit's date, and 10% of what was really charged when it sold for less (pair deal) */
+/* a course bought before a price change is paid at the rate of the day it was bought: remember, per program, the earliest
+   purchase date of the tickets this visit used (kept off the saved record) */
+function lnTagBuy(b, idx) {
+  var m = {}; (b.tix || []).forEach(function (id) { var k = idx[id]; if (k && k.createdAt) { var d = String(k.createdAt).slice(0, 10); if (!m[k.prog] || d < m[k.prog]) m[k.prog] = d; } });
+  try { Object.defineProperty(b, '_buy', { value: m, configurable: true, enumerable: false, writable: true }); } catch (e) {}
+  return b;
+}
+function lnTixIdx(store) { var o = {}; store.tickets().forEach(function (k) { o[k.id] = k; }); return o; }
 function lnRateAt(prog, bk, pe) {
-  var R = Object.assign({}, lnRate(prog)), list = +prog.price || 0, d = String((bk && bk.date) || '');
+  var R = Object.assign({}, lnRate(prog)), list = +prog.price || 0, d = String((bk && bk.date) || ''), buy = bk && bk._buy && bk._buy[prog.id];
+  if (buy && buy < d) d = buy;
   LN_PAY_HIST.forEach(function (h) { if (d && d < h.before) {
     if (h.wash[prog.id] != null) R.wash = h.wash[prog.id];
     if (h.price[prog.id] != null) list = h.price[prog.id]; } });
@@ -884,9 +893,9 @@ function lnTopUp(store, staff, date, fee) {
 }
 function apiPayReport(me, store, now) {
   var mine = store.bookings().filter(function (b) { return ['finished', 'done'].indexOf(b.status) >= 0 && lnInCrew(b, me.id); });
-  var days = {}, fees = {}, out = [];
+  var days = {}, fees = {}, out = [], tidx = lnTixIdx(store);
   mine.forEach(function (b) {
-    var p = lnPayShare(b, me), held = !!b.flagged;
+    var p = lnPayShare(lnTagBuy(b, tidx), me), held = !!b.flagged;
     out.push({ date: b.date, q: b.q || b.code, prog: (lnFind(LANA.PROGRAMS, b.people[0].prog) || {}).name_th, lines: p.lines, total: p.total, held: held, status: b.status });
     if (!held) { days[b.date] = (days[b.date] || 0) + p.total; fees[b.date] = (fees[b.date] || 0) + p.total - (p.tip || 0); }
   });
@@ -1010,7 +1019,8 @@ function staffTick(store, now) {
 /* ===== OWNER REPORTS: daily totals per branch, and what to pay each therapist =====
    Pure function (works in the demo and in Apps Script). Dates are 'yyyy-MM-dd'. */
 function lnReports(store) {
-  var days = {}, pay = {}, staff = store.staff(), bks = store.bookings();
+  var days = {}, pay = {}, staff = store.staff(), bks = store.bookings(), tidx = lnTixIdx(store);
+  bks.forEach(function (b) { lnTagBuy(b, tidx); });
   function D(date, br) { var k = date + '|' + br; return days[k] = days[k] || { date: date, branch: br, guests: 0, walkin: 0, line: 0, noshow: 0, unserved: 0, sWalk: 0, sBook: 0, sCourse: 0, sExtra: 0, tips: 0, payroll: 0 }; }
   function items(o) { var it = o.items; if (typeof it === 'string') { try { it = JSON.parse(it); } catch (e) { it = []; } } return it || []; }
   bks.forEach(function (b) {
@@ -1180,9 +1190,10 @@ function ownerApi(req, store, now) {
   }
   if (req.action === 'oPay') {
     /* pay for a date range: total per therapist, and every job line */
-    var from = String(req.from || now.date), to = String(req.to || from), people = {}, list = [];
+    var from = String(req.from || now.date), to = String(req.to || from), people = {}, list = [], tidx = lnTixIdx(store);
     bks.forEach(function (b) {
       if (!inBr(b.branch) || b.date < from || b.date > to || (b.status !== 'finished' && b.status !== 'done')) return;
+      lnTagBuy(b, tidx);
       var ids = b.crew && b.crew.length ? b.crew.map(function (c) { return c.id; }) : [b.staffId];
       var p0 = lnFind(LANA.PROGRAMS, b.people[0].prog) || {};
       ids.forEach(function (sid) {
