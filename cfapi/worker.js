@@ -16,7 +16,7 @@ LANA.BRANCHES = [
 /* segs: seat:minutes; pay: kind:minutes (+ dry fee when the program has blow-dry) */
 /* steps: "ชื่อไทย|English|นาที; ..." shown to customers. pack5 / pack11 empty = automatic (5 sessions save 9%, 10+1 free) */
 LANA.PROGRAMS = [
-  { id: 'HEAD60', cat: 'hair', name_th: 'สปาศีรษะ สระไดร์', name_en: 'Head Spa, Wash & Blow-dry', price: 399, segs: 'wash:45,dry:15', pay: 'head:60', dry: 'TRUE', hair: 'TRUE', active: 'TRUE', pack5: '', pack11: '',
+  { id: 'HEAD60', cat: 'hair', name_th: 'สปาศีรษะ สระไดร์', name_en: 'Head Spa, Wash & Blow-dry', price: 499, segs: 'wash:45,dry:15', pay: 'head:60', dry: 'TRUE', hair: 'TRUE', active: 'TRUE', pack5: '', pack11: '',
     steps: "บำบัดด้วยเสียง น้ำมันหอมระเหย นวดผ่อนคลาย|Sound & aroma therapy, relaxing massage|15;นวดศีรษะ สระ ทรีตเมนต์|Head massage, wash & treatment|30;เซรั่ม ไดร์จัดทรง|Serum & blow-dry|15", desc_th: "สปาศีรษะ 40–45 นาที ต่อด้วยไดร์จัดทรง 15–20 นาที บำบัดด้วยเสียงและน้ำมันหอม นวดศีรษะทั้งแบบแห้งและแบบเปียก ปิดท้ายด้วยเซรั่มบำรุงเส้นผม", desc_en: "A 40–45 minute head spa, then a 15–20 minute blow-dry. Sound and aroma therapy, dry and wet head massage, finished with a nourishing serum." },
   { id: 'COCO120', cat: 'hair', name_th: 'Coconut Hot Oil + กัวซาศีรษะ + สปานาโนมิส', name_en: 'Coconut Hot-Oil Head Spa, Gua Sha & Nano Mist', price: 899, segs: 'wash:100,dry:20', pay: 'head:120', dry: 'TRUE', hair: 'TRUE', active: 'TRUE', pack3: 2499, pack5: '', pack11: '', pass30: 5999,
     steps: "บำบัดด้วยเสียง น้ำมันหอม นวดผ่อนคลาย|Sound & aroma, relaxing massage|20;ชโลมน้ำมันมะพร้าวอุ่น นวดศีรษะ 12 ท่า กัวซาศีรษะ|Warm coconut oil, 12-move head massage, scalp gua sha|35;สระ 2 ครั้ง ทรีตเมนต์ สปานาโนมิส|Double wash, treatment & nano mist spa|45;เซรั่ม ไดร์จัดทรง นวดคอบ่าไหล่|Serum, blow-dry & neck massage|20", desc_th: "ตัวเต็มของสปาศีรษะ ชโลมน้ำมันมะพร้าวอุ่น นวด 12 ท่า กัวซาศีรษะ แล้วสปาไอน้ำนาโนมิส หนังศีรษะโล่ง ผมนุ่มมีน้ำหนัก", desc_en: "Our full head spa: warm coconut oil, a 12-move head massage, scalp gua sha and a nano mist spa. A clear scalp and soft, heavy hair." },
@@ -29,21 +29,21 @@ LANA.PROGRAMS = [
   { id: 'EXPRESS', cat: 'hair', name_th: 'Express สระไดร์ Dyson', name_en: 'Express Wash & Dyson Blow-dry', price: 129, segs: 'wash:15,dry:10', pay: 'pct:10', dry: 'FALSE', hair: 'TRUE', active: 'TRUE', pack5: '', pack11: '',
     steps: 'สระด่วน|Quick wash|15;ไดร์ด้วย Dyson|Dyson blow-dry|10',
     desc_th: 'สระสะอาด ไดร์ด้วย Dyson ไม่มีนวด เหมาะกับวันที่รีบ ใช้เวลาประมาณ 25 นาทีก็พร้อมไปต่อ', desc_en: 'A quick, clean wash and blow-dry, no massage. Ready to go in about 25 minutes.' },
-  { id: 'SNECK90H', pair: 999, cat: 'set', group: 'นวดคอ บ่า ไหล่ 30 นาที + สปาศีรษะ สระไดร์ 60 นาที|Neck & Shoulders Massage 30 min + Head Spa 60 min', vlabel: 'ต่อด้วยสปาศีรษะ สระไดร์ 60 นาที|then Head Spa, Wash & Blow-dry 60 min', name_th: 'นวดคอ บ่า ไหล่ 30 นาที + สปาศีรษะ สระไดร์ 60 นาที', name_en: 'Neck & Shoulders Massage 30 min + Head Spa 60 min', price: 599, segs: 'wash:75,dry:15', pay: 'neck:30,head:60', dry: 'TRUE', hair: 'TRUE', active: 'TRUE', pack5: '', pack11: '',
+  { id: 'SNECK90H', cat: 'set', group: 'นวดคอ บ่า ไหล่ 30 นาที + สปาศีรษะ สระไดร์ 60 นาที|Neck & Shoulders Massage 30 min + Head Spa 60 min', vlabel: 'ต่อด้วยสปาศีรษะ สระไดร์ 60 นาที|then Head Spa, Wash & Blow-dry 60 min', name_th: 'นวดคอ บ่า ไหล่ 30 นาที + สปาศีรษะ สระไดร์ 60 นาที', name_en: 'Neck & Shoulders Massage 30 min + Head Spa 60 min', price: 699, segs: 'wash:75,dry:15', pay: 'neck:30,head:60', dry: 'TRUE', hair: 'TRUE', active: 'TRUE', pack5: '', pack11: '',
     steps: "คอ บ่า ไหล่|Neck & shoulders|30;นวดศีรษะ สระ ทรีตเมนต์|Head massage, wash & treatment|45;เซรั่ม ไดร์จัดทรง|Serum & blow-dry|15", desc_th: "คลายคอบ่าไหล่ที่ตึงจากการนั่งทำงาน แล้วต่อด้วยสปาศีรษะ สระไดร์ 60 นาที รวม 90 นาที", desc_en: "Starts with neck & shoulders 30 min, then a 60-minute head spa, wash and blow-dry. 90 minutes in all." },
-  { id: 'SNECK90T', cat: 'set', group: 'นวดคอ บ่า ไหล่ 30 นาที + สปาศีรษะ หรือ นวดไทย 60 นาที|Neck & Shoulders 30 min + Head Spa or Thai Massage 60 min', vlabel: 'ต่อด้วยนวดไทย 60 นาที|then Thai Massage 60 min', stretch: 'TRUE', name_th: 'นวดคอ บ่า ไหล่ 30 นาที + นวดไทย 60 นาที', name_en: 'Neck & Shoulders 30 min + Thai Massage 60 min', price: 599, segs: 'thai:90', pay: 'neck:30,thai:60', dry: 'FALSE', hair: 'FALSE', active: 'FALSE', pack5: '', pack11: '',
+  { id: 'SNECK90T', cat: 'set', group: 'นวดคอ บ่า ไหล่ 30 นาที + สปาศีรษะ หรือ นวดไทย 60 นาที|Neck & Shoulders 30 min + Head Spa or Thai Massage 60 min', vlabel: 'ต่อด้วยนวดไทย 60 นาที|then Thai Massage 60 min', stretch: 'TRUE', name_th: 'นวดคอ บ่า ไหล่ 30 นาที + นวดไทย 60 นาที', name_en: 'Neck & Shoulders 30 min + Thai Massage 60 min', price: 699, segs: 'thai:90', pay: 'neck:30,thai:60', dry: 'FALSE', hair: 'FALSE', active: 'FALSE', pack5: '', pack11: '',
     steps: "คอ บ่า ไหล่|Neck & shoulders|30;นวดไทยทั้งตัว|Full-body Thai massage|60", desc_th: "คลายคอบ่าไหล่ที่ตึงจากการนั่งทำงาน แล้วต่อด้วยนวดไทย 60 นาที รวม 90 นาที", desc_en: "Starts with neck & shoulders 30 min, then a 60-minute Thai massage. 90 minutes in all." },
-  { id: 'SHEAD90H', cat: 'set', group: 'นวดศีรษะผ่อนคลาย + กัวซาศีรษะ 30 นาที + สปาศีรษะ สระไดร์ 60 นาที|Relaxing Head Massage + Scalp Gua Sha 30 min + Head Spa 60 min', vlabel: 'ต่อด้วยสปาศีรษะ สระไดร์ 60 นาที|then Head Spa, Wash & Blow-dry 60 min', name_th: 'นวดศีรษะผ่อนคลาย + กัวซาศีรษะ 30 นาที + สปาศีรษะ สระไดร์ 60 นาที', name_en: 'Relaxing Head Massage + Scalp Gua Sha 30 min + Head Spa 60 min', price: 599, segs: 'wash:75,dry:15', pay: 'head:30,head:60', dry: 'TRUE', hair: 'TRUE', active: 'TRUE', pack5: '', pack11: '',
+  { id: 'SHEAD90H', cat: 'set', group: 'นวดศีรษะผ่อนคลาย + กัวซาศีรษะ 30 นาที + สปาศีรษะ สระไดร์ 60 นาที|Relaxing Head Massage + Scalp Gua Sha 30 min + Head Spa 60 min', vlabel: 'ต่อด้วยสปาศีรษะ สระไดร์ 60 นาที|then Head Spa, Wash & Blow-dry 60 min', name_th: 'นวดศีรษะผ่อนคลาย + กัวซาศีรษะ 30 นาที + สปาศีรษะ สระไดร์ 60 นาที', name_en: 'Relaxing Head Massage + Scalp Gua Sha 30 min + Head Spa 60 min', price: 699, segs: 'wash:75,dry:15', pay: 'head:30,head:60', dry: 'TRUE', hair: 'TRUE', active: 'TRUE', pack5: '', pack11: '',
     steps: "นวดศีรษะผ่อนคลาย กัวซาศีรษะ|Relaxing head massage & scalp gua sha|30;นวดศีรษะ สระ ทรีตเมนต์|Head massage, wash & treatment|45;เซรั่ม ไดร์จัดทรง|Serum & blow-dry|15", desc_th: "นวดศีรษะผ่อนคลายและกัวซาศีรษะ แล้วต่อด้วยสปาศีรษะ สระไดร์ 60 นาที รวม 90 นาที", desc_en: "Starts with relaxing head massage + scalp gua sha 30 min, then a 60-minute head spa, wash and blow-dry. 90 minutes in all." },
-  { id: 'SHEAD90T', cat: 'set', group: 'นวดศีรษะผ่อนคลาย + กัวซาศีรษะ 30 นาที + สปาศีรษะ หรือ นวดไทย 60 นาที|Relaxing Head Massage + Scalp Gua Sha 30 min + Head Spa or Thai Massage 60 min', vlabel: 'ต่อด้วยนวดไทย 60 นาที|then Thai Massage 60 min', stretch: 'TRUE', name_th: 'นวดศีรษะผ่อนคลาย + กัวซาศีรษะ 30 นาที + นวดไทย 60 นาที', name_en: 'Relaxing Head Massage + Scalp Gua Sha 30 min + Thai Massage 60 min', price: 599, segs: 'thai:90', pay: 'head:30,thai:60', dry: 'FALSE', hair: 'FALSE', active: 'FALSE', pack5: '', pack11: '',
+  { id: 'SHEAD90T', cat: 'set', group: 'นวดศีรษะผ่อนคลาย + กัวซาศีรษะ 30 นาที + สปาศีรษะ หรือ นวดไทย 60 นาที|Relaxing Head Massage + Scalp Gua Sha 30 min + Head Spa or Thai Massage 60 min', vlabel: 'ต่อด้วยนวดไทย 60 นาที|then Thai Massage 60 min', stretch: 'TRUE', name_th: 'นวดศีรษะผ่อนคลาย + กัวซาศีรษะ 30 นาที + นวดไทย 60 นาที', name_en: 'Relaxing Head Massage + Scalp Gua Sha 30 min + Thai Massage 60 min', price: 699, segs: 'thai:90', pay: 'head:30,thai:60', dry: 'FALSE', hair: 'FALSE', active: 'FALSE', pack5: '', pack11: '',
     steps: "นวดศีรษะผ่อนคลาย กัวซาศีรษะ|Relaxing head massage & scalp gua sha|30;นวดไทยทั้งตัว|Full-body Thai massage|60", desc_th: "นวดศีรษะผ่อนคลายและกัวซาศีรษะ แล้วต่อด้วยนวดไทย 60 นาที รวม 90 นาที", desc_en: "Starts with relaxing head massage + scalp gua sha 30 min, then a 60-minute Thai massage. 90 minutes in all." },
-  { id: 'SFOOT90H', pair: 999, stretch: 'TRUE', cat: 'set', group: 'นวดเท้า 30 นาที + สปาศีรษะ สระไดร์ 60 นาที|Foot Massage 30 min + Head Spa 60 min', vlabel: 'ต่อด้วยสปาศีรษะ สระไดร์ 60 นาที|then Head Spa, Wash & Blow-dry 60 min', name_th: 'นวดเท้า 30 นาที + สปาศีรษะ สระไดร์ 60 นาที', name_en: 'Foot Massage 30 min + Head Spa 60 min', price: 599, segs: 'chair:30,wash:45,dry:15', pay: 'foot:30,head:60', dry: 'TRUE', hair: 'TRUE', active: 'TRUE', pack5: '', pack11: '',
+  { id: 'SFOOT90H', stretch: 'TRUE', cat: 'set', group: 'นวดเท้า 30 นาที + สปาศีรษะ สระไดร์ 60 นาที|Foot Massage 30 min + Head Spa 60 min', vlabel: 'ต่อด้วยสปาศีรษะ สระไดร์ 60 นาที|then Head Spa, Wash & Blow-dry 60 min', name_th: 'นวดเท้า 30 นาที + สปาศีรษะ สระไดร์ 60 นาที', name_en: 'Foot Massage 30 min + Head Spa 60 min', price: 699, segs: 'chair:30,wash:45,dry:15', pay: 'foot:30,head:60', dry: 'TRUE', hair: 'TRUE', active: 'TRUE', pack5: '', pack11: '',
     steps: "นวดเท้า|Foot massage|30;นวดศีรษะ สระ ทรีตเมนต์|Head massage, wash & treatment|45;เซรั่ม ไดร์จัดทรง|Serum & blow-dry|15", desc_th: "นวดเท้าให้เบาสบาย แล้วต่อด้วยสปาศีรษะ สระไดร์ 60 นาที รวม 90 นาที", desc_en: "Starts with foot massage 30 min, then a 60-minute head spa, wash and blow-dry. 90 minutes in all." },
-  { id: 'SFOOT90T', cat: 'set', group: 'นวดเท้า 30 นาที + สปาศีรษะ หรือ นวดไทย 60 นาที|Foot Massage 30 min + Head Spa or Thai Massage 60 min', vlabel: 'ต่อด้วยนวดไทย 60 นาที|then Thai Massage 60 min', stretch: 'TRUE', name_th: 'นวดเท้า 30 นาที + นวดไทย 60 นาที', name_en: 'Foot Massage 30 min + Thai Massage 60 min', price: 599, segs: 'thai:90', pay: 'foot:30,thai:60', dry: 'FALSE', hair: 'FALSE', active: 'FALSE', pack5: '', pack11: '',
+  { id: 'SFOOT90T', cat: 'set', group: 'นวดเท้า 30 นาที + สปาศีรษะ หรือ นวดไทย 60 นาที|Foot Massage 30 min + Head Spa or Thai Massage 60 min', vlabel: 'ต่อด้วยนวดไทย 60 นาที|then Thai Massage 60 min', stretch: 'TRUE', name_th: 'นวดเท้า 30 นาที + นวดไทย 60 นาที', name_en: 'Foot Massage 30 min + Thai Massage 60 min', price: 699, segs: 'thai:90', pay: 'foot:30,thai:60', dry: 'FALSE', hair: 'FALSE', active: 'FALSE', pack5: '', pack11: '',
     steps: "นวดเท้า|Foot massage|30;นวดไทยทั้งตัว|Full-body Thai massage|60", desc_th: "นวดเท้าให้เบาสบาย แล้วต่อด้วยนวดไทย 60 นาที รวม 90 นาที", desc_en: "Starts with foot massage 30 min, then a 60-minute Thai massage. 90 minutes in all." },
-  { id: 'SFGS90H', cat: 'set', group: 'กัวซาหน้า 30 นาที + สปาศีรษะ สระไดร์ 60 นาที|Face Gua Sha 30 min + Head Spa 60 min', vlabel: 'ต่อด้วยสปาศีรษะ สระไดร์ 60 นาที|then Head Spa, Wash & Blow-dry 60 min', name_th: 'กัวซาหน้า 30 นาที + สปาศีรษะ สระไดร์ 60 นาที', name_en: 'Face Gua Sha 30 min + Head Spa 60 min', price: 599, segs: 'wash:75,dry:15', pay: 'head:30,head:60', dry: 'TRUE', hair: 'TRUE', active: 'TRUE', pack5: '', pack11: '',
+  { id: 'SFGS90H', cat: 'set', group: 'กัวซาหน้า 30 นาที + สปาศีรษะ สระไดร์ 60 นาที|Face Gua Sha 30 min + Head Spa 60 min', vlabel: 'ต่อด้วยสปาศีรษะ สระไดร์ 60 นาที|then Head Spa, Wash & Blow-dry 60 min', name_th: 'กัวซาหน้า 30 นาที + สปาศีรษะ สระไดร์ 60 นาที', name_en: 'Face Gua Sha 30 min + Head Spa 60 min', price: 699, segs: 'wash:75,dry:15', pay: 'head:30,head:60', dry: 'TRUE', hair: 'TRUE', active: 'TRUE', pack5: '', pack11: '',
     steps: "กัวซาหน้า|Face gua sha|30;นวดศีรษะ สระ ทรีตเมนต์|Head massage, wash & treatment|45;เซรั่ม ไดร์จัดทรง|Serum & blow-dry|15", desc_th: "กัวซาหน้าให้หน้ากระชับสดใส แล้วต่อด้วยสปาศีรษะ สระไดร์ 60 นาที รวม 90 นาที", desc_en: "Starts with face gua sha 30 min, then a 60-minute head spa, wash and blow-dry. 90 minutes in all." },
-  { id: 'SFGS90T', cat: 'set', group: 'กัวซาหน้า 30 นาที + สปาศีรษะ หรือ นวดไทย 60 นาที|Face Gua Sha 30 min + Head Spa or Thai Massage 60 min', vlabel: 'ต่อด้วยนวดไทย 60 นาที|then Thai Massage 60 min', stretch: 'TRUE', name_th: 'กัวซาหน้า 30 นาที + นวดไทย 60 นาที', name_en: 'Face Gua Sha 30 min + Thai Massage 60 min', price: 599, segs: 'thai:90', pay: 'head:30,thai:60', dry: 'FALSE', hair: 'FALSE', active: 'FALSE', pack5: '', pack11: '',
+  { id: 'SFGS90T', cat: 'set', group: 'กัวซาหน้า 30 นาที + สปาศีรษะ หรือ นวดไทย 60 นาที|Face Gua Sha 30 min + Head Spa or Thai Massage 60 min', vlabel: 'ต่อด้วยนวดไทย 60 นาที|then Thai Massage 60 min', stretch: 'TRUE', name_th: 'กัวซาหน้า 30 นาที + นวดไทย 60 นาที', name_en: 'Face Gua Sha 30 min + Thai Massage 60 min', price: 699, segs: 'thai:90', pay: 'head:30,thai:60', dry: 'FALSE', hair: 'FALSE', active: 'FALSE', pack5: '', pack11: '',
     steps: "กัวซาหน้า|Face gua sha|30;นวดไทยทั้งตัว|Full-body Thai massage|60", desc_th: "กัวซาหน้าให้หน้ากระชับสดใส แล้วต่อด้วยนวดไทย 60 นาที รวม 90 นาที", desc_en: "Starts with face gua sha 30 min, then a 60-minute Thai massage. 90 minutes in all." },
   { id: 'SFACE90', cat: 'set', name_th: 'นวดหน้า + กัวซา 30 นาที + สปาศีรษะ สระไดร์ 60 นาที', name_en: 'Facial Massage & Gua Sha 30 min + Head Spa 60 min', price: 699, segs: 'wash:75,dry:15', pay: 'head:90', dry: 'TRUE', hair: 'TRUE', active: 'TRUE', pack5: '', pack11: '',
     steps: "นวดหน้า กัวซาหน้า มาร์คหน้า (ฟรี)|Facial massage, gua sha & free mask|30;นวดศีรษะ สระ ทรีตเมนต์|Head massage, wash & treatment|45;เซรั่ม ไดร์จัดทรง|Serum & blow-dry|15", desc_th: "นวดหน้าและกัวซาหน้า 30 นาที ฟรีมาร์คหน้าระหว่างสระผม ต่อด้วยสปาศีรษะ สระไดร์ 60 นาที", desc_en: "30 minutes of facial massage and gua sha, a free face mask while your hair is washed, then a 60-minute head spa." },
@@ -120,11 +120,11 @@ LANA.STYLES = [
 /* for: programs that can take this add-on. seat: where the extra minutes go (wash / first seat / none) */
 LANA.ADDONS = [
   /* partner free ticket (45 min) -> the full 60-min head spa for 200 more; the technician gets 20 (10%) on top of the partner fee */
-  { id: 'UP60', name_th: 'อัปเกรดเป็นสปาศีรษะ 60 นาทีเต็ม (โปร 399)', name_en: 'Upgrade to the full 60-min head spa', price: 200, fee: 20, min: 15, seat: 'wash', for: 'PART45', rec: 'TRUE',
-    desc_th: 'จาก 45 นาที เป็น 60 นาที นวดศีรษะนานขึ้น ได้ครบเหมือนโปร 399 จ่ายเพิ่มแค่ 200', desc_en: 'From 45 to 60 minutes: a longer head massage, the full ฿399 treatment for just ฿200 more.' },
-  /* 399 head spa (or partner ticket after UP60) -> the 599 set: a 30-min foot massage first, on a foot chair; the foot therapist gets 85 (half the 1-hour foot pay) */
-  { id: 'UPFOOT', name_th: 'อัปเกรดเป็นเซ็ต 599: เพิ่มนวดเท้า 30 นาที', name_en: 'Upgrade to the ฿599 set: add a 30-min foot massage', price: 200, fee: 85, min: 30, seat: '+chair', for: 'HEAD60,PART45', rec: 'TRUE',
-    desc_th: 'เริ่มด้วยนวดเท้า 30 นาที แล้วต่อสปาศีรษะ ได้ครบเหมือนเซ็ต 599', desc_en: 'Starts with a 30-minute foot massage, then your head spa: the full ฿599 set.' },
+  { id: 'UP60', name_th: 'อัปเกรดเป็นสปาศีรษะ 60 นาทีเต็ม (โปร 499)', name_en: 'Upgrade to the full 60-min head spa', price: 200, fee: 20, min: 15, seat: 'wash', for: 'PART45', rec: 'TRUE',
+    desc_th: 'จาก 45 นาที เป็น 60 นาที นวดศีรษะนานขึ้น ได้ครบเหมือนโปร 499 จ่ายเพิ่มแค่ 200', desc_en: 'From 45 to 60 minutes: a longer head massage, the full ฿499 treatment for just ฿200 more.' },
+  /* 499 head spa (or partner ticket after UP60) -> the 699 set: a 30-min foot massage first, on a foot chair; the foot therapist gets 85 (half the 1-hour foot pay) */
+  { id: 'UPFOOT', name_th: 'อัปเกรดเป็นเซ็ต 699: เพิ่มนวดเท้า 30 นาที', name_en: 'Upgrade to the ฿699 set: add a 30-min foot massage', price: 200, fee: 85, min: 30, seat: '+chair', for: 'HEAD60,PART45', rec: 'TRUE',
+    desc_th: 'เริ่มด้วยนวดเท้า 30 นาที แล้วต่อสปาศีรษะ ได้ครบเหมือนเซ็ต 699', desc_en: 'Starts with a 30-minute foot massage, then your head spa: the full ฿699 set.' },
   { id: 'KERA', name_th: 'เคราติน', name_en: 'Keratin', price: 100, fee: 10, min: 0, seat: '', for: 'HAIR', rec: 'TRUE',
     desc_th: 'ช่วยฟื้นฟูบำรุงผมเสีย ผมแห้งเสีย ลดความชี้ฟู ทำให้ผมนุ่มลื่น มีน้ำหนัก เงางามขึ้นอย่างเป็นธรรมชาติ', desc_en: 'Repairs dry, damaged hair and calms frizz. Soft, smooth hair with natural weight and shine.' },
   { id: 'GLASS', name_th: 'เคลือบแก้ว', name_en: 'Glass gloss', price: 150, fee: 15, min: 0, seat: '', for: 'HAIR', rec: 'FALSE',
@@ -418,6 +418,20 @@ function lnExtPrice(prog) {
   return Math.round((h ? +h.price : (+prog.price || 0) * 60 / Math.max(60, mins(prog) || 60)) / 2);   /* shorter than an hour (Express): half its price */
 }
 function lnBkExtPrice(b) { return lnExtPrice(lnFind(LANA.PROGRAMS, b.people[0].prog)); }
+/* prices and hair pay change over time, but pay reports are worked out again whenever they are opened:
+   a visit is paid at the rate of its own day. Before 12 Dec 2026 the head spa was 399 and the sets 599 (hair pay 40 / 60 / 45) */
+var LN_PAY_HIST = [{ before: '2026-12-12', price: { HEAD60: 399, SNECK90H: 599, SNECK90T: 599, SHEAD90H: 599, SHEAD90T: 599, SFOOT90H: 599, SFOOT90T: 599, SFGS90H: 599, SFGS90T: 599 },
+  wash: { HEAD60: 40, SNECK90H: 60, SHEAD90H: 60, SFOOT90H: 45, SFGS90H: 60 } }];
+/* hair pay for one person of a visit: the rate on the visit's date, and 10% of what was really charged when it sold for less (pair deal) */
+function lnRateAt(prog, bk, pe) {
+  var R = Object.assign({}, lnRate(prog)), list = +prog.price || 0, d = String((bk && bk.date) || '');
+  LN_PAY_HIST.forEach(function (h) { if (d && d < h.before) {
+    if (h.wash[prog.id] != null) R.wash = h.wash[prog.id];
+    if (h.price[prog.id] != null) list = h.price[prog.id]; } });
+  var paid = pe && +pe.value;
+  if (R.wash && paid && list && paid < list) R.wash = Math.round(R.wash * paid / list * 100) / 100;
+  return R;
+}
 function lnRate(prog) {
   var d = lnRateDef(prog), o = (LANA.PAYRATES || {})['prog:' + prog.id];
   if (o) Object.keys(d).forEach(function (k) { if (o[k] !== '' && o[k] != null && !isNaN(+o[k])) d[k] = +o[k]; });
@@ -446,7 +460,7 @@ function lnPay(bk, staff) {
     var prog = lnFind(LANA.PROGRAMS, pe.prog); if (!prog) return;
     var hair = lnFind(LANA.HAIR, pe.hair) || LANA.HAIR[0], style = lnFind(LANA.STYLES, pe.style) || LANA.STYLES[0];
     var extras = lnExtras(pe);
-    var R = lnRate(prog), two = R.massage && R.wash;
+    var R = lnRateAt(prog, bk, pe), two = R.massage && R.wash;
     if (pe.partner) {   /* free ticket from a partner clinic: a flat fee for bringing the guest in, + pay for anything they paid extra */
       add('ตั๋วฟรีพาร์ทเนอร์ (เหมา) · ' + prog.name_th, R.partner);
       if (extras.pay) add('ของเพิ่ม: ' + extras.label, extras.pay);
@@ -493,7 +507,7 @@ function lnPayShare(bk, staff) {
     var rowOfRes = function (res) { return mine.filter(function (r) { return kindOf(r) === res; })[0] || mine[0]; };
     var hair = lnFind(LANA.HAIR, pe.hair) || LANA.HAIR[0], style = lnFind(LANA.STYLES, pe.style) || LANA.STYLES[0];
     var dryR = mine.filter(function (r) { return kindOf(r) === 'dry'; })[0], firstR = mine.filter(function (r) { return kindOf(r) !== 'dry'; })[0] || mine[0];
-    var exDry = lnExtras(pe, 'dry'), R = lnRate(prog), two = R.massage && R.wash;
+    var exDry = lnExtras(pe, 'dry'), R = lnRateAt(prog, bk, pe), two = R.massage && R.wash;
     var massR = mine.filter(function (r) { return kindOf(r) === 'thai' || kindOf(r) === 'chair' || kindOf(r) === 'oil'; })[0] || firstR, washR = mine.filter(function (r) { return kindOf(r) === 'wash'; })[0] || firstR;
     var myAddons = (pe.addons || []).filter(function (id) { var x = lnFind(LANA.ADDONS, id); return x && +x.price && owner(x.seat === 'first' ? mine[0] : rowOfRes(String(x.seat || '').replace('+', ''))) === staff.id; });
     var addAmt = myAddons.reduce(function (t, id) { return t + lnXPay('addon', lnFind(LANA.ADDONS, id)); }, 0);
@@ -561,7 +575,7 @@ function lnPack(p, n) {
 function lnSteps(p) { return String(p.steps || '').split(';').filter(Boolean).map(function (x) { var a = x.split('|'); return [a[0] || '', a[1] || a[0] || '', +a[2] || 0]; }); }
 function lnProgAt(p, br) { return !!br && lnTrue(br.active) && lnPairs(p.segs).every(function (s) { return lnKinds(s.k, br).some(function (k) { return (+br[k] || 0) > 0; }); }); }
 /* "for" lists program ids; HAIR = every treatment with a hair wash (including ones added later and partner tickets) */
-/* add-ons that only make sense together: on a partner ticket the foot upgrade comes with the 60-min upgrade (200 + 200 = the 599 set) */
+/* add-ons that only make sense together: on a partner ticket the foot upgrade comes with the 60-min upgrade (200 + 200 on top of the partner ticket) */
 var LN_ADDON_NEEDS = { UPFOOT: 'UP60' };
 function lnAddonFix(progId, ids) {
   var out = (ids || []).slice();
