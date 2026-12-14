@@ -462,6 +462,18 @@ function lnExtras(pe, part) {
   if (!part || part === 'addons') (pe.addons || []).forEach(function (id) { var a = lnFind(LANA.ADDONS, id); if (a && +a.price) { amt += +a.price; pay += lnXPay('addon', a); names.push(a.name_th); } });
   return { amount: amt, pay: pay, label: names.join(' + ') };
 }
+/* from Monday 7 Dec 2026 (the pay week paid on 14 Dec) every therapist gets 10% of what the guest paid, split by minutes
+   worked; only partner-clinic free tickets keep their flat fee. Visits before that keep the old per-step rates */
+var LN_ALL10_FROM = '2026-12-07';
+function lnShareFor(staff, bk) { return lnIsShare(staff) || String((bk && bk.date) || '') >= LN_ALL10_FROM; }
+/* what one guest's program sold for: the pair-deal half, else the price on the day of the visit (or the day the course was bought) */
+function lnPriceAt(prog, bk, pe) {
+  if (pe && +pe.value) return +pe.value;
+  var d = String((bk && bk.date) || ''), buy = bk && bk._buy && bk._buy[prog.id], price = +prog.price || 0;
+  if (buy && buy < d) d = buy;
+  LN_PAY_HIST.forEach(function (h) { if (d && d < h.before && h.price[prog.id] != null) price = h.price[prog.id]; });
+  return price;
+}
 function lnPay(bk, staff) {
   var lines = [], total = 0;
   function add(label, amt) { amt = Math.round(amt * 100) / 100; if (amt) { lines.push({ label: label, amount: amt }); total += amt; } }
@@ -475,8 +487,8 @@ function lnPay(bk, staff) {
       if (extras.pay) add('ของเพิ่ม: ' + extras.label, extras.pay);
       return;
     }
-    if (lnIsShare(staff)) {
-      var sale = (+pe.value || prog.price) + (lnTrue(prog.hairFree) ? 0 : hair.price) + style.price + (pe.addons || []).reduce(function (s, id) { var a = lnFind(LANA.ADDONS, id); return s + (a ? a.price : 0); }, 0);
+    if (lnShareFor(staff, bk)) {
+      var sale = lnPriceAt(prog, bk, pe) + (lnTrue(prog.hairFree) ? 0 : hair.price) + style.price + (pe.addons || []).reduce(function (s, id) { var a = lnFind(LANA.ADDONS, id); return s + (a ? a.price : 0); }, 0);
       add('10% ' + prog.name_th, sale * LANA.FT_SHARE);
     } else {
       add(prog.name_th + (two ? ' · ส่วนนวด' : ''), R.massage);
@@ -490,7 +502,7 @@ function lnPay(bk, staff) {
   if (extPaid && bk.paidDue) {
     var p0 = lnFind(LANA.PROGRAMS, bk.people[0].prog);
     var extSum = (bk.due || []).filter(function (d) { return d.kind === 'ext'; }).reduce(function (s, d) { return s + (+d.amount || 0); }, 0);
-    if (lnIsShare(staff)) add('10% ต่อเวลา', extSum * LANA.FT_SHARE);
+    if (lnShareFor(staff, bk)) add('10% ต่อเวลา', extSum * LANA.FT_SHARE);
     else add('ต่อเวลา ' + extPaid * 30 + ' นาที', extPaid * lnRate(p0).ext);
   }
   if (+bk.tip) add('ทิป', +bk.tip);
@@ -539,9 +551,9 @@ function lnPayShare(bk, staff) {
       if (owner(firstR) === staff.id) add('ตั๋วฟรีพาร์ทเนอร์ (เหมา) · ' + prog.name_th, R.partner);
       dryByOther();
       shareExtras();
-    } else if (lnIsShare(staff)) {
+    } else if (lnShareFor(staff, bk)) {
       var all = 0, me = 0; mine.forEach(function (r) { var m = Math.max(0, r.end - r.start); all += m; if (owner(r) === staff.id) me += m; });
-      var sale = (+pe.value || prog.price) + (lnTrue(prog.hairFree) ? 0 : hair.price) + style.price + (pe.addons || []).reduce(function (t, id) { var x = lnFind(LANA.ADDONS, id); return t + (x ? x.price : 0); }, 0);
+      var sale = lnPriceAt(prog, bk, pe) + (lnTrue(prog.hairFree) ? 0 : hair.price) + style.price + (pe.addons || []).reduce(function (t, id) { var x = lnFind(LANA.ADDONS, id); return t + (x ? x.price : 0); }, 0);
       if (all && me) add('10% ' + prog.name_th + ' (ทำ ' + me + ' จาก ' + all + ' นาที)', sale * LANA.FT_SHARE * me / all);
     } else {
       if (R.massage && owner(massR) === staff.id) add(prog.name_th + (two ? ' · ส่วนนวด' : ''), R.massage);
@@ -559,7 +571,7 @@ function lnPayShare(bk, staff) {
       var myExt = segs.slice(0, extN).filter(function (i) { return owner(mine.filter(function (r) { return r.i === i; })[0]) === staff.id; });
       if (myExt.length && !bk.paidDue) lines.push({ label: 'ต่อเวลา ' + myExt.length * 30 + ' นาที · รอลูกค้าจ่าย ยังไม่นับ', amount: 0, pending: true });
       if (myExt.length && bk.paidDue) {
-        if (lnIsShare(staff)) add('10% ต่อเวลา', myExt.length * lnBkExtPrice(bk) * LANA.FT_SHARE);
+        if (lnShareFor(staff, bk)) add('10% ต่อเวลา', myExt.length * lnBkExtPrice(bk) * LANA.FT_SHARE);
         else myExt.forEach(function () { add('ต่อเวลา 30 นาที', R.ext); });
       }
     }
