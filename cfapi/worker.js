@@ -462,10 +462,8 @@ function lnExtras(pe, part) {
   if (!part || part === 'addons') (pe.addons || []).forEach(function (id) { var a = lnFind(LANA.ADDONS, id); if (a && +a.price) { amt += +a.price; pay += lnXPay('addon', a); names.push(a.name_th); } });
   return { amount: amt, pay: pay, label: names.join(' + ') };
 }
-/* from Monday 7 Dec 2026 (the pay week paid on 14 Dec) every therapist gets 10% of what the guest paid, split by minutes
-   worked; only partner-clinic free tickets keep their flat fee. Visits before that keep the old per-step rates */
-var LN_ALL10_FROM = '2026-12-07';
-function lnShareFor(staff, bk) { return lnIsShare(staff) || String((bk && bk.date) || '') >= LN_ALL10_FROM; }
+/* 10% share (full-time: salary + 10%; hourly: 50/h + 10%) vs part-time per-step rates: decided by the staff type */
+function lnShareFor(staff, bk) { return lnIsShare(staff); }
 /* what one guest's program sold for: the pair-deal half, else the price on the day of the visit (or the day the course was bought) */
 function lnPriceAt(prog, bk, pe) {
   if (pe && +pe.value) return +pe.value;
