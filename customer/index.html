@@ -370,6 +370,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
       .then(function (j) { if (!j.ok) throw new Error(j.error); return j.data; });
   }
   var ERR = {
+    GIFT_USED: ['โค้ดนี้มีคนใช้ไปแล้ว', 'This gift code has already been used'],
     NET: ['เชื่อมต่อไม่ได้ ลองใหม่อีกครั้ง', 'Connection problem, please try again'], LOGIN: ['กรุณาเปิดใหม่จาก LINE', 'Please reopen from LINE'],
     BAD_FORM: ['กรอกชื่อ เบอร์โทร และอีเมลให้ครบ', 'Please fill in name, phone and email'], NEED_PRIVACY: ['กรุณายอมรับนโยบายความเป็นส่วนตัว', 'Please accept the privacy policy'],
     PHONE_TAKEN: ['เบอร์นี้ผูกกับ LINE อื่นแล้ว ติดต่อร้าน', 'This phone is linked to another LINE account. Please contact us.'],
@@ -1219,7 +1220,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
     document.querySelectorAll('[data-lang]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.lang === S.lang); });
     $('lback').style.visibility = S.stack.length ? 'visible' : 'hidden';
     if (!S.cfg || S.busy) { $('lbody').innerHTML = '<div class="loading"><div class="spin"></div><span>' + esc(S.busyText || t('กำลังโหลด…', 'Loading…')) + '</span></div>'; $('lfoot').hidden = true; return; }
-    var f = { home: scrHome, menu: scrMenu, buy: scrBuy, signup: scrSignup, bought: scrBought, book: scrBook, booked: scrBooked, loc: scrLoc, my: scrMy, checkin: scrCheckin, claim: scrClaim, profile: scrProfile, guest: scrGuest, privacy: scrPrivacy, link: scrLink }[S.screen] || scrHome;
+    var f = { home: scrHome, menu: scrMenu, buy: scrBuy, signup: scrSignup, bought: scrBought, giftcode: scrGiftCode, giftmake: scrGiftMake, book: scrBook, booked: scrBooked, loc: scrLoc, my: scrMy, checkin: scrCheckin, claim: scrClaim, profile: scrProfile, guest: scrGuest, privacy: scrPrivacy, link: scrLink }[S.screen] || scrHome;
     var r = f();
     $('ltitle').textContent = r.title;
     $('lbody').innerHTML = r.body;
@@ -1277,7 +1278,8 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
           if (S.vkey) return loadGuest().then(function () { toast(t('ชำระเงินแล้ว ขอบคุณค่ะ', 'Paid, thank you!')); });
           return api('me').then(function (d) {
             setD(d);
-            if (o.kind === 'buy') { home('bought', { prog: o.prog, count: o.count }); }
+            if (o.kind === 'buy' && o.gift) { home('giftcode', { order: o.id }); }
+            else if (o.kind === 'buy') { home('bought', { prog: o.prog, count: o.count }); }
             else if (o.kind === 'book') { home('booked', { id: o.bookingId }); sendChat(o.bookingId); }
             else { home('my'); toast(o.kind === 'upcourse' ? t('ได้ตั๋วเพิ่มแล้ว', 'Tickets added') : t('ขอบคุณค่ะ ส่งใบเสร็จทางอีเมลแล้ว', 'Thank you! Receipt emailed.')); }
           });
@@ -1358,6 +1360,8 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
       return '<button class="opt" data-pack="' + k[0] + '" aria-pressed="' + (u.pack === k[0]) + '"><span class="t">' + k[1] + '</span><span class="s price">' + baht(k[2]) + '</span>' + (k[4] ? '<span class="badge olive">' + k[4] + '</span>' : '<span class="s">&nbsp;</span>') + '</button>';
     }).join('') + '</div><p class="hint">' + (u.pack === 'pass' ? t('บุฟเฟ่ต์ใช้ได้ 30 วันนับจากวันที่จ่าย วันละ 1 ครั้ง เฉพาะเจ้าของบัญชี จองเวลาได้ทีละนัด ไม่รับคืนเงิน', 'The buffet runs 30 days from payment, once a day, for the account holder only, one booking at a time. No refunds.')
       : t('ตั๋วไม่มีวันหมดอายุ แชร์ให้แฟนหรือเพื่อนใช้ได้ ใช้ได้กับโปรแกรมนี้เท่านั้น ไม่รับคืนเงิน', 'Tickets never expire and can be shared with a partner or friend, for this treatment only. No refunds.')) + '</p></div>';
+    if (u.pack !== 'pass') h += '<div class="sec"><button class="opt" data-giftbuy aria-pressed="' + !!u.gift + '"><span class="t">🎁 ' + t('ซื้อเป็นของขวัญให้คนอื่น', 'Buy as a gift for someone') + '</span><span class="s">' +
+      t('จ่ายแล้วได้โค้ดของขวัญ ส่งให้เพื่อนเอาไปยื่นที่หน้าร้าน ไม่หมดอายุ (ตั๋วไม่เข้าบัญชีคุณ)', 'You get a gift code to send. Your friend shows it at the shop. Never expires (the tickets do not go to your account).') + '</span></button></div>';
     var pk = packs.filter(function (k) { return k[0] === u.pack; })[0];
     return { title: t('ซื้อและจอง', 'Buy & Book'), body: h,
       foot: '<div class="sum">' + esc(nm(p)) + (u.pack === 'pass' ? ' · ' : ' × ') + pk[3] + '<b class="price">' + baht(pk[2]) + '</b></div><button class="btn" id="buygo">' + t('ชำระเงิน', 'Pay') + '</button>' };
@@ -1408,6 +1412,36 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
     var h = '<div class="sec"><p>' + t('Lana เก็บชื่อ เบอร์โทร อีเมล เดือนเกิด และประวัติการใช้บริการ เพื่อจองคิว ออกใบเสร็จ และแจ้งเตือนนัด ข้อมูลสุขภาพ (เช่น แพ้น้ำมัน) เก็บเฉพาะเมื่อคุณกรอกและติ๊กยินยอม และให้หมอนวดที่ดูแลคุณเห็นเท่านั้น ข่าวสารโปรโมชันส่งเฉพาะเมื่อคุณยินยอม ขอดู แก้ไข หรือลบข้อมูลได้ทุกเมื่อที่เคาน์เตอร์หรือทาง LINE',
       'Lana keeps your name, phone, email, birth month and visit history to book visits, send receipts and reminders. Health notes (e.g. oil allergies) are kept only if you enter them and tick consent, and only your therapist sees them. Offers are sent only with your consent. You can see, change or delete your data any time at the counter or via LINE.') + '</p></div>';
     return { title: t('ความเป็นส่วนตัว', 'Privacy'), body: h };
+  }
+  /* ----- gifts ----- */
+  function giftText(g) {
+    return t('🎁 ของขวัญจาก Lana Sleep Salon\n', '🎁 A gift from Lana Sleep Salon\n') + nm(prog(g.prog)) + ' × ' + g.n + '\n' +
+      t('โค้ด: ', 'Code: ') + g.code + '\n' + t('ยื่นโค้ดนี้ที่หน้าร้าน (นิมมาน / Chiang Mai Business Park) ไม่หมดอายุ', 'Show this code at the shop (Nimman / Chiang Mai Business Park). Never expires.') + '\nhttps://lana.kandarlin789.com';
+  }
+  function giftCard(g, big) {
+    return '<div class="ticket" style="text-align:center;justify-items:center' + (big ? ';background:var(--sand);border-color:var(--sand)' : '') + '"><span class="eyebrow">🎁 ' + esc(nm(prog(g.prog))) + ' × ' + g.n + '</span>' +
+      '<b style="font-size:' + (big ? 30 : 20) + 'px;letter-spacing:2px">' + esc(g.code) + '</b>' +
+      (g.redeemed ? '<span class="badge olive">' + t('ใช้แล้ว', 'Redeemed') + (g.to ? ' · ' + esc(g.to) : '') + '</span>' :
+        '<div class="row2"><button class="btn small" data-giftcopy="' + esc(g.code) + '">' + t('คัดลอกโค้ด', 'Copy code') + '</button>' +
+        '<a class="btn small ghost" href="https://line.me/R/share?text=' + encodeURIComponent(giftText(g)) + '">' + t('ส่งทาง LINE', 'Send on LINE') + '</a></div>' +
+        (big ? '' : '<button class="linkbtn" data-giftcancel="' + esc(g.code) + '">' + t('ยกเลิก เอาตั๋วคืน', 'Cancel and take the tickets back') + '</button>')) + '</div>';
+  }
+  function scrGiftCode() {
+    var u = S.ui, sent = (S.d && S.d.sent) || [];
+    var g = sent.filter(function (x) { return u.code ? x.code === u.code : x.order === u.order; })[0];
+    var h = '<div class="sec" style="text-align:center;justify-items:center"><h3 style="font-size:22px">' + t('โค้ดของขวัญพร้อมแล้ว', 'Your gift code is ready') + '</h3>' +
+      (g ? giftCard(g, true) : '<p class="hint">' + t('กำลังเตรียมโค้ด ดูได้ที่ MY LANA › ของขวัญที่ส่ง', 'Preparing the code. See MY LANA › Gifts sent') + '</p>') +
+      '<p class="hint">' + t('ส่งโค้ดให้เพื่อน เพื่อนยื่นโค้ดที่หน้าร้าน พนักงานใส่โค้ดกับเบอร์โทรของเพื่อน ตั๋วจะเข้าบัญชีเพื่อนทันที ใช้ได้เลยวันนั้น', 'Send the code to your friend. At the shop our staff type the code and their phone number, the tickets go to them and they can use one right away.') + '</p></div>';
+    return { title: t('ของขวัญ', 'Gift'), body: h, foot: '<button class="btn" style="flex:1" data-go="my">' + t('เสร็จแล้ว', 'Done') + '</button>' };
+  }
+  function giftable(pid) { return tickets(pid).filter(function (k) { return (k.src === 'course' || k.src === 'single') && !k.expires; }); }
+  function scrGiftMake() {
+    var u = S.ui, max = giftable(u.prog).length; if (!u.n || u.n > max) u.n = Math.min(1, max);
+    var nums = []; for (var i = 1; i <= max; i++) nums.push(i);
+    var h = '<div class="sec"><h3>' + t('ส่งตั๋วให้เพื่อน', 'Give tickets to a friend') + '</h3><p class="hint">' + esc(nm(prog(u.prog))) + ' · ' + t('ส่งได้ ', 'you can give ') + max + t(' ใบ', '') + '</p>' +
+      '<div class="grid3">' + nums.map(function (n) { return '<button class="opt" data-giftn="' + n + '" aria-pressed="' + (u.n === n) + '"><span class="t">' + n + ' ' + t('ครั้ง', n > 1 ? 'sessions' : 'session') + '</span></button>'; }).join('') + '</div>' +
+      '<p class="hint">' + t('ได้โค้ดไปส่งให้เพื่อน เพื่อนยื่นที่หน้าร้าน ถ้ายังไม่มีใครใช้ ยกเลิกเอาตั๋วคืนได้', 'You get a code to send. Your friend shows it at the shop. Until it is used you can cancel and take the tickets back.') + '</p></div>';
+    return { title: t('ส่งเป็นของขวัญ', 'Give as a gift'), body: h, foot: '<button class="btn" style="flex:1" data-giftgo' + (max ? '' : ' disabled') + '>🎁 ' + t('สร้างโค้ดของขวัญ', 'Make the gift code') + '</button>' };
   }
   function scrBought() {
     var u = S.ui, p = prog(u.prog), h = '<div class="sec" style="text-align:center;justify-items:center"><h3 style="font-size:22px">' + t('ได้ตั๋วแล้ว', 'Tickets added') + '</h3>' +
@@ -1599,9 +1633,11 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
     if (!gk.length) h += '<div class="empty">' + t('ยังไม่มีตั๋ว', 'No tickets yet') + '</div>';
     gk.forEach(function (id) {
       var ks = groups[id], pt = ks.filter(function (k) { return k.rule === 'quiet'; });
-      h += '<div class="wrow"><div><div class="t">' + esc(nm(prog(id))) + '</div><div class="s">' + (pt.length ? t('จากพาร์ทเนอร์ ', 'Partner ') + pt.length + t(' ใบ ใช้ได้ถึง ', ', use by ') + longD(pt[0].expires) : ks.some(function (k) { return k.src === 'pass'; }) ? t('จากบุฟเฟ่ต์ ใช้ได้ถึง ', 'From your buffet, use by ') + longD(ks[0].expires) : t('ไม่มีวันหมดอายุ', 'Never expires')) + '</div></div><div style="display:flex;gap:10px;align-items:center"><span class="cnt">' + ks.length + '</span><button class="btn small" data-go-book="' + id + '">' + t('จอง', 'Book') + '</button></div></div>';
+      h += '<div class="wrow"><div><div class="t">' + esc(nm(prog(id))) + '</div><div class="s">' + (pt.length ? t('จากพาร์ทเนอร์ ', 'Partner ') + pt.length + t(' ใบ ใช้ได้ถึง ', ', use by ') + longD(pt[0].expires) : ks.some(function (k) { return k.src === 'pass'; }) ? t('จากบุฟเฟ่ต์ ใช้ได้ถึง ', 'From your buffet, use by ') + longD(ks[0].expires) : t('ไม่มีวันหมดอายุ', 'Never expires')) + '</div></div><div style="display:flex;gap:10px;align-items:center"><span class="cnt">' + ks.length + '</span><button class="btn small" data-go-book="' + id + '">' + t('จอง', 'Book') + '</button>' + (giftable(id).length ? '<button class="btn small ghost" data-giftfor="' + id + '" aria-label="' + t('ส่งให้เพื่อน', 'Give to a friend') + '">🎁</button>' : '') + '</div></div>';
     });
     h += '<button class="btn ghost" data-go="buy">' + t('ซื้อเพิ่ม', 'Buy more') + '</button></div></div>';
+    var sent = S.d.sent || [];
+    if (sent.length) h += '<div class="sec"><h3>🎁 ' + t('ของขวัญที่ส่ง', 'Gifts sent') + '</h3><div class="wallet" style="display:grid;gap:10px">' + sent.map(function (g) { return giftCard(g, false); }).join('') + '</div></div>';
     var vs = S.d.vouchers;
     h += '<div class="sec"><h3>' + t('วอเชอร์', 'Vouchers') + '</h3><div class="wallet">' + (vs.length ? vs.map(function (v) {
       return '<div class="wrow"><div><div class="t">' + esc(nm(addon(v.addon))) + ' ' + t('ฟรี', 'free') + '</div><div class="s">' + (v.kind === 'birthday' ? t('ของขวัญวันเกิด ใช้ได้ทั้งเดือนนี้', 'Birthday gift, this month') : v.kind === 'promo' ? t('โค้ด ', 'Code ') + esc(v.code) + (v.expires ? t(' · ใช้ได้ถึง ', ' · until ') + longD(v.expires) : '') : t('ของขวัญสมาชิกใหม่', 'New member gift')) + ' · ' + t('หักให้เองตอนจอง', 'applied when you book') + '</div></div><span class="badge olive">' + t('ฟรี', 'Free') + '</span></div>';
@@ -1706,7 +1742,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
   function buyGo() {
     var u = S.ui; if (!needMember('buy', { prog: u.prog, pack: u.pack })) return;
     var p = prog(u.prog);
-    run(api('buy', { prog: u.prog, pack: u.pack, returnUrl: returnUrl() })).then(function (r) { goPay(r, nm(p) + (u.pack === 'pass' ? ' · ' + t('บุฟเฟ่ต์ 30 วัน', '30-day buffet') : ' × ' + ({ '1': 1, '3': 3, '5': 5, '11': 11 })[u.pack])); render(); }).catch(function () {});
+    run(api('buy', { prog: u.prog, pack: u.pack, gift: !!u.gift && u.pack !== 'pass', returnUrl: returnUrl() })).then(function (r) { goPay(r, nm(p) + (u.pack === 'pass' ? ' · ' + t('บุฟเฟ่ต์ 30 วัน', '30-day buffet') : ' × ' + ({ '1': 1, '3': 3, '5': 5, '11': 11 })[u.pack])); render(); }).catch(function () {});
   }
   function signupGo() {
     var u = S.ui; u.name = $('su-name').value.trim(); u.phone = $('su-phone').value.trim(); u.email = $('su-email').value.trim(); u.consent = $('su-consent').checked; u.privacy = $('su-privacy').checked; u.bm = $('su-bm').value;
@@ -1753,6 +1789,12 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
     if (d.buy) return open('buy', { prog: d.buy, pack: '1' });
     if (d.pickProg) { u.prog = d.pickProg; return render(); }
     if (d.pack) { u.pack = d.pack; return render(); }
+    if (d.giftbuy !== undefined) { u.gift = !u.gift; return render(); }
+    if (d.giftfor) return open('giftmake', { prog: d.giftfor, n: 1 });
+    if (d.giftn) { u.n = +d.giftn; return render(); }
+    if (d.giftgo !== undefined) return run(api('giftMake', { prog: u.prog, n: u.n })).then(function (r) { setD(r); home('giftcode', { code: r.giftCode }); }).catch(function () {});
+    if (d.giftcopy) { var gc = d.giftcopy; try { navigator.clipboard.writeText(gc).then(function () { toast(t('คัดลอกโค้ดแล้ว', 'Code copied')); }, function () { toast(gc); }); } catch (x) { toast(gc); } return; }
+    if (d.giftcancel) return run(api('giftCancel', { code: d.giftcancel }), t('ยกเลิกแล้ว ตั๋วกลับเข้าบัญชีคุณ', 'Cancelled, the tickets are back in your account')).then(function (r) { setD(r); render(); }).catch(function () {});
     if (d.bkProg) { u.prog = d.bkProg; u.people = null; u.n = 1; u.time = null; return render(); }
     if (d.bkN) { u.n = +d.bkN; u.time = null; return render(); }
     if (d.hair) { var hp = d.hair.split(':'); u.people[+hp[0]].hair = hp[1]; u.time = null; return render(); }
