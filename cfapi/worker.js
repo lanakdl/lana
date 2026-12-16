@@ -1880,6 +1880,8 @@ function custApi(req, store, now) {
     if (a === 'checkin') return cCheckinAt(me, req, store, now);
     if (a === 'claim') return cClaim(me, req, store, now);
     if (a === 'redeem') return cRedeem(me, req, store, now);
+    if (a === 'giftMake') return cGiftMake(me, req, store, now);
+    if (a === 'giftCancel') return cGiftCancel(me, req, store, now);
     if (/^(extend|early|upgrade|checkout|thanked|upcourse|seen)$/.test(a)) return cVisitAction(a, req, store, now, me);
     throw new Error('UNKNOWN');
   });
@@ -2054,6 +2056,7 @@ function cMe(me, store, now) {
   return {
     member: cMemberPub(me), gifts: gifts, now: now, tier: cTier(store, me, now),
     tickets: tix.map(function (k) { return { id: k.id, prog: k.prog, src: k.src, rule: cRule(k), expires: k.expires || '' }; }),
+    sent: cGiftsSent(me, store),
     passes: store.tickets().filter(function (k) { return k.memberId === me.id && k.status === 'pass'; }).map(function (k) { return { id: k.id, prog: k.prog, expires: k.expires }; }),
     vouchers: vs.map(function (v) { return { id: v.id, kind: v.kind, addon: v.addon, expires: v.expires || '', code: v.code || '' }; }),
     claims: store.claims().filter(function (c) { return c.memberId === me.id && String(c.partner).indexOf('CODE:') !== 0; }).map(function (c) { return { id: c.id, partner: c.partner, receipt: c.receipt, status: String(c.status).toLowerCase() }; }),
@@ -2372,12 +2375,57 @@ function cBuy(me, req, store, now) {
   var p = lnFind(LANA.PROGRAMS, req.prog), n = { '1': 1, '3': 3, '5': 5, '11': 11, 'pass': 'pass' }[String(req.pack)];
   if (!p || !n || !lnOnSale(p)) throw new Error('BAD_FORM');
   var amount = lnPack(p, n); if (!amount) throw new Error('BAD_FORM');
+  var gift = !!req.gift; if (gift && n === 'pass') throw new Error('BAD_FORM');
   if (n === 'pass') {
     var po = cNewOrder(store, now, { memberId: me.id, kind: 'buy', amount: amount, prog: p.id, count: 1, pass: 30, items: [{ th: p.name_th + ' บุฟเฟ่ต์ 30 วัน', en: p.name_en + ' 30-day buffet', amount: amount }], label: p.name_en + ' buffet' }, req.returnUrl);
     return { orderId: po.id, url: po.beamUrl, amount: amount };
   }
-  var o = cNewOrder(store, now, { memberId: me.id, kind: 'buy', amount: amount, prog: p.id, count: n, items: [{ th: p.name_th + ' × ' + n, en: p.name_en + ' × ' + n, amount: amount }], label: p.name_en + ' × ' + n }, req.returnUrl);
+  var o = cNewOrder(store, now, { memberId: me.id, kind: 'buy', amount: amount, prog: p.id, count: n, items: [{ th: p.name_th + ' × ' + n, en: p.name_en + ' × ' + n, amount: amount }], label: p.name_en + ' × ' + n, gift: gift ? 'TRUE' : '' }, req.returnUrl);
   return { orderId: o.id, url: o.beamUrl, amount: amount };
+}
+/* ----- gifts: a course bought as a present, or tickets a member gives away. The tickets wait under a gift code
+   (no owner, status 'gift', no expiry) until the friend brings the code to the shop; the counter tablet then puts them
+   on the friend's phone number (kGift). The giver can take back a code nobody has used yet. */
+var LN_GIFT_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+function cGiftCode(store) {
+  for (var tries = 0; tries < 50; tries++) {
+    var c = 'LANA-'; for (var i = 0; i < 6; i++) c += LN_GIFT_ABC.charAt(Math.floor(Math.random() * LN_GIFT_ABC.length));
+    if (!store.tickets().some(function (k) { return k.giftCode === c; })) return c;
+  }
+  throw new Error('TRY_AGAIN');
+}
+function cGiftWrap(store, now, tix, fromId) {
+  if (!tix.length) return '';
+  var code = cGiftCode(store);
+  tix.forEach(function (k) { k.status = 'gift'; k.giftCode = code; k.giftFrom = fromId || ''; k.memberId = ''; k.giftAt = cStamp(now); store.saveTicket(k); });
+  store.log('', '', 'gift_made', code + ' ' + tix[0].prog + ' x' + tix.length + ' from ' + (fromId || ''));
+  return code;
+}
+function cGiftsSent(me, store) {
+  var by = {};
+  store.tickets().forEach(function (k) {
+    if (!k.giftCode || k.giftFrom !== me.id) return;
+    var g = by[k.giftCode] = by[k.giftCode] || { code: k.giftCode, prog: k.prog, n: 0, open: 0, at: k.giftAt || '', to: k.giftToName || '', order: k.orderId || '' };
+    g.n++; if (k.status === 'gift') g.open++;
+  });
+  return Object.keys(by).map(function (c) { var g = by[c]; return { code: g.code, prog: g.prog, n: g.n, redeemed: g.open === 0, at: g.at, to: g.to, order: g.order }; })
+    .sort(function (a, b) { return a.at < b.at ? 1 : -1; });
+}
+/* give away some of my own tickets (bought ones only, not partner / promo / buffet) */
+function cGiftMake(me, req, store, now) {
+  var n = Math.floor(+req.n || 0), prog = String(req.prog || '');
+  var mine = store.tickets().filter(function (k) { return k.memberId === me.id && k.status === 'active' && k.prog === prog && (k.src === 'course' || k.src === 'single') && !k.expires; });
+  if (n < 1 || n > mine.length) throw new Error('BAD_FORM');
+  var code = cGiftWrap(store, now, mine.slice(0, n), me.id);
+  var out = cMe(me, store, now); out.giftCode = code; return out;
+}
+function cGiftCancel(me, req, store, now) {
+  var code = String(req.code || '').trim().toUpperCase();
+  var tix = store.tickets().filter(function (k) { return k.giftCode === code && k.giftFrom === me.id && k.status === 'gift'; });
+  if (!tix.length) throw new Error('GIFT_USED');
+  tix.forEach(function (k) { k.status = 'active'; k.memberId = me.id; k.giftCode = ''; k.giftFrom = ''; store.saveTicket(k); });
+  store.log('', '', 'gift_cancel', code + ' ' + me.id);
+  return cMe(me, store, now);
 }
 /* clinic code typed into the customer's LINE app: one free ticket, once per member per code */
 function cRedeem(me, req, store, now) {
@@ -2432,7 +2480,7 @@ function cOrderState(req, store, now) {
   var b = o.bookingId ? lnFind(store.bookings(), o.bookingId) : null;
   /* the hold ran out: the page stops waiting (the order stays open in the sheet so a late payment is still caught) */
   var shown = o.status === 'pending' && b && b.status === 'cancelled' && (o.kind === 'walkin' || o.kind === 'book') ? 'expired' : o.status;
-  return { id: o.id, kind: o.kind, status: shown, amount: +o.amount, prog: o.prog || '', count: +o.count || 0, bookingId: o.bookingId || '', q: b ? b.q || '' : '', vkey: b && o.kind === 'walkin' ? b.vkey : '' };
+  return { id: o.id, kind: o.kind, status: shown, amount: +o.amount, prog: o.prog || '', count: +o.count || 0, gift: lnTrue(o.gift), bookingId: o.bookingId || '', q: b ? b.q || '' : '', vkey: b && o.kind === 'walkin' ? b.vkey : '' };
 }
 /* the guest pressed cancel on Beam's page (or "cancel" in the app): close the link and give the seats and tickets back now, not after the 20-minute hold */
 function cPayCancel(req, store, now) {
@@ -2463,6 +2511,7 @@ function cFulfil(store, o, now) {
     cPassMint(store, now);
   } else if (o.kind === 'buy') {
     for (var i = 0; i < +o.count; i++) store.saveTicket({ id: 'T' + lnId(8), memberId: o.memberId, prog: o.prog, status: 'active', src: +o.count === 1 ? 'single' : 'course', rule: '', expires: '', orderId: o.id, bookingId: '', createdAt: cStamp(now), usedAt: '' });
+    if (lnTrue(o.gift)) cGiftWrap(store, now, store.tickets().filter(function (k) { return k.orderId === o.id && k.status === 'active'; }), o.memberId);
   } else if (o.kind === 'upcourse') {
     for (var j = 0; j < +o.count; j++) store.saveTicket({ id: 'T' + lnId(8), memberId: o.memberId, prog: o.prog, status: 'active', src: 'course', rule: '', expires: '', orderId: o.id, bookingId: '', createdAt: cStamp(now), usedAt: '' });
     if (b) { b.thanked = true; store.saveBooking(b); }
@@ -2600,6 +2649,22 @@ function cKiosk(a, req, store, now) {
     return r;
   }
   if (a === 'kStart') return cKioskStart(req, store, now, br);
+  /* a gift code brought to the shop: the tickets go onto the friend's phone number (member found or made), then the usual ticket check-in */
+  if (a === 'kGift') {
+    var gcode = String(req.code || '').trim().toUpperCase().replace(/\s+/g, '');
+    if (gcode && gcode.indexOf('LANA-') !== 0) gcode = 'LANA-' + gcode;
+    var all = store.tickets().filter(function (k) { return k.giftCode && k.giftCode === gcode; });
+    if (!all.length) throw new Error('BAD_CODE');
+    var open = all.filter(function (k) { return k.status === 'gift'; });
+    if (!open.length) throw new Error('GIFT_USED');
+    var gname = String(req.name || '').trim().slice(0, 40); if (!gname) throw new Error('NEED_NAME');
+    var gphone = lnNormPhone(req.phone || '', req.intl); if (!cPhoneOK(gphone)) throw new Error('BAD_PHONE');
+    var gm = cMemberBy(store, 'phone', gphone);
+    if (!gm) { gm = { id: 'M' + lnId(7), lineUserId: '', name: gname, phone: gphone, email: '', birthMonth: '', consentMarketing: 'FALSE', privacyAt: '', noShows: 0, source: 'gift', createdAt: cStamp(now), lastPrefs: '' }; store.saveMember(gm); }
+    open.forEach(function (k) { k.status = 'active'; k.memberId = gm.id; k.giftTo = gm.id; k.giftToName = gname; k.giftUsedAt = cStamp(now); store.saveTicket(k); });
+    store.log('', '', 'gift_redeem', gcode + ' x' + open.length + ' -> ' + gm.id + ' ' + br.id);
+    return { name: gm.name, phone: gphone, prog: open[0].prog, n: open.length };
+  }
   /* guest from a partner clinic: staff look at the clinic receipt, type its number and their PIN. No membership, no code. */
   if (a === 'kPartner') {
     var pt = lnFind(LANA.PARTNERS || [], req.partner); if (!pt) throw new Error('BAD_FORM');
