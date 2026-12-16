@@ -388,7 +388,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
     return fetch(APP.API_URL, { method: 'POST', body: JSON.stringify(req) }).then(function (r) { return r.json(); }, function () { throw new Error('NET'); })
       .then(function (j) { if (!j.ok) throw new Error(j.error); return j.data; });
   }
-  var ERR = { CLAIMED: ['เบอร์นี้ใช้สิทธิ์คลินิกนี้ไปแล้ว', 'This phone already used this clinic\'s free visit'], NEED_PHOTO: ['ถ่ายรูปหลักฐานก่อน', 'Take the photo first'], PARTNER_TIME: ['สิทธิ์พาร์ทเนอร์ใช้ได้ จันทร์–พฤหัส ก่อน 16:00', 'Partner tickets work Mon–Thu before 16:00'], BAD_STAFF: ['เลือกชื่อพนักงาน', 'Choose a staff name'], BAD_PIN: ['PIN ไม่ถูกต้อง', 'Wrong PIN'], CLOCK_IN_FIRST: ['ต้องเข้างานก่อน (หน้ารับงาน › เข้า/ออกงาน)', 'Clock in first'], SEAT_BUSY: ['เตียงที่ต้องใช้ยังไม่ว่าง ลองใหม่อีกสักครู่', 'The seat is not free yet, try again shortly'], TAKEN: ['คิวนี้มีคนรับไปแล้ว', 'Already taken'], ALREADY_PAID: ['จ่ายแล้ว', 'Already paid'], NET: ['เชื่อมต่อไม่ได้ ลองใหม่', 'Connection problem, try again'], KIOSK_KEY: ['รหัสแท็บเล็ตไม่ถูกต้อง', 'Wrong tablet password'], FULL: ['วันนี้เต็มแล้ว', 'Fully booked today'], TOO_LATE: ['โปรแกรมนี้ไม่ทันก่อนร้านปิด เลือกโปรแกรมที่สั้นกว่า', 'Not enough time before we close. Try a shorter treatment.'],
+  var ERR = { GIFT_USED: ['โค้ดนี้ใช้ไปแล้ว', 'This gift code has already been used'], BAD_CODE: ['ไม่พบโค้ดนี้ เช็กตัวอักษรอีกครั้ง', 'Code not found, please check it'], NEED_NAME: ['ใส่ชื่อก่อน', 'Enter a name'], BAD_PHONE: ['เบอร์โทรไม่ถูกต้อง', 'Check the phone number'], CLAIMED: ['เบอร์นี้ใช้สิทธิ์คลินิกนี้ไปแล้ว', 'This phone already used this clinic\'s free visit'], NEED_PHOTO: ['ถ่ายรูปหลักฐานก่อน', 'Take the photo first'], PARTNER_TIME: ['สิทธิ์พาร์ทเนอร์ใช้ได้ จันทร์–พฤหัส ก่อน 16:00', 'Partner tickets work Mon–Thu before 16:00'], BAD_STAFF: ['เลือกชื่อพนักงาน', 'Choose a staff name'], BAD_PIN: ['PIN ไม่ถูกต้อง', 'Wrong PIN'], CLOCK_IN_FIRST: ['ต้องเข้างานก่อน (หน้ารับงาน › เข้า/ออกงาน)', 'Clock in first'], SEAT_BUSY: ['เตียงที่ต้องใช้ยังไม่ว่าง ลองใหม่อีกสักครู่', 'The seat is not free yet, try again shortly'], TAKEN: ['คิวนี้มีคนรับไปแล้ว', 'Already taken'], ALREADY_PAID: ['จ่ายแล้ว', 'Already paid'], NET: ['เชื่อมต่อไม่ได้ ลองใหม่', 'Connection problem, try again'], KIOSK_KEY: ['รหัสแท็บเล็ตไม่ถูกต้อง', 'Wrong tablet password'], FULL: ['วันนี้เต็มแล้ว', 'Fully booked today'], TOO_LATE: ['โปรแกรมนี้ไม่ทันก่อนร้านปิด เลือกโปรแกรมที่สั้นกว่า', 'Not enough time before we close. Try a shorter treatment.'],
     CLOSED: ['ร้านปิดแล้ว เปิด 10:00–21:00', 'We are closed. Open 10:00–21:00'], PAY_FIRST: ['นัดนี้ยังไม่ได้จ่าย กดจ่ายและรับคิว', 'This booking is unpaid. Tap Pay to get your queue number'], NEED_NAME: ['ใส่ชื่อ', 'Enter your name'], BAD_PHONE: ['เบอร์ไม่ครบ หรือเว้นว่างไว้ก็ได้', 'Phone looks incomplete; you can leave it empty'],
     BAD_EMAIL: ['อีเมลไม่ถูกต้อง หรือเว้นว่างไว้ก็ได้', 'Email looks wrong; you can leave it empty'], NEED_HAIR: ['เลือกความยาวผมก่อน', 'Choose hair length first'], NO_TICKET: ['ตั๋วใช้เวลานี้ไม่ได้', 'No ticket usable now'],
     NOT_HERE: ['สาขานี้ไม่มีโปรแกรมนี้', 'Not available here'], NEED_STARS: ['ให้ดาวก่อน', 'Please rate first'], PAY_SETUP: ['ระบบจ่ายเงินยังไม่ได้ตั้งค่า', 'Payments are not set up yet'], PAY_FAILED: ['เปิดหน้าจ่ายเงินไม่ได้ ลองใหม่', 'Could not open payment, try again'], NOT_FOUND: ['ไม่พบรายการ', 'Not found'], NEED_CONTACT: ['ซื้อคอร์สต้องใส่เบอร์หรืออีเมล', 'Courses need a phone or email'], BAD_BRANCH: ['สาขานี้ยังไม่เปิด', 'This branch is not open'] };
@@ -1225,6 +1225,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
         '<div class="kbtns"><button class="kbig" data-k="phone"><b>' + t('มีนัดแล้ว / เป็นสมาชิก', 'I have a booking / I\'m a member') + '</b><span>' + t('ใส่เบอร์โทรเพื่อเช็กอิน', 'Enter your phone to check in') + '</span></button>' +
         '<button class="kbig" data-k="walkask"><b>' + t('ยังไม่ได้จอง', 'Walk in') + '</b><span>' + t('เลือกโปรแกรมและเริ่มเลย', 'Choose a treatment and start') + '</span></button></div>' +
         '<button class="kbig small" data-k="partner"><b>' + t('ลูกค้ามาจากคลินิกพาร์ทเนอร์', 'Guest from a partner clinic') + '</b><span>' + t('พนักงานกรอกให้ · ถ่ายรูปคูปองหรือบิล', 'Staff fill this in · photo of the coupon or bill') + '</span></button>' +
+        '<button class="kbig small" data-k="gift"><b>🎁 ' + t('มีโค้ดของขวัญ', 'I have a gift code') + '</b><span>' + t('พนักงานใส่โค้ดกับเบอร์ของผู้รับ', 'Staff type the code and the guest\'s phone') + '</span></button>' +
         '<button class="kbig small" data-k="shop"><b>' + t('ขายของฝาก · สต็อก', 'Gift shop · stock') + '</b><span>' + t('สำหรับพนักงาน', 'Staff only') + '</span></button>' +
         '<button class="kbig small" data-k="out"><b>' + t('จ่ายและให้ดาวก่อนกลับ', 'Pay & rate before you leave') + '</b><span>' + t('แตะหมายเลขคิวของคุณ', 'Tap your queue number') + '</span></button>' +
         '<p class="hint">' + t('ไม่ต้องแอด LINE · จ่ายด้วยบัตรที่เคาน์เตอร์', 'No LINE needed · pay by card at the counter') + '</p><button class="linkbtn" data-k="setup">' + t('ตั้งค่า (พนักงาน)', 'Settings (staff)') + '</button></div>';
@@ -1249,6 +1250,13 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
       return h + '</div>';
     }
     if (k.screen === 'partner') return partnerHtml(k);
+    if (k.screen === 'gift') return '<div class="kcol"><h2>🎁 ' + t('ใช้โค้ดของขวัญ', 'Use a gift code') + '</h2>' +
+      '<label class="f">' + t('โค้ด (LANA-XXXXXX)', 'Code (LANA-XXXXXX)') + '<input id="k-gcode" autocapitalize="characters" autocomplete="off" style="font-size:22px;letter-spacing:2px;text-transform:uppercase" value="' + esc(k.code || '') + '"></label>' +
+      '<label class="f">' + t('ชื่อผู้รับ', 'Guest name') + '<input id="k-gname" value="' + esc(k.name || '') + '"></label>' +
+      '<label class="f">' + t('เบอร์โทรผู้รับ', 'Guest phone') + '<input id="k-gphone" type="tel" inputmode="tel" placeholder="08x xxx xxxx / +44…" value="' + esc(k.phone || '') + '"></label>' +
+      (k.err ? '<p class="err">' + esc(k.err) + '</p>' : '') +
+      '<p class="hint">' + t('ตั๋วจะเข้าบัญชีตามเบอร์นี้ แล้วใช้ลงคิววันนี้ได้เลย', 'The tickets go onto this phone number and can be used today') + '</p>' +
+      '<button class="btn kb" data-kgiftgo>' + t('รับของขวัญ', 'Redeem') + '</button><button class="btn ghost" data-k="home">' + t('กลับ', 'Back') + '</button></div>';
     if (k.screen === 'walkask') return '<div class="khome"><h1>' + t('เคยเป็นสมาชิก Lana ไหม?', 'Are you a Lana member?') + '</h1><p class="hint">' + t('สมาชิกใช้ตั๋วหรือคอร์สที่ซื้อไว้ได้ หรือเก็บการซื้อครั้งนี้เข้าบัญชีเดิม', 'Members can use tickets or courses they bought, or add this visit to their account.') + '</p>' +
       '<div class="kbtns"><button class="kbig" data-k="phone"><b>' + t('เป็นสมาชิกแล้ว', 'Yes, I am') + '</b><span>' + t('ใส่เบอร์หรืออีเมล', 'Use phone or email') + '</span></button><button class="kbig" data-k="walkin"><b>' + t('ยังไม่เคย', 'Not yet') + '</b><span>' + t('เลือกโปรแกรมและเริ่มเลย', 'Choose a treatment and start') + '</span></button></div></div>';
     if (k.screen === 'walkin') return walkin();
@@ -1787,6 +1795,17 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
     if (d.setup !== undefined) {
       S.key = $('s-key').value.trim(); S.branch = $('s-br').value;
       return api('kOut').then(function () { try { localStorage.setItem('lana-kiosk-key', S.key); localStorage.setItem('lana-kiosk-branch', S.branch); } catch (x) {} go('home'); }).catch(function (x) { k.err = errT(x); render(); });
+    }
+    if (d.kgiftgo !== undefined) {
+      var gk = S.k, raw = $('k-gphone').value; gk.code = $('k-gcode').value.trim(); gk.name = $('k-gname').value.trim(); gk.phone = raw;
+      var gintl = raw.trim().charAt(0) === '+' && raw.replace(/\D/g, '').indexOf('66') !== 0, ge = normPhone(raw, gintl);
+      if (!gk.code) { gk.err = errT(new Error('BAD_CODE')); return render(); }
+      if (!gk.name) { gk.err = errT(new Error('NEED_NAME')); return render(); }
+      if (!phoneOK(ge)) { gk.err = errT(new Error('BAD_PHONE')); return render(); }
+      return api('kGift', { code: gk.code, name: gk.name, phone: ge, intl: gintl }).then(function (r) {
+        toast(t('รับของขวัญแล้ว: ', 'Gift added: ') + nm(prog(r.prog)) + ' × ' + r.n + t(' ครั้ง', ''));
+        find_({ phone: ge, intl: gintl });
+      }).catch(function (e) { gk.err = errT(e); render(); });
     }
     if (d.k) return go(d.k, d.k === 'walkin' ? {} : {});
     if (d.key) return keyIn(d.key);
