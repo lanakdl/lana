@@ -1227,7 +1227,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
         '<button class="kbig small" data-k="partner"><b>' + t('ลูกค้ามาจากคลินิกพาร์ทเนอร์', 'Guest from a partner clinic') + '</b><span>' + t('พนักงานกรอกให้ · ถ่ายรูปคูปองหรือบิล', 'Staff fill this in · photo of the coupon or bill') + '</span></button>' +
         '<button class="kbig small" data-k="shop"><b>' + t('ขายของฝาก · สต็อก', 'Gift shop · stock') + '</b><span>' + t('สำหรับพนักงาน', 'Staff only') + '</span></button>' +
         '<button class="kbig small" data-k="out"><b>' + t('จ่ายและให้ดาวก่อนกลับ', 'Pay & rate before you leave') + '</b><span>' + t('แตะหมายเลขคิวของคุณ', 'Tap your queue number') + '</span></button>' +
-        '<p class="hint">' + t('ไม่ต้องแอด LINE · จ่ายด้วย QR บัตร หรือเงินสด', 'No LINE needed · pay by QR, card or cash') + '</p><button class="linkbtn" data-k="setup">' + t('ตั้งค่า (พนักงาน)', 'Settings (staff)') + '</button></div>';
+        '<p class="hint">' + t('ไม่ต้องแอด LINE · จ่ายด้วยบัตรที่เคาน์เตอร์', 'No LINE needed · pay by card at the counter') + '</p><button class="linkbtn" data-k="setup">' + t('ตั้งค่า (พนักงาน)', 'Settings (staff)') + '</button></div>';
     }
     if (k.screen === 'phone' && k.mode === 'email') return '<div class="kcol"><h2>' + t('อีเมลที่ใช้จองหรือสมัคร', 'Your email') + '</h2>' + idTabs() + '<input id="k-em" type="email" inputmode="email" placeholder="you@example.com" value="' + esc(k.email || '') + '" style="font-size:20px;padding:14px">' + (k.err ? '<p class="err">' + esc(k.err) + '</p>' : '') + '<button class="btn block kb" data-kemail>' + t('ถัดไป', 'Next') + '</button><p class="hint">' + t('นักท่องเที่ยวที่ไม่รู้เบอร์ซิม ใช้อีเมลได้เลย', 'Not sure of your SIM number? Use your email.') + '</p></div>';
     if (k.screen === 'phone') return '<div class="kcol"><h2>' + t('เบอร์โทรที่ใช้จองหรือสมัคร', 'Your phone number') + '</h2>' + idTabs() + keypad(k.val || '', k.intl ? t('รหัสประเทศ + เบอร์ เช่น 4479…', 'Country code + number, e.g. 4479…') : '08x-xxx-xxxx', true) + (k.err ? '<p class="err">' + esc(k.err) + '</p>' : '') + '</div>';
@@ -1291,8 +1291,8 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
         '<button class="btn kb ghost" data-paycounter="' + esc(pr.orderId) + '">' + t('จ่ายที่เคาน์เตอร์ (บัตร / เงินสด)', 'Pay at the counter (card / cash)') + '</button>' +
         '<button class="btn ghost" data-paycancelk="' + esc(pr.orderId) + '">' + t('ยกเลิก', 'Cancel') + '</button></div>'; }
     if (k.screen === 'counter') return '<div class="khome"><span class="eyebrow">' + t('จ่ายที่เคาน์เตอร์', 'Pay at the counter') + '</span><h1>฿' + Number(k.amount || 0).toLocaleString('en-US') + '</h1>' +
-      '<p class="hint" style="font-size:20px">' + (k.shop ? t('รับบัตรหรือเงินสด แล้วพนักงานกดยืนยันด้านล่าง', 'Take card or cash, then confirm below') : t('จ่ายด้วยบัตรหรือเงินสดกับพนักงานที่เคาน์เตอร์<br>จ่ายแล้วหน้าจอนี้จะขึ้นเลขคิวให้เอง', 'Please pay by card or cash with our staff at the counter.<br>Your queue number appears here once paid.')) + '</p>' +
-      (k.cp ? cardPayHtml(k) : '<div class="spin"></div><button class="btn kb" data-kcard="card">💳 ' + t('พนักงาน: รูดบัตรเสร็จแล้ว', 'Staff: card paid') + '</button><button class="btn kb" data-kcard="cash">💵 ' + t('พนักงาน: รับเงินสดแล้ว', 'Staff: cash received') + '</button>') +
+      '<p class="hint" style="font-size:20px">' + (k.shop ? t('รูดบัตรที่เครื่อง แล้วพนักงานกดยืนยันด้านล่าง', 'Take the card on the machine, then confirm below') : t('รูดบัตรกับพนักงานที่เคาน์เตอร์<br>จ่ายแล้วหน้าจอนี้จะขึ้นเลขคิวให้เอง', 'Please pay by card with our staff at the counter (cashless shop).<br>Your queue number appears here once paid.')) + '</p>' +
+      (k.cp ? cardPayHtml(k) : '<div class="spin"></div><button class="btn kb" data-kcard="card">💳 ' + t('พนักงาน: รูดบัตรเสร็จแล้ว', 'Staff: card paid') + '</button>') +
       '<button class="btn ghost" data-paycancelk="' + esc(k.id) + '">' + t('ยกเลิก', 'Cancel') + '</button></div>';
     return '';
   }
@@ -1528,7 +1528,8 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
 
   /* ---------- payment ---------- */
   /* choose how to pay: Beam (QR / card online) or cash / card machine at the counter */
-  function goPay(r, label) { go('paychoice', { r: r, label: label }); }
+  /* at the shop: card machine at the counter only (no cash, no Beam). Beam stays for LINE bookings in the customer app */
+  function goPay(r, label) { return goCounter(r.orderId, r.amount, label, r.shop); }
   function goCounter(id, amount, label, shop) {
     return api('kCounter', { id: id }).then(function (o) { go('counter', { id: id, amount: o.amount || amount, label: label, shop: !!shop }); pollCounter(id, label); })
       .catch(function (e) { toast(errT(e)); waitOrder(id, label); });
