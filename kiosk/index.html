@@ -395,6 +395,27 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
   function errT(e) { var k = String(e && e.message || e), x = ERR[k]; return x ? t(x[0], x[1]) : k; }
   /* Chinese: the English text is looked up in ZH (i18n/zh.json); anything missing stays English */
   var ZH = {
+  "Use within the course period from the day you buy. Can be shared with a partner or friend. No refunds.": "自购买日起在有效期内使用，可与伴侣或朋友共用。不退款。",
+  "10-session course, choose any treatment": "10次课程，可任选护理",
+  "Wash + Nano Mist Spa 45 min": "洗发 + 纳米喷雾护理 45分钟",
+  "Wash & nano mist spa": "洗发与纳米喷雾护理",
+  "Ear Spa 45 min": "耳部护理 45分钟",
+  "Head, Neck & Shoulder Massage 60 min": "头颈肩按摩 60分钟",
+  "Office Syndrome Massage 60 min": "办公室综合症按摩 60分钟",
+  "Office syndrome massage": "办公室综合症按摩",
+  "Phonophoresis Vitamin Facial 45 min": "超声波导入维生素面部护理 45分钟",
+  "Face Lifting Massage 45 min": "面部提拉按摩 45分钟",
+  "Face lifting massage": "面部提拉按摩",
+  "Gua Sha Facial 45 min": "面部刮痧 45分钟",
+  "Gua sha facial": "面部刮痧",
+  "Foot Massage 30 min": "足部按摩 30分钟",
+  "A wash with a nano mist spa that helps the treatment soak deep into the hair, then a blow-dry.": "洗发并做纳米喷雾护理，让护理深入发芯，再吹干。",
+  "An ear spa with a relaxing massage around the ears, head and neck.": "耳部护理，并放松按摩耳周、头部和颈部。",
+  "Head massage plus neck and shoulder release. Eases headaches and stiffness.": "头部按摩加颈肩放松。缓解头痛与僵硬。",
+  "Deep work on the neck, shoulders, back and arms that get tight from desk work.": "深层放松久坐办公而紧绷的颈、肩、背和手臂。",
+  "A lifting face massage that boosts circulation for a fresher look.": "面部提拉按摩，促进循环，气色更好。",
+  "A gua sha facial that eases puffiness and tension for a fresher look.": "面部刮痧，消除浮肿与紧绷，气色更好。",
+  "A 30-minute foot massage.": "30分钟足部按摩。",
   "EXPRESS": "快速洗吹",
   "Express สระไดร์ Dyson": "快速洗发 + Dyson 吹干",
   "Warm Thai herbal compress on the head, neck and shoulders. Eases tight muscles.": "在头、颈、肩敷上温热泰式草药球。舒缓紧绷肌肉。",
@@ -1403,7 +1424,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
   function walkin() {
     var k = S.k, br = branch(S.branch), useT = !!k.useT, owned = {};
     (k.tickets || []).forEach(function (x) { var xp = prog(x.prog); ((xp && xp.uses && xp.uses.length) ? xp.uses : [x.prog]).forEach(function (id) { owned[id] = (owned[id] || 0) + 1; }); });   /* a promo ticket counts for every treatment it can be used for */
-    var list = S.cfg.programs.filter(function (p) { return p.at.indexOf(br.id) >= 0 && !(p.uses && p.uses.length) && (useT ? owned[p.id] : !p.hidden && p.where !== 'line'); });
+    var list = S.cfg.programs.filter(function (p) { return p.at.indexOf(br.id) >= 0 && !(p.uses && p.uses.length) && (useT ? owned[p.id] : !p.hidden && p.where !== 'line' && p.where !== 'ticket'); });
     if (!list.length) return '<div class="khome"><h2>' + t('ตั๋วของคุณใช้ที่สาขานี้ไม่ได้', 'Your tickets cannot be used at this branch') + '</h2><div class="row2"><button class="btn kb" data-kbuy>' + t('ซื้อโปรแกรมที่มีที่นี่', 'Buy a treatment here') + '</button><button class="btn ghost kb" data-k="home">' + t('กลับหน้าแรก', 'Home') + '</button></div></div>';
     if (k.prog && !list.some(function (p) { return p.id === k.prog; })) k.prog = '';
     if (!k.prog && bundle(list).length === 1) k.prog = list[0].id;
