@@ -1425,6 +1425,22 @@ function stationApi(req, store, now) {
       info.tickets = store.tickets().filter(function (k) { return k.orderId === fx.id; }).map(function (k) { return k.prog + ':' + k.status; });
       return info;
     }
+    /* same fix, part 2: the free head spa done today by อิ๋ม (S4) goes on the books so it shows in her pay */
+    if (a === 'sFix1218b') {
+      var gx = store.orders().filter(function (o) { return o.kind === 'buy' && o.status === 'paid' && +o.amount === 4990 && String(o.paidAt || '').slice(0, 10) === '2026-12-18' && /fixed/.test(o.label || ''); })[0];
+      if (!gx) return { found: 0 };
+      var gt = store.tickets().filter(function (k) { return k.orderId === gx.id && k.prog === 'PART45' && k.status === 'used'; })[0];
+      if (!gt) return { found: 'no used ticket' };
+      if (gt.bookingId) return { done: gt.bookingId };
+      var gs = lnFind(store.staff(), 'S4'), gp = lnFind(LANA.PROGRAMS, 'PART45'), gm = lnFind(store.members(), gx.memberId) || {};
+      if (!gs || !gp) return { found: 'no staff/prog' };
+      var gpe = cCleanPerson(gp, { hair: 'short' }, 0, null); gpe.name = gm.name || ''; gpe.partner = true; gpe.chain = lnChain(gp, gpe); gpe.alloc = []; gpe.value = 0;
+      var gb = { id: lnId(8), code: 'LN' + lnId(5), q: '', branch: 'CBP', date: '2026-12-18', status: 'done', people: [gpe], ext: 0, due: [], live: [], memberId: gx.memberId, tix: [gt.id], vouchers: [], paid: 0,
+        src: 'fix', staffId: gs.id, crew: [{ id: gs.id }], checkedAt: '12:45', svcStart: 765, phone: gm.phone || '', bookedBy: 'แก้ไขย้อนหลัง' };
+      if (!req.apply) return { preview: { staff: gs.name, prog: gp.name_th, guest: gpe.name } };
+      store.saveBooking(gb); gt.bookingId = gb.id; store.saveTicket(gt); store.log('', gb.id, 'fix1218b', gt.id + ' S4');
+      return { ok: true, booking: gb.id, pay: lnPayShare(gb, gs) };
+    }
     if (a === 'sBookInfo') {
       var ptProg = {}; (LANA.PARTNERS || []).forEach(function (x) { if (x.prog) ptProg[x.prog] = 1; });
       var day = String(req.date || now.date), progs = LANA.PROGRAMS.filter(function (p) { return (lnOnSale(p) || ptProg[p.id]) && lnProgAt(p, br); }).map(function (p) {
