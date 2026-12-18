@@ -597,7 +597,14 @@ function lnBrPrices(p) {
   var m = {}; String(p.brPrice || '').split(/[,;\s]+/).forEach(function (x) { var a = x.split(':'); if (a.length === 2) { var id = a[0].trim().toUpperCase(), o = lnBrOver(p, id); if (o) m[id] = { price: o.price, pair: o.pair == null ? (+p.pair || 0) : o.pair }; } });
   return m;
 }
+/* a promo ticket that works for several treatments: Programs column uses = "NECK60|FOOT60|HEAD60", deals = "7:2994:6+1|12:4990:10+2" */
+function lnUses(p) { return String((p && p.uses) || '').split(/[|,]/).map(function (x) { return x.trim().toUpperCase(); }).filter(Boolean); }
+function lnDeals(p) { return String((p && p.deals) || '').split('|').map(function (x) { var a = x.split(':'); return { n: +a[0], price: +a[1], label: String(a[2] || '').trim() }; }).filter(function (d) { return d.n > 0 && d.price > 0; }); }
+function lnFits(k, progId) { if (!k) return false; if (k.prog === progId) return true; return lnUses(lnFind(LANA.PROGRAMS, k.prog)).indexOf(String(progId).toUpperCase()) >= 0; }
+function lnIsFlex(p) { return lnUses(p).length > 0; }
 function lnPack(p, n) {
+  var dl = lnDeals(p).filter(function (d) { return d.n === n; })[0]; if (dl) return dl.price;
+  if (lnIsFlex(p)) return 0;   /* promo tickets are sold only as their deals */
   if (n === 3) return +p.pack3 || 0;   /* blank = not sold */
   if (n === 'pass') return +p.pass30 || 0;   /* 30-day buffet, blank = not sold */
   if (n === 5) return +p.pack5 || Math.round(p.price * 5 * 0.91 / 10) * 10;
@@ -1443,7 +1450,7 @@ function stationApi(req, store, now) {
     }
     if (a === 'sBookInfo') {
       var ptProg = {}; (LANA.PARTNERS || []).forEach(function (x) { if (x.prog) ptProg[x.prog] = 1; });
-      var day = String(req.date || now.date), progs = LANA.PROGRAMS.filter(function (p) { return (lnOnSale(p) || ptProg[p.id]) && lnProgAt(p, br); }).map(function (p) {
+      var day = String(req.date || now.date), progs = LANA.PROGRAMS.filter(function (p) { return (lnOnSale(p) || ptProg[p.id]) && !lnIsFlex(p) && lnProgAt(p, br); }).map(function (p) {
         var g = String(p.group || '').split('|')[0];
         return { id: p.id, name: p.name_th, group: g, cat: p.cat || (lnTrue(p.hair) ? 'hair' : 'massage'), price: ptProg[p.id] ? 0 : +p.price, partner: !!ptProg[p.id], min: lnPairs(p.segs).reduce(function (t, x) { return t + x.v; }, 0) }; });
       var partners = (LANA.PARTNERS || []).filter(function (x) { return x.prog; }).map(function (x) { return { id: x.id, name: x.name_th || x.id, prog: x.prog }; });
@@ -1454,7 +1461,7 @@ function stationApi(req, store, now) {
     if (a === 'sBookWho') {
       var wp = req.phone ? lnNormPhone(req.phone) : '', wm = wp && cPhoneOK(wp) ? cMemberBy(store, 'phone', wp) : null;
       if (!wm) return { member: null };
-      var cnt = {}; store.tickets().forEach(function (k) { if (k.memberId === wm.id && k.status === 'active' && !(k.expires && now.date > k.expires)) cnt[k.prog] = (cnt[k.prog] || 0) + 1; });
+      var cnt = {}; store.tickets().forEach(function (k) { if (k.memberId === wm.id && k.status === 'active' && !(k.expires && now.date > k.expires)) { var kp = lnFind(LANA.PROGRAMS, k.prog); (lnIsFlex(kp) ? lnUses(kp) : [k.prog]).forEach(function (id) { cnt[id] = (cnt[id] || 0) + 1; }); } });
       return { member: { name: wm.name }, tickets: Object.keys(cnt).map(function (p) { var pg = lnFind(LANA.PROGRAMS, p) || {}; return { prog: p, name: pg.name_th || p, n: cnt[p] }; }) };
     }
     if (a === 'sBook') {
@@ -1490,7 +1497,7 @@ function stationApi(req, store, now) {
         x.chain = chs[i]; x.alloc = al[i];
         var nb = { id: lnId(8), code: 'LN' + lnId(5), q: '', branch: br.id, date: req.date, status: 'booked', people: [x], ext: 0, due: [], live: [], memberId: mem.id, tix: [], vouchers: [], paid: 0,
           src: 'phone', payAtShop: true, phone: ph, email: mem.email || '', group: group, bookedBy: String(req.by || 'หน้าร้าน').slice(0, 30) };
-        if (useT) { var tk = useT[i]; tk.status = 'booked'; tk.bookingId = nb.id; store.saveTicket(tk); nb.tix = [tk.id]; if (tk.src === 'partner') x.partner = true; }
+        if (useT) { var tk = useT[i]; tk.status = 'booked'; tk.bookingId = nb.id; store.saveTicket(tk); nb.tix = [tk.id]; if (tk.src === 'partner') x.partner = true; if (+tk.value) x.value = +tk.value; }
         if (ptClaim && !i) { nb.partner = bPt.id; ptClaim.bookingId = nb.id; ptClaim.ticketId = useT[0].id; ptClaim.status = 'issued'; store.saveClaim(ptClaim); }
         store.saveBooking(nb); store.log('', nb.id, 'book_phone', br.id + ' ' + nb.date + ' ' + lnHM(m) + ' ' + pg.id + (n > 1 ? ' ' + (i + 1) + '/' + n : ''));
         return nb;
@@ -1976,7 +1983,7 @@ function cConfig(store) {
     programs: LANA.PROGRAMS.map(function (p) {
       var g = String(p.group || '').split('|'), v = String(p.vlabel || '').split('|');
       return { id: p.id, name_th: p.name_th, name_en: p.name_en || p.name_th, price: +p.price, pair: +p.pair || 0, brPrice: lnBrPrices(p), pack3: lnPack(p, 3), pack5: lnPack(p, 5), pack11: lnPack(p, 11), pass30: lnPack(p, 'pass'), hair: lnTrue(p.hair),
-        hidden: !lnOnSale(p), where: String(p.where || '').trim().toLowerCase(), extPrice: lnExtPrice(p), hairFree: lnTrue(p.hairFree), cat: p.cat || (lnTrue(p.hair) ? 'hair' : 'massage'), group: g[0] ? { th: g[0], en: g[1] || g[0] } : null, vlabel: v[0] ? { th: v[0], en: v[1] || v[0] } : null,
+        uses: lnUses(p), deals: lnDeals(p), hidden: !lnOnSale(p), where: String(p.where || '').trim().toLowerCase(), extPrice: lnExtPrice(p), hairFree: lnTrue(p.hairFree), cat: p.cat || (lnTrue(p.hair) ? 'hair' : 'massage'), group: g[0] ? { th: g[0], en: g[1] || g[0] } : null, vlabel: v[0] ? { th: v[0], en: v[1] || v[0] } : null,
         segs: lnPairs(p.segs).map(function (s) { return { res: s.k, min: s.v }; }), stretch: lnTrue(p.stretch), steps: lnSteps(p), desc_th: p.desc_th || '', desc_en: p.desc_en || p.desc_th || '', img: cImgUrl(p.img || p.id + '.jpg', store),
         at: brs.filter(function (b) { return lnProgAt(p, b); }).map(function (b) { return b.id; }) };
     }).map(function (x, i) { return [x, i]; }).sort(function (a, b) {   /* menu order: hair, combo, massage (sheet order inside each) */
@@ -2188,8 +2195,8 @@ function cTicketOK(k, date, start, brId) {
   return true;
 }
 function cPickTickets(store, memberId, prog, n, date, start, brId) {
-  var ok = store.tickets().filter(function (k) { return k.memberId === memberId && k.status === 'active' && k.prog === prog && cTicketOK(k, date, start, brId); });
-  ok.sort(function (a, b) { var q = (cRule(a) === 'quiet' ? 0 : 1) - (cRule(b) === 'quiet' ? 0 : 1); if (q) return q; var ea = a.expires || '9999', eb = b.expires || '9999'; return ea < eb ? -1 : ea > eb ? 1 : 0; });
+  var ok = store.tickets().filter(function (k) { return k.memberId === memberId && k.status === 'active' && lnFits(k, prog) && cTicketOK(k, date, start, brId); });
+  ok.sort(function (a, b) { var x = (a.prog === prog ? 0 : 1) - (b.prog === prog ? 0 : 1); if (x) return x; var q = (cRule(a) === 'quiet' ? 0 : 1) - (cRule(b) === 'quiet' ? 0 : 1); if (q) return q; var ea = a.expires || '9999', eb = b.expires || '9999'; return ea < eb ? -1 : ea > eb ? 1 : 0; });
   return ok.length >= n ? ok.slice(0, n) : null;
 }
 
@@ -2446,6 +2453,7 @@ function cCheckoutDone(store, b, now) {
 /* ---------- buying ---------- */
 function cBuy(me, req, store, now) {
   var p = lnFind(LANA.PROGRAMS, req.prog), n = { '1': 1, '3': 3, '5': 5, '11': 11, 'pass': 'pass' }[String(req.pack)];
+  if (p && lnIsFlex(p)) n = lnDeals(p).some(function (d) { return d.n === +req.pack; }) ? +req.pack : 0;
   if (!p || !n || !lnOnSale(p)) throw new Error('BAD_FORM');
   var amount = lnPack(p, n); if (!amount) throw new Error('BAD_FORM');
   var gift = !!req.gift; if (gift && n === 'pass') throw new Error('BAD_FORM');
@@ -2586,7 +2594,7 @@ function cFulfil(store, o, now) {
     store.saveTicket({ id: 'P' + lnId(8), memberId: o.memberId, prog: o.prog, status: 'pass', src: 'pass', rule: '', expires: lnAddDays(now.date, +o.pass - 1), orderId: o.id, bookingId: '', createdAt: cStamp(now), usedAt: '' });
     cPassMint(store, now);
   } else if (o.kind === 'buy') {
-    for (var i = 0; i < +o.count; i++) store.saveTicket({ id: 'T' + lnId(8), memberId: o.memberId, prog: o.prog, status: 'active', src: +o.count === 1 ? 'single' : 'course', rule: '', expires: '', orderId: o.id, bookingId: '', createdAt: cStamp(now), usedAt: '', at: o.at || '', value: o.at ? +o.amount : '' });
+    for (var i = 0; i < +o.count; i++) store.saveTicket({ id: 'T' + lnId(8), memberId: o.memberId, prog: o.prog, status: 'active', src: +o.count === 1 ? 'single' : 'course', rule: '', expires: '', orderId: o.id, bookingId: '', createdAt: cStamp(now), usedAt: '', at: o.at || '', value: o.at ? +o.amount : lnIsFlex(lnFind(LANA.PROGRAMS, o.prog)) ? Math.round(+o.amount / +o.count * 100) / 100 : '' });
     if (lnTrue(o.gift)) cGiftWrap(store, now, store.tickets().filter(function (k) { return k.orderId === o.id && k.status === 'active'; }), o.memberId);
   } else if (o.kind === 'upcourse') {
     for (var j = 0; j < +o.count; j++) store.saveTicket({ id: 'T' + lnId(8), memberId: o.memberId, prog: o.prog, status: 'active', src: 'course', rule: '', expires: '', orderId: o.id, bookingId: '', createdAt: cStamp(now), usedAt: '' });
@@ -2835,7 +2843,7 @@ function cKioskStart(req, store, now, br, preset) {   /* preset: a ticket made h
     member = cKioskFindMember(store, req); if (!member) throw new Error('NOT_MEMBER');
   } else if (!req.memberChoice && !preset) {
     var match = cKioskFindMember(store, req);
-    if (match) return { match: { name: match.name, tickets: store.tickets().filter(function (k) { return k.memberId === match.id && k.status === 'active' && k.prog === prog.id && cTicketOK(k, now.date, start); }).length } };
+    if (match) return { match: { name: match.name, tickets: store.tickets().filter(function (k) { return k.memberId === match.id && k.status === 'active' && lnFits(k, prog.id) && cTicketOK(k, now.date, start); }).length } };
   }
   var name = String(req.name || (member && member.name) || '').trim().slice(0, 40);
   if (!name) throw new Error('NEED_NAME');
@@ -2844,7 +2852,7 @@ function cKioskStart(req, store, now, br, preset) {   /* preset: a ticket made h
   if (email && !cEmailOK(email)) throw new Error('BAD_EMAIL');
   if (req.useTicket && !preset) {
     /* a phone booking that already holds this member's ticket: use that one */
-    var held = pb ? (pb.tix || []).map(function (id) { return lnFind(store.tickets(), id); }).filter(function (k) { return k && k.status === 'booked' && k.bookingId === pb.id && k.prog === prog.id; }) : [];
+    var held = pb ? (pb.tix || []).map(function (id) { return lnFind(store.tickets(), id); }).filter(function (k) { return k && k.status === 'booked' && k.bookingId === pb.id && lnFits(k, prog.id); }) : [];
     tix = held.length ? [held[0]] : cPickTickets(store, member.id, prog.id, 1, now.date, start, br.id); if (!tix) throw new Error('NO_TICKET');
     if (+tix[0].value) pe.value = +tix[0].value;
   }
