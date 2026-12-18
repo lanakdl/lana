@@ -198,7 +198,7 @@ html, body { overflow: hidden; }
       '<label>สาขา<select id="k-br"><option value="NIM"' + (br === 'CBP' ? '' : ' selected') + '>Nimman (NIM)</option><option value="CBP"' + (br === 'CBP' ? ' selected' : '') + '>Chiang Mai Business Park (CBP)</option></select></label>' +
       '<button class="big" data-ksave>บันทึก</button></div></div>';
   }
-  var ERR = { KIOSK_SET: '', NO_TICKET: 'ตั๋วไม่พอ หรือใช้วัน/เวลา/สาขานี้ไม่ได้',  LINE_COUPON: 'ดึงคูปองจาก LINE ไม่ได้ ลองใหม่', NO_LINE: 'ยังไม่ได้เชื่อม LINE', KEY: 'รหัสผ่าน Inbox ไม่ถูกต้อง', BAD_KEY: 'รหัสผ่าน Inbox ไม่ถูกต้อง', NET: 'เชื่อมต่อไม่ได้ ลองใหม่', WINDOW_24H: 'เกิน 24 ชั่วโมงหลังลูกค้าทักล่าสุด Facebook/IG ไม่ให้ส่งแล้ว ต้องรอลูกค้าทักมาใหม่',
+  var ERR = { KIOSK_SET: '', CLAIMED: 'เบอร์นี้ใช้สิทธิ์ฟรีของคลินิกนี้ไปแล้ว', PARTNER_ONE: 'ฟรีจากคลินิก จองได้ทีละ 1 คน', NO_TICKET: 'ตั๋วไม่พอ หรือใช้วัน/เวลา/สาขานี้ไม่ได้',  LINE_COUPON: 'ดึงคูปองจาก LINE ไม่ได้ ลองใหม่', NO_LINE: 'ยังไม่ได้เชื่อม LINE', KEY: 'รหัสผ่าน Inbox ไม่ถูกต้อง', BAD_KEY: 'รหัสผ่าน Inbox ไม่ถูกต้อง', NET: 'เชื่อมต่อไม่ได้ ลองใหม่', WINDOW_24H: 'เกิน 24 ชั่วโมงหลังลูกค้าทักล่าสุด Facebook/IG ไม่ให้ส่งแล้ว ต้องรอลูกค้าทักมาใหม่',
     LINE_QUOTA: 'โควตาข้อความ LINE OA เดือนนี้หมดแล้ว ตอบในแอป LINE OA แทน หรืออัปแพ็กเกจ', CHANNEL_OFF: 'ช่องทางนี้ยังไม่ได้เปิดส่ง', KIOSK_KEY: 'ยังไม่ได้ตั้งรหัสแท็บเล็ตในเครื่องนี้ (ตั้งที่หน้ารับงานก่อน)', NO_LANA: 'ยังไม่ได้ตั้งลิงก์ระบบ Lana', IMG_BIG: 'รูปใหญ่เกินไป ลองรูปอื่น', NOT_HERE: 'โปรแกรมนี้ไม่มีที่สาขานี้', BAD_TIME: 'เวลานี้จองไม่ได้แล้ว เลือกใหม่', NEED_NAME: 'ใส่ชื่อลูกค้าก่อน', BAD_PHONE: 'เบอร์โทรไม่ถูกต้อง', SLOT_TAKEN: 'เวลานี้เพิ่งเต็ม เลือกเวลาอื่น', IMG_READ: 'เปิดรูปนี้ไม่ได้ ลองรูปอื่น', BAD_FORM: 'กรอกข้อมูลไม่ครบ' };
   function errT(e) { var k = String(e && e.message || e); return k in ERR ? ERR[k] : (/^META_SEND/.test(k) ? 'Facebook/IG ส่งไม่ได้: ' + k.slice(10) : /^LINE_SEND/.test(k) ? 'LINE ส่งไม่ได้ (' + k.slice(10) + ')' : k); }
 
@@ -410,7 +410,7 @@ html, body { overflow: hidden; }
   function bookProgs() {
     var k = S.bk; if (!k) return; k.progs = null; k.times = null; render();
     lana('station', 'sBookInfo', { branch: k.branch }).then(function (r) {
-      if (S.bk !== k) return; k.progs = r.progs; k.days = r.days || 8;
+      if (S.bk !== k) return; k.progs = r.progs; k.pts = r.partners || []; k.days = r.days || 8;
       if (k.prog && !r.progs.some(function (p) { return p.id === k.prog; })) { k.prog = ''; k.time = null; }
       if (k.prog) bookTimes(); else render();
     }).catch(function (e) { S.bk = null; render(); toast(errT(e)); });
@@ -428,13 +428,14 @@ html, body { overflow: hidden; }
   function bookView() {
     var k = S.bk, days = []; for (var i = 0; i < (k.days || 8); i++) { var d = new Date(); d.setDate(d.getDate() + i); days.push(ymd(d)); }
     var pg = (k.progs || []).filter(function (p) { return p.id === k.prog; })[0];
-    var ready = k.prog && k.time != null && k.name.trim() && k.phone.replace(/\D/g, '').length >= 9 && !k.busy;
+    var ready = k.prog && k.time != null && !(pg && pg.partner && !k.useT && !k.partner) && k.name.trim() && k.phone.replace(/\D/g, '').length >= 9 && !k.busy;
     return '<div class="ov" data-ovbg><div class="ovbox" role="dialog" aria-label="ลงจอง"><h2>ลงจองให้ลูกค้า<span class="sp"></span><button data-bkclose aria-label="ปิด">×</button></h2>' +
       (k.brs.length > 1 ? '<div class="lbl">สาขา</div><div class="chips">' + k.brs.map(function (b) { return '<button data-bkb="' + esc(b.id) + '" aria-pressed="' + (k.branch === b.id) + '">' + esc(b.name_th || b.id) + '</button>'; }).join('') + '</div>' : '') +
-      '<p class="hint">' + (k.useT ? 'ใช้ตั๋วของลูกค้า' : 'ลูกค้าจ่ายที่ร้าน') + ' · ร้านได้รับแจ้งในกลุ่ม LINE ของสาขา</p>' +
+      '<p class="hint">' + (k.useT ? 'ใช้ตั๋วของลูกค้า' : pg && pg.partner ? 'ทำฟรีจากคลินิก' : 'ลูกค้าจ่ายที่ร้าน') + ' · ร้านได้รับแจ้งในกลุ่ม LINE ของสาขา</p>' +
       (!k.progs ? '<p class="hint">กำลังโหลดเมนู…</p>' :
-        '<label>โปรแกรม<select id="bk-prog"><option value="">— เลือก —</option>' + k.progs.map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === k.prog ? ' selected' : '') + '>' + esc(p.name) + ' · ' + p.min + ' นาที · ' + Number(p.price).toLocaleString('en-US') + '.-</option>'; }).join('') + '</select></label>' +
-        '<div class="lbl">จำนวนคน</div><div class="chips">' + [1, 2, 3, 4].map(function (n) { return '<button data-bkn="' + n + '" aria-pressed="' + (k.n === n) + '">' + n + ' คน</button>'; }).join('') + '</div>' +
+        '<label>โปรแกรม<select id="bk-prog"><option value="">— เลือก —</option>' + k.progs.map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === k.prog ? ' selected' : '') + '>' + (p.partner ? '🎁 ทำฟรีจากคลินิก · ' + esc(p.name.replace(/\s*\(ตั๋วพาร์ทเนอร์\)/, '')) + ' · ' + p.min + ' นาที' : esc(p.name) + ' · ' + p.min + ' นาที · ' + Number(p.price).toLocaleString('en-US') + '.-') + '</option>'; }).join('') + '</select></label>' +
+        (pg && pg.partner && !k.useT ? '<div class="lbl">ฟรีจากคลินิกไหน</div><div class="chips">' + (k.pts || []).filter(function (x) { return x.prog === pg.id; }).map(function (x) { return '<button data-bkpt="' + esc(x.id) + '" aria-pressed="' + (k.partner === x.id) + '">' + esc(x.name) + '</button>'; }).join('') + '</div><p class="hint">ลูกค้าไม่ต้องจ่าย · 1 คนต่อ 1 สิทธิ์ (เช็กจากเบอร์โทร)</p>' : '') +
+        '<div class="lbl">จำนวนคน</div><div class="chips">' + (pg && pg.partner && !k.useT ? [1] : [1, 2, 3, 4]).map(function (n) { return '<button data-bkn="' + n + '" aria-pressed="' + (k.n === n) + '">' + n + ' คน</button>'; }).join('') + '</div>' +
         '<div class="lbl">วัน</div><div class="chips">' + days.map(function (ds, i) { return '<button data-bkd="' + ds + '" aria-pressed="' + (k.date === ds) + '">' + dayLabel(ds, i) + '</button>'; }).join('') + '</div>' +
         '<div class="lbl">เวลา</div>' + (!k.prog ? '<p class="hint">เลือกโปรแกรมก่อน</p>' : !k.times ? '<p class="hint">กำลังหาเวลาว่าง…</p>' : !k.times.some(function (x) { return x.ok; }) ? '<p class="hint">วันนี้ไม่มีเวลาว่างสำหรับโปรแกรมนี้ ลองวันอื่น</p>' :
           '<div class="chips">' + k.times.map(function (x) { return '<button data-bkt="' + x.m + '" aria-pressed="' + (k.time === x.m) + '"' + (x.ok ? '' : ' disabled') + '>' + hhmm(x.m) + '</button>'; }).join('') + '</div>') +
@@ -449,10 +450,10 @@ html, body { overflow: hidden; }
   function bookGo() {
     var k = S.bk; if (!k || k.busy) return; k.busy = true; render();
     var pg = (k.progs || []).filter(function (p) { return p.id === k.prog; })[0] || {};
-    lana('station', 'sBook', { branch: k.branch, prog: k.prog, n: k.n, date: k.date, time: k.time, name: k.name.trim(), phone: k.phone.replace(/\D/g, ''), note: k.note, useTicket: !!k.useT, by: ('แชท ' + (S.by || '')).trim() }).then(function (r) {
+    lana('station', 'sBook', { branch: k.branch, prog: k.prog, n: k.n, date: k.date, time: k.time, name: k.name.trim(), phone: k.phone.replace(/\D/g, ''), note: k.note, useTicket: !!k.useT, partner: pg.partner && !k.useT ? k.partner : '', by: ('แชท ' + (S.by || '')).trim() }).then(function (r) {
       var b = r.booking || {}, d = new Date(k.date + 'T00:00:00');
       S.bk = null; render();
-      put('จองให้เรียบร้อยแล้วค่ะ ✅\n' + pg.name + (k.n > 1 ? ' · ' + k.n + ' ท่าน' : '') + (k.useT ? ' (ใช้ตั๋ว)' : '') + '\nวันที่ ' + d.getDate() + '/' + (d.getMonth() + 1) + ' เวลา ' + hhmm(k.time) + ' น.\nชื่อ ' + k.name.trim() + (b.code ? ' · รหัส ' + b.code : '') +
+      put('จองให้เรียบร้อยแล้วค่ะ ✅\n' + pg.name + (k.n > 1 ? ' · ' + k.n + ' ท่าน' : '') + (k.useT ? ' (ใช้ตั๋ว)' : pg.partner ? ' (ฟรีจากคลินิก)' : '') + '\nวันที่ ' + d.getDate() + '/' + (d.getMonth() + 1) + ' เวลา ' + hhmm(k.time) + ' น.\nชื่อ ' + k.name.trim() + (b.code ? ' · รหัส ' + b.code : '') +
         '\nกรุณามาก่อนเวลาประมาณ 10 นาทีนะคะ\n\nBooked ✅ ' + d.getDate() + '/' + (d.getMonth() + 1) + ' at ' + hhmm(k.time) + '. Please arrive about 10 minutes early.');
       toast('จองแล้ว · ข้อความยืนยันอยู่ในช่องพิมพ์ กดส่งได้เลย');
     }).catch(function (e) { k.busy = false; render(); toast(errT(e)); if (String(e.message) === 'SLOT_TAKEN') bookTimes(); });
@@ -514,6 +515,7 @@ html, body { overflow: hidden; }
     if (d.bktix) { var kk = S.bk; if (kk.useT && kk.prog === d.bktix) { kk.useT = false; render(); return; }
       if (kk.progs && !kk.progs.some(function (p) { return p.id === d.bktix; })) { toast('โปรแกรมของตั๋วนี้ไม่มีที่สาขานี้'); return; }
       kk.useT = true; kk.prog = d.bktix; kk.time = null; return bookTimes(); }
+    if (d.bkpt) { S.bk.partner = d.bkpt; render(); return; }
     if (d.bkn) { S.bk.n = +d.bkn; return bookTimes(); }
     if (d.bkd) { S.bk.date = d.bkd; S.bk.time = null; return bookTimes(); }
     if (d.bkt) { S.bk.time = +d.bkt; return render(); }
@@ -532,8 +534,8 @@ html, body { overflow: hidden; }
     if (S.bk && e.target.id === 'bk-name') { S.bk.name = e.target.value; syncGo(); } if (S.bk && e.target.id === 'bk-note') S.bk.note = e.target.value;
     if (S.bk && e.target.id === 'bk-phone') { S.bk.phone = e.target.value; syncGo(); if (e.target.value.replace(/\D/g, '').length === 10) bookWho(); }
     if (S.rpf && e.target.id === 'rp-t') S.rpf.title = e.target.value; if (S.rpf && e.target.id === 'rp-x') S.rpf.text = e.target.value; });
-  function syncGo() { var k = S.bk, b = document.querySelector('[data-bkgo]'); if (b) b.disabled = !(k.prog && k.time != null && k.name.trim() && k.phone.replace(/\D/g, '').length >= 9 && !k.busy); }
-  document.addEventListener('change', function (e) { if (e.target.id === 'bk-prog') { S.bk.prog = e.target.value; if (!(S.bk.tix || []).some(function (x) { return x.prog === S.bk.prog; })) S.bk.useT = false; S.bk.time = null; return bookTimes(); } if (e.target.id === 'imgin') { pickImage(e.target.files && e.target.files[0]); e.target.value = ''; } });
+  function syncGo() { var k = S.bk, b = document.querySelector('[data-bkgo]'), pq = (k.progs || []).filter(function (x) { return x.id === k.prog; })[0]; if (b) b.disabled = !(k.prog && k.time != null && !(pq && pq.partner && !k.useT && !k.partner) && k.name.trim() && k.phone.replace(/\D/g, '').length >= 9 && !k.busy); }
+  document.addEventListener('change', function (e) { if (e.target.id === 'bk-prog') { S.bk.prog = e.target.value; var pp = (S.bk.progs || []).filter(function (x) { return x.id === S.bk.prog; })[0]; S.bk.partner = ''; if (pp && pp.partner) { S.bk.n = 1; var cl = (S.bk.pts || []).filter(function (x) { return x.prog === pp.id; }); if (cl.length === 1) S.bk.partner = cl[0].id; } if (!(S.bk.tix || []).some(function (x) { return x.prog === S.bk.prog; })) S.bk.useT = false; S.bk.time = null; return bookTimes(); } if (e.target.id === 'imgin') { pickImage(e.target.files && e.target.files[0]); e.target.value = ''; } });
   document.addEventListener('paste', function (e) {
     if (!S.cur || !e.clipboardData) return;
     var it = [].slice.call(e.clipboardData.items || []).filter(function (x) { return x.kind === 'file' && /^image\//.test(x.type); })[0];
