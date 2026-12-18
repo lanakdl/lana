@@ -1416,6 +1416,7 @@ function stationApi(req, store, now) {
         if (fi >= need) { tk.status = 'void'; store.saveTicket(tk); continue; }
         if (!tk) tk = { id: 'T' + lnId(8), memberId: tpl.memberId, status: 'active', rule: '', expires: '', orderId: fx.id, bookingId: '', createdAt: cStamp(now), usedAt: '', at: tpl.at || '' };
         if (fi < 12) { tk.prog = 'NECK60'; tk.src = 'course'; } else { tk.prog = 'PART45'; tk.src = 'partner'; }
+        if (req.usedPartner && fi === need - 1) { tk.status = 'used'; tk.usedAt = cStamp(now); }   /* the free head spa already done today at the shop */
         delete tk.value; store.saveTicket(tk);
       }
       fx.prog = 'NECK60'; fx.label = 'Neck 60 x12 + head spa x2 (fixed)'; store.saveOrder(fx);
