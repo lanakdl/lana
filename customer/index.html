@@ -1315,7 +1315,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
     return '';
   }
   /* the same treatment in several lengths (or with a choice of second part) is one card / one choice */
-  function onSale() { return S.cfg.programs.filter(function (p) { return !p.hidden; }); }
+  function onSale() { return S.cfg.programs.filter(function (p) { return !p.hidden && p.where !== 'shop'; }); }   /* where: 'shop' = front counter only, 'line' = LINE only */
   function vl(p) { return p.vlabel ? (S.lang !== 'th' ? zh(p.vlabel.en) : p.vlabel.th) : nm(p); }
   function gnm(p) { return p.group ? (S.lang !== 'th' ? zh(p.group.en) : p.group.th) : nm(p); }
   function bundles(list) { var out = [], at = {}; list.forEach(function (p) { var k = p.group ? 'g:' + p.group.th : p.id; if (at[k] === undefined) { at[k] = out.length; out.push([]); } out[at[k]].push(p); }); return out; }
@@ -1347,7 +1347,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
     return { title: t('เมนู', 'Menu'), body: h };
   }
   function scrBuy() {
-    var u = S.ui; if (!u.prog || !prog(u.prog) || prog(u.prog).hidden) u.prog = onSale()[0].id; if (!u.pack) u.pack = '1';
+    var u = S.ui; if (!u.prog || !prog(u.prog) || prog(u.prog).hidden || prog(u.prog).where === 'shop') u.prog = onSale()[0].id; if (!u.pack) u.pack = '1';
     var p = prog(u.prog), have = tickets().length, h = '';
     if (have) h += '<div class="sec"><div class="wrow"><div><div class="t">' + t('คุณมีตั๋ว ', 'You have ') + have + t(' ใบ', ' tickets') + '</div><div class="s">' + t('ใช้ลงเวลาได้เลย ไม่ต้องซื้อใหม่', 'Book a time with them now') + '</div></div><button class="btn small" data-go="book">' + t('จองเวลา', 'Book') + '</button></div></div>';
     h += '<div class="sec"><h3><span class="n">1</span>' + t('เลือกโปรแกรม', 'Choose a treatment') + '</h3><div class="opts">' + byCat(onSale()).map(function (g) { return catHead(g) + bundles(g.items).map(function (items) {
