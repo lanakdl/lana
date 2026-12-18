@@ -1356,8 +1356,8 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
   }
   function walkin() {
     var k = S.k, br = branch(S.branch), useT = !!k.useT, owned = {};
-    (k.tickets || []).forEach(function (x) { owned[x.prog] = (owned[x.prog] || 0) + 1; });
-    var list = S.cfg.programs.filter(function (p) { return p.at.indexOf(br.id) >= 0 && (useT ? owned[p.id] : !p.hidden && p.where !== 'line'); });
+    (k.tickets || []).forEach(function (x) { var xp = prog(x.prog); ((xp && xp.uses && xp.uses.length) ? xp.uses : [x.prog]).forEach(function (id) { owned[id] = (owned[id] || 0) + 1; }); });   /* a promo ticket counts for every treatment it can be used for */
+    var list = S.cfg.programs.filter(function (p) { return p.at.indexOf(br.id) >= 0 && !(p.uses && p.uses.length) && (useT ? owned[p.id] : !p.hidden && p.where !== 'line'); });
     if (!list.length) return '<div class="khome"><h2>' + t('ตั๋วของคุณใช้ที่สาขานี้ไม่ได้', 'Your tickets cannot be used at this branch') + '</h2><div class="row2"><button class="btn kb" data-kbuy>' + t('ซื้อโปรแกรมที่มีที่นี่', 'Buy a treatment here') + '</button><button class="btn ghost kb" data-k="home">' + t('กลับหน้าแรก', 'Home') + '</button></div></div>';
     if (k.prog && !list.some(function (p) { return p.id === k.prog; })) k.prog = '';
     if (!k.prog && bundle(list).length === 1) k.prog = list[0].id;
@@ -1720,7 +1720,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
   function payBooked(r, who, useT) {
     var bk = r.booking; try { sessionStorage.setItem('lana-k-who', JSON.stringify(who || {})); } catch (e) {}
     var base = { who: who, tier: r.member.tier, vouchers: r.vouchers || [], phoneBooking: bk.id, phoneAt: bk.start, name: r.member.name };
-    if (useT) { var tk = (r.held || []).concat(r.tickets || []), own = tk.some(function (x) { return x.prog === bk.people[0].prog; }); return go('walkin', Object.assign(base, { useT: true, tickets: tk, prog: own ? bk.people[0].prog : '' })); }
+    if (useT) { var tk = (r.held || []).concat(r.tickets || []), own = tk.some(function (x) { var xp = prog(x.prog); return x.prog === bk.people[0].prog || (xp && xp.uses && xp.uses.indexOf(bk.people[0].prog) >= 0); }); return go('walkin', Object.assign(base, { useT: true, tickets: tk, prog: own ? bk.people[0].prog : '' })); }
     go('walkin', Object.assign(base, { memberChoice: 'buy', prog: bk.people[0].prog }));
   }
   function kpay() {
