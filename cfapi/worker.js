@@ -1401,11 +1401,13 @@ function stationApi(req, store, now) {
     if (a === 'sPrinted') { var pb = lnFind(store.bookings(), req.id); if (pb && pb.branch === br.id) { pb.printDone = Math.max(+pb.printDone || 0, +req.n || 0); store.saveBooking(pb); } return { ok: true }; }
     /* booking taken by phone / Facebook page: seats are held, the guest pays at the counter tablet when they arrive */
     if (a === 'sBookInfo') {
-      var day = String(req.date || now.date), progs = LANA.PROGRAMS.filter(function (p) { return lnOnSale(p) && lnProgAt(p, br); }).map(function (p) {
+      var ptProg = {}; (LANA.PARTNERS || []).forEach(function (x) { if (x.prog) ptProg[x.prog] = 1; });
+      var day = String(req.date || now.date), progs = LANA.PROGRAMS.filter(function (p) { return (lnOnSale(p) || ptProg[p.id]) && lnProgAt(p, br); }).map(function (p) {
         var g = String(p.group || '').split('|')[0];
-        return { id: p.id, name: p.name_th, group: g, cat: p.cat || (lnTrue(p.hair) ? 'hair' : 'massage'), price: +p.price, min: lnPairs(p.segs).reduce(function (t, x) { return t + x.v; }, 0) }; });
+        return { id: p.id, name: p.name_th, group: g, cat: p.cat || (lnTrue(p.hair) ? 'hair' : 'massage'), price: ptProg[p.id] ? 0 : +p.price, partner: !!ptProg[p.id], min: lnPairs(p.segs).reduce(function (t, x) { return t + x.v; }, 0) }; });
+      var partners = (LANA.PARTNERS || []).filter(function (x) { return x.prog; }).map(function (x) { return { id: x.id, name: x.name_th || x.id, prog: x.prog }; });
       var nP = Math.max(1, Math.min(4, +req.n || 1)), times = req.prog ? cSlots({ branch: br.id, date: day, prog: req.prog, people: Array.apply(null, Array(nP)).map(function () { return { hair: 'short' }; }) }, store, now, null).times : [];
-      return { progs: progs, times: times, days: LN_C.DAYS, list: stPhoneList(br, store, now) };
+      return { progs: progs, partners: partners, times: times, days: LN_C.DAYS, list: stPhoneList(br, store, now) };
     }
     /* who is this phone number: name and tickets they can book with */
     if (a === 'sBookWho') {
@@ -1416,7 +1418,10 @@ function stationApi(req, store, now) {
     }
     if (a === 'sBook') {
       var pg = lnFind(LANA.PROGRAMS, req.prog), m = +req.time, name = String(req.name || '').trim().slice(0, 40), ph = req.phone ? lnNormPhone(req.phone) : '';
-      if (!pg || !lnOnSale(pg) || !lnProgAt(pg, br)) throw new Error('NOT_HERE');
+      var bPt = req.partner ? lnFind(LANA.PARTNERS || [], req.partner) : null;   /* partner clinic's guest booked from the chat: free partner ticket made now */
+      if (req.partner && (!bPt || bPt.prog !== req.prog)) throw new Error('NOT_HERE');
+      if (bPt && !req.useTicket && +req.n > 1) throw new Error('PARTNER_ONE');
+      if (!pg || !(lnOnSale(pg) || bPt) || !lnProgAt(pg, br)) throw new Error('NOT_HERE');
       if (!cDateOK(String(req.date), now) || !cTimeOK(req.time) || (req.date === now.date && m < now.min)) throw new Error('BAD_TIME');
       if (!name) throw new Error('NEED_NAME');
       if (!ph || !cPhoneOK(ph)) throw new Error('BAD_PHONE');
@@ -1429,11 +1434,23 @@ function stationApi(req, store, now) {
       if (!al) throw new Error('SLOT_TAKEN');
       var useT = req.useTicket ? cPickTickets(store, mem.id, pg.id, n, req.date, m, br && br.id) : null;   /* book with the member's tickets: held now, used when they check in */
       if (req.useTicket && !useT) throw new Error('NO_TICKET');
+      var ptClaim = null;
+      if (bPt && !useT) {
+        if (n !== 1) throw new Error('PARTNER_ONE');
+        var oc = store.claims().filter(function (c) { return c.partner === bPt.id && c.phone && c.phone === ph; })[0], otk = null;
+        if (oc) {
+          var ocb = oc.bookingId ? lnFind(store.bookings(), oc.bookingId) : null; otk = oc.ticketId ? lnFind(store.tickets(), oc.ticketId) : null;
+          if (!otk || otk.status !== 'active' || (ocb && ocb.status !== 'cancelled')) throw new Error('CLAIMED');
+        }
+        otk = otk || { id: 'T' + lnId(8), memberId: mem.id, prog: bPt.prog, status: 'active', src: 'partner', rule: '', expires: '', orderId: '', bookingId: '', createdAt: cStamp(now), usedAt: '' };
+        otk.memberId = mem.id; useT = [otk]; ptClaim = oc || { id: 'C' + lnId(7), memberId: mem.id, partner: bPt.id, receipt: 'CHAT', status: 'issued', createdAt: cStamp(now), name: name, phone: ph, proof: 'chat' };
+      }
       var made = pes.map(function (x, i) {
         x.chain = chs[i]; x.alloc = al[i];
         var nb = { id: lnId(8), code: 'LN' + lnId(5), q: '', branch: br.id, date: req.date, status: 'booked', people: [x], ext: 0, due: [], live: [], memberId: mem.id, tix: [], vouchers: [], paid: 0,
           src: 'phone', payAtShop: true, phone: ph, email: mem.email || '', group: group, bookedBy: String(req.by || 'หน้าร้าน').slice(0, 30) };
         if (useT) { var tk = useT[i]; tk.status = 'booked'; tk.bookingId = nb.id; store.saveTicket(tk); nb.tix = [tk.id]; if (tk.src === 'partner') x.partner = true; }
+        if (ptClaim && !i) { nb.partner = bPt.id; ptClaim.bookingId = nb.id; ptClaim.ticketId = useT[0].id; ptClaim.status = 'issued'; store.saveClaim(ptClaim); }
         store.saveBooking(nb); store.log('', nb.id, 'book_phone', br.id + ' ' + nb.date + ' ' + lnHM(m) + ' ' + pg.id + (n > 1 ? ' ' + (i + 1) + '/' + n : ''));
         return nb;
       });
