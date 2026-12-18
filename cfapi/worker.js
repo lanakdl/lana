@@ -599,7 +599,8 @@ function lnBrPrices(p) {
 }
 /* a promo ticket that works for several treatments: Programs column uses = "NECK60|FOOT60|HEAD60", deals = "7:2994:6+1|12:4990:10+2" */
 function lnUses(p) { return String((p && p.uses) || '').split(/[|,]/).map(function (x) { return x.trim().toUpperCase(); }).filter(Boolean); }
-function lnDeals(p) { return String((p && p.deals) || '').split('|').map(function (x) { var a = x.split(':'); return { n: +a[0], price: +a[1], label: String(a[2] || '').trim() }; }).filter(function (d) { return d.n > 0 && d.price > 0; }); }
+/* deal = n:price:label:days:was  e.g. "10:3999::365:4990" = 10 tickets for 3999, good for 365 days, normally 4990 */
+function lnDeals(p) { return String((p && p.deals) || '').split('|').map(function (x) { var a = x.split(':'); return { n: +a[0], price: +a[1], label: String(a[2] || '').trim(), days: +a[3] || 0, was: +a[4] || 0 }; }).filter(function (d) { return d.n > 0 && d.price > 0; }); }
 function lnFits(k, progId) { if (!k) return false; if (k.prog === progId) return true; return lnUses(lnFind(LANA.PROGRAMS, k.prog)).indexOf(String(progId).toUpperCase()) >= 0; }
 function lnIsFlex(p) { return lnUses(p).length > 0; }
 function lnPack(p, n) {
@@ -2594,7 +2595,8 @@ function cFulfil(store, o, now) {
     store.saveTicket({ id: 'P' + lnId(8), memberId: o.memberId, prog: o.prog, status: 'pass', src: 'pass', rule: '', expires: lnAddDays(now.date, +o.pass - 1), orderId: o.id, bookingId: '', createdAt: cStamp(now), usedAt: '' });
     cPassMint(store, now);
   } else if (o.kind === 'buy') {
-    for (var i = 0; i < +o.count; i++) store.saveTicket({ id: 'T' + lnId(8), memberId: o.memberId, prog: o.prog, status: 'active', src: +o.count === 1 ? 'single' : 'course', rule: '', expires: '', orderId: o.id, bookingId: '', createdAt: cStamp(now), usedAt: '', at: o.at || '', value: o.at ? +o.amount : lnIsFlex(lnFind(LANA.PROGRAMS, o.prog)) ? Math.round(+o.amount / +o.count * 100) / 100 : '' });
+    var oDeal = lnDeals(lnFind(LANA.PROGRAMS, o.prog)).filter(function (d) { return d.n === +o.count; })[0], oExp = oDeal && oDeal.days ? lnAddDays(now.date, oDeal.days - 1) : '';   /* a course with an age: good until then */
+    for (var i = 0; i < +o.count; i++) store.saveTicket({ id: 'T' + lnId(8), memberId: o.memberId, prog: o.prog, status: 'active', src: +o.count === 1 ? 'single' : 'course', rule: '', expires: oExp, orderId: o.id, bookingId: '', createdAt: cStamp(now), usedAt: '', at: o.at || '', value: o.at ? +o.amount : lnIsFlex(lnFind(LANA.PROGRAMS, o.prog)) ? Math.round(+o.amount / +o.count * 100) / 100 : '' });
     if (lnTrue(o.gift)) cGiftWrap(store, now, store.tickets().filter(function (k) { return k.orderId === o.id && k.status === 'active'; }), o.memberId);
   } else if (o.kind === 'upcourse') {
     for (var j = 0; j < +o.count; j++) store.saveTicket({ id: 'T' + lnId(8), memberId: o.memberId, prog: o.prog, status: 'active', src: 'course', rule: '', expires: '', orderId: o.id, bookingId: '', createdAt: cStamp(now), usedAt: '' });
