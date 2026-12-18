@@ -44,14 +44,17 @@ async function saveIn(env, c, ch, m, profile) {
   /* returns false when this message was already stored (webhook retries) */
   if (m.ext && await env.DB.prepare('SELECT id FROM msgs WHERE ext = ?').bind(m.ext).first()) return false;
   const old = await contact(env, c);
+  /* two webhooks for a brand-new sender can land at the same moment: the second insert then fails, so it updates instead
+     (a failed webhook made Meta resend it hours or days later). A message that arrives late never moves the chat back in time */
+  const upd = () => env.DB.prepare('UPDATE contacts SET last_in_at = MAX(last_in_at, ?), last_at = MAX(last_at, ?), last_text = CASE WHEN ? >= last_at THEN ? ELSE last_text END, unread = unread + 1, reply_token = COALESCE(?, reply_token), reply_at = CASE WHEN ? IS NULL THEN reply_at ELSE ? END WHERE id = ?')
+    .bind(m.at, m.at, m.at, preview(m), m.reply || null, m.reply || null, m.at, c).run();
   if (!old) {
     const p = profile ? await profile().catch(() => ({})) : {};
-    await env.DB.prepare('INSERT INTO contacts (id, channel, name, pic, last_in_at, last_at, last_text, unread, reply_token, reply_at) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)')
-      .bind(c, ch, p.name || c.split(':')[1].slice(-6), p.pic || '', m.at, m.at, preview(m), m.reply || null, m.reply ? m.at : 0).run();
-  } else {
-    await env.DB.prepare('UPDATE contacts SET last_in_at = ?, last_at = ?, last_text = ?, unread = unread + 1, reply_token = COALESCE(?, reply_token), reply_at = CASE WHEN ? IS NULL THEN reply_at ELSE ? END WHERE id = ?')
-      .bind(m.at, m.at, preview(m), m.reply || null, m.reply || null, m.at, c).run();
-  }
+    try {
+      await env.DB.prepare('INSERT INTO contacts (id, channel, name, pic, last_in_at, last_at, last_text, unread, reply_token, reply_at) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)')
+        .bind(c, ch, p.name || c.split(':')[1].slice(-6), p.pic || '', m.at, m.at, preview(m), m.reply || null, m.reply ? m.at : 0).run();
+    } catch (e) { if (!/UNIQUE|constraint/i.test(String(e && e.message))) throw e; await upd(); }
+  } else await upd();
   await env.DB.prepare('INSERT INTO msgs (c, dir, kind, text, media, by, at, ext) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(c, 'in', m.kind, m.text || '', m.media || '', '', m.at, m.ext || null).run();
   await bump(env);
   return true;
