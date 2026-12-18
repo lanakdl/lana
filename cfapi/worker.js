@@ -1976,7 +1976,7 @@ function cConfig(store) {
     programs: LANA.PROGRAMS.map(function (p) {
       var g = String(p.group || '').split('|'), v = String(p.vlabel || '').split('|');
       return { id: p.id, name_th: p.name_th, name_en: p.name_en || p.name_th, price: +p.price, pair: +p.pair || 0, brPrice: lnBrPrices(p), pack3: lnPack(p, 3), pack5: lnPack(p, 5), pack11: lnPack(p, 11), pass30: lnPack(p, 'pass'), hair: lnTrue(p.hair),
-        hidden: !lnOnSale(p), extPrice: lnExtPrice(p), hairFree: lnTrue(p.hairFree), cat: p.cat || (lnTrue(p.hair) ? 'hair' : 'massage'), group: g[0] ? { th: g[0], en: g[1] || g[0] } : null, vlabel: v[0] ? { th: v[0], en: v[1] || v[0] } : null,
+        hidden: !lnOnSale(p), where: String(p.where || '').trim().toLowerCase(), extPrice: lnExtPrice(p), hairFree: lnTrue(p.hairFree), cat: p.cat || (lnTrue(p.hair) ? 'hair' : 'massage'), group: g[0] ? { th: g[0], en: g[1] || g[0] } : null, vlabel: v[0] ? { th: v[0], en: v[1] || v[0] } : null,
         segs: lnPairs(p.segs).map(function (s) { return { res: s.k, min: s.v }; }), stretch: lnTrue(p.stretch), steps: lnSteps(p), desc_th: p.desc_th || '', desc_en: p.desc_en || p.desc_th || '', img: cImgUrl(p.img || p.id + '.jpg', store),
         at: brs.filter(function (b) { return lnProgAt(p, b); }).map(function (b) { return b.id; }) };
     }).map(function (x, i) { return [x, i]; }).sort(function (a, b) {   /* menu order: hair, combo, massage (sheet order inside each) */
