@@ -1357,7 +1357,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
   function walkin() {
     var k = S.k, br = branch(S.branch), useT = !!k.useT, owned = {};
     (k.tickets || []).forEach(function (x) { owned[x.prog] = (owned[x.prog] || 0) + 1; });
-    var list = S.cfg.programs.filter(function (p) { return p.at.indexOf(br.id) >= 0 && (useT ? owned[p.id] : !p.hidden); });
+    var list = S.cfg.programs.filter(function (p) { return p.at.indexOf(br.id) >= 0 && (useT ? owned[p.id] : !p.hidden && p.where !== 'line'); });
     if (!list.length) return '<div class="khome"><h2>' + t('ตั๋วของคุณใช้ที่สาขานี้ไม่ได้', 'Your tickets cannot be used at this branch') + '</h2><div class="row2"><button class="btn kb" data-kbuy>' + t('ซื้อโปรแกรมที่มีที่นี่', 'Buy a treatment here') + '</button><button class="btn ghost kb" data-k="home">' + t('กลับหน้าแรก', 'Home') + '</button></div></div>';
     if (k.prog && !list.some(function (p) { return p.id === k.prog; })) k.prog = '';
     if (!k.prog && bundle(list).length === 1) k.prog = list[0].id;
