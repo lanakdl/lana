@@ -584,6 +584,19 @@ function lnPayShare(bk, staff) {
 function lnTrue(v) { return String(v).toUpperCase() === 'TRUE'; }
 function lnOnSale(p) { return !!p && (p.active === undefined || p.active === '' || lnTrue(p.active)); }
 function lnId(n) { var c = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', s = ''; for (var i = 0; i < (n || 8); i++) s += c.charAt(Math.floor(Math.random() * c.length)); return s; }
+/* a branch's own price (a new branch's opening promotion): Programs column brPrice, e.g. "CBP:399" or "CBP:599/999"
+   (one visit / two people together). Only for one visit paid at that branch; courses keep the normal price everywhere */
+function lnBrOver(p, brId) {
+  var out = null, want = String(brId || '').toUpperCase(); if (!p || !want) return null;
+  String(p.brPrice || '').split(/[,;\s]+/).forEach(function (x) { var a = x.split(':'); if (a.length === 2 && a[0].trim().toUpperCase() === want) { var v = a[1].split('/'); out = { price: +v[0] || 0, pair: v.length > 1 ? (+v[1] || 0) : null }; } });
+  return out && out.price ? out : null;
+}
+function lnPriceFor(p, brId) { var o = lnBrOver(p, brId); return o ? o.price : +p.price; }
+function lnPairFor(p, brId) { var o = lnBrOver(p, brId); return o && o.pair != null ? o.pair : (+p.pair || 0); }
+function lnBrPrices(p) {
+  var m = {}; String(p.brPrice || '').split(/[,;\s]+/).forEach(function (x) { var a = x.split(':'); if (a.length === 2) { var id = a[0].trim().toUpperCase(), o = lnBrOver(p, id); if (o) m[id] = { price: o.price, pair: o.pair == null ? (+p.pair || 0) : o.pair }; } });
+  return m;
+}
 function lnPack(p, n) {
   if (n === 3) return +p.pack3 || 0;   /* blank = not sold */
   if (n === 'pass') return +p.pass30 || 0;   /* 30-day buffet, blank = not sold */
@@ -1414,7 +1427,7 @@ function stationApi(req, store, now) {
       var pes = Array.apply(null, Array(n)).map(function (_, i) { var x = cCleanPerson(pg, { hair: lnTrue(pg.hair) ? 'short' : '', note: req.note }, i, null); x.name = i ? name + ' (คนที่ ' + (i + 1) + ')' : name; return x; });
       var chs = pes.map(function (x) { return lnChain(pg, x); }), al = lnAllocate(br, req.date, m, chs, cRows(store, req.date, null));
       if (!al) throw new Error('SLOT_TAKEN');
-      var useT = req.useTicket ? cPickTickets(store, mem.id, pg.id, n, req.date, m) : null;   /* book with the member's tickets: held now, used when they check in */
+      var useT = req.useTicket ? cPickTickets(store, mem.id, pg.id, n, req.date, m, br && br.id) : null;   /* book with the member's tickets: held now, used when they check in */
       if (req.useTicket && !useT) throw new Error('NO_TICKET');
       var made = pes.map(function (x, i) {
         x.chain = chs[i]; x.alloc = al[i];
@@ -1904,7 +1917,7 @@ function cConfig(store) {
     /* programs no longer sold stay in the list (hidden) so tickets already bought still show and can be used */
     programs: LANA.PROGRAMS.map(function (p) {
       var g = String(p.group || '').split('|'), v = String(p.vlabel || '').split('|');
-      return { id: p.id, name_th: p.name_th, name_en: p.name_en || p.name_th, price: +p.price, pair: +p.pair || 0, pack3: lnPack(p, 3), pack5: lnPack(p, 5), pack11: lnPack(p, 11), pass30: lnPack(p, 'pass'), hair: lnTrue(p.hair),
+      return { id: p.id, name_th: p.name_th, name_en: p.name_en || p.name_th, price: +p.price, pair: +p.pair || 0, brPrice: lnBrPrices(p), pack3: lnPack(p, 3), pack5: lnPack(p, 5), pack11: lnPack(p, 11), pass30: lnPack(p, 'pass'), hair: lnTrue(p.hair),
         hidden: !lnOnSale(p), extPrice: lnExtPrice(p), hairFree: lnTrue(p.hairFree), cat: p.cat || (lnTrue(p.hair) ? 'hair' : 'massage'), group: g[0] ? { th: g[0], en: g[1] || g[0] } : null, vlabel: v[0] ? { th: v[0], en: v[1] || v[0] } : null,
         segs: lnPairs(p.segs).map(function (s) { return { res: s.k, min: s.v }; }), stretch: lnTrue(p.stretch), steps: lnSteps(p), desc_th: p.desc_th || '', desc_en: p.desc_en || p.desc_th || '', img: cImgUrl(p.img || p.id + '.jpg', store),
         at: brs.filter(function (b) { return lnProgAt(p, b); }).map(function (b) { return b.id; }) };
@@ -2055,7 +2068,7 @@ function cMe(me, store, now) {
   }).sort(function (x, y) { return (x.date + lnHM(x.people[0].alloc[0].start)) < (y.date + lnHM(y.people[0].alloc[0].start)) ? -1 : 1; });
   return {
     member: cMemberPub(me), gifts: gifts, now: now, tier: cTier(store, me, now),
-    tickets: tix.map(function (k) { return { id: k.id, prog: k.prog, src: k.src, rule: cRule(k), expires: k.expires || '' }; }),
+    tickets: tix.map(function (k) { return { id: k.id, prog: k.prog, src: k.src, rule: cRule(k), expires: k.expires || '', at: k.at || '' }; }),
     sent: cGiftsSent(me, store),
     passes: store.tickets().filter(function (k) { return k.memberId === me.id && k.status === 'pass'; }).map(function (k) { return { id: k.id, prog: k.prog, expires: k.expires }; }),
     vouchers: vs.map(function (v) { return { id: v.id, kind: v.kind, addon: v.addon, expires: v.expires || '', code: v.code || '' }; }),
@@ -2110,13 +2123,14 @@ function cNextOn(store, b, res, now) {
 }
 
 /* ---------- tickets ---------- */
-function cTicketOK(k, date, start) {
+function cTicketOK(k, date, start, brId) {
   if (k.expires && date > k.expires) return false;
+  if (k.at && brId && k.at !== brId) return false;   /* a visit bought at a branch's own price works at that branch only */
   if (cRule(k) === 'quiet') { var d = lnDow(date); if (d < 1 || d > 4 || start >= 16 * 60) return false; }
   return true;
 }
-function cPickTickets(store, memberId, prog, n, date, start) {
-  var ok = store.tickets().filter(function (k) { return k.memberId === memberId && k.status === 'active' && k.prog === prog && cTicketOK(k, date, start); });
+function cPickTickets(store, memberId, prog, n, date, start, brId) {
+  var ok = store.tickets().filter(function (k) { return k.memberId === memberId && k.status === 'active' && k.prog === prog && cTicketOK(k, date, start, brId); });
   ok.sort(function (a, b) { var q = (cRule(a) === 'quiet' ? 0 : 1) - (cRule(b) === 'quiet' ? 0 : 1); if (q) return q; var ea = a.expires || '9999', eb = b.expires || '9999'; return ea < eb ? -1 : ea > eb ? 1 : 0; });
   return ok.length >= n ? ok.slice(0, n) : null;
 }
@@ -2152,13 +2166,13 @@ function cSlots(req, store, now, me) {
     resch = lnFind(store.bookings(), req.resched); if (!resch || resch.memberId !== me.id) throw new Error('NOT_FOUND');
     var rt = (resch.tix || []).map(function (id) { return lnFind(store.tickets(), id); }).filter(Boolean);
     chains = resch.people.map(function (pe) { return pe.chain; }); n = chains.length;
-    tixCheck = function (m) { return rt.every(function (k) { return cTicketOK(k, req.date, m); }); };
+    tixCheck = function (m) { return rt.every(function (k) { return cTicketOK(k, req.date, m, br && br.id); }); };
     if (!lnProgAt(lnFind(LANA.PROGRAMS, resch.people[0].prog), br)) return { times: [] };
   } else {
     var prog = lnFind(LANA.PROGRAMS, req.prog); if (!prog || !lnProgAt(prog, br)) return { times: [] };
     var people = (Array.isArray(req.people) && req.people.length ? req.people : [{}]).slice(0, 4).map(function (x, i) { return cCleanPerson(prog, x, i, me); });
     n = people.length; chains = people.map(function (pe) { return lnChain(prog, pe); });
-    tixCheck = me ? function (m) { return !!cPickTickets(store, me.id, prog.id, n, req.date, m); } : function () { return true; };
+    tixCheck = me ? function (m) { return !!cPickTickets(store, me.id, prog.id, n, req.date, m, br && br.id); } : function () { return true; };
   }
   var rows = cRows(store, req.date, resch ? resch.id : null), maxLen = Math.max.apply(null, chains.map(lnChainMin)), out = [];
   for (var m = LANA.OPEN; m + maxLen <= LANA.CLOSE; m += LN_C.STEP) {
@@ -2190,7 +2204,8 @@ function cBook(me, req, store, now) {
   var people = (req.people || []).slice(0, 4).map(function (x, i) { return cCleanPerson(prog, x, i, me); });
   if (!people.length) throw new Error('BAD_FORM');
   if (lnTrue(prog.hair) && people.some(function (pe) { return !pe.hair; })) throw new Error('NEED_HAIR');
-  var tix = cPickTickets(store, me.id, prog.id, people.length, req.date, m); if (!tix) throw new Error('NO_TICKET');
+  var tix = cPickTickets(store, me.id, prog.id, people.length, req.date, m, br && br.id); if (!tix) throw new Error('NO_TICKET');
+  tix.forEach(function (k, i) { if (+k.value && people[i]) people[i].value = +k.value; });
   var chains = people.map(function (pe) { return lnChain(prog, pe); }), al = lnAllocate(br, req.date, m, chains, cRows(store, req.date, null));
   if (!al) throw new Error('SLOT_TAKEN');
   var tier = cTier(store, me, now), tf = tier ? tier.free : [], tn = tier ? tier.name_en : '';
@@ -2225,7 +2240,7 @@ function cResched(me, req, store, now) {
   if (!br || !lnProgAt(lnFind(LANA.PROGRAMS, b.people[0].prog), br)) throw new Error('NOT_HERE');
   if (!cDateOK(req.date, now) || (req.date === now.date && m < now.min + LN_C.LEAD)) throw new Error('BAD_TIME');
   if ((+me.noShows || 0) >= 2 && req.date !== now.date) throw new Error('SAME_DAY_ONLY');
-  if (!(b.tix || []).every(function (id) { var k = lnFind(store.tickets(), id); return !k || cTicketOK(k, req.date, m); })) throw new Error('TICKET_RULE');
+  if (!(b.tix || []).every(function (id) { var k = lnFind(store.tickets(), id); return !k || cTicketOK(k, req.date, m, br && br.id); })) throw new Error('TICKET_RULE');
   var al = lnAllocate(br, req.date, m, b.people.map(function (pe) { return pe.chain; }), cRows(store, req.date, b.id));
   if (!al) throw new Error('SLOT_TAKEN');
   b.branch = br.id; b.date = req.date; b.people.forEach(function (pe, i) { pe.alloc = al[i]; }); b.reminded = false;
@@ -2237,7 +2252,7 @@ function cEarlierSlots(b, store, now) {
   var st = b.people[0].alloc[0].start, out = [], br = lnFind(store.branches(), b.branch), chains = b.people.map(function (pe) { return pe.chain; }), rows = cRows(store, b.date, b.id);
   var tix = (b.tix || []).map(function (id) { return lnFind(store.tickets(), id); }).filter(Boolean);
   for (var m = Math.ceil((now.min + LN_C.LEAD) / LN_C.STEP) * LN_C.STEP; m <= st - 60 && out.length < 4; m += LN_C.STEP)
-    if (tix.every(function (k) { return cTicketOK(k, b.date, m); }) && lnAllocate(br, b.date, m, chains, rows)) out.push(m);
+    if (tix.every(function (k) { return cTicketOK(k, b.date, m, br && br.id); }) && lnAllocate(br, b.date, m, chains, rows)) out.push(m);
   return out;
 }
 function cEarlier(me, req, store, now) {
@@ -2376,11 +2391,14 @@ function cBuy(me, req, store, now) {
   if (!p || !n || !lnOnSale(p)) throw new Error('BAD_FORM');
   var amount = lnPack(p, n); if (!amount) throw new Error('BAD_FORM');
   var gift = !!req.gift; if (gift && n === 'pass') throw new Error('BAD_FORM');
+  /* one visit at a branch with its own price: that price, and the ticket works at that branch only (not for gifts) */
+  var atBr = n === 1 && !gift && lnBrOver(p, req.branch) ? String(req.branch).toUpperCase() : '';
+  if (atBr) amount = lnPriceFor(p, atBr);
   if (n === 'pass') {
     var po = cNewOrder(store, now, { memberId: me.id, kind: 'buy', amount: amount, prog: p.id, count: 1, pass: 30, items: [{ th: p.name_th + ' บุฟเฟ่ต์ 30 วัน', en: p.name_en + ' 30-day buffet', amount: amount }], label: p.name_en + ' buffet' }, req.returnUrl);
     return { orderId: po.id, url: po.beamUrl, amount: amount };
   }
-  var o = cNewOrder(store, now, { memberId: me.id, kind: 'buy', amount: amount, prog: p.id, count: n, items: [{ th: p.name_th + ' × ' + n, en: p.name_en + ' × ' + n, amount: amount }], label: p.name_en + ' × ' + n, gift: gift ? 'TRUE' : '' }, req.returnUrl);
+  var o = cNewOrder(store, now, { memberId: me.id, kind: 'buy', amount: amount, prog: p.id, count: n, items: [{ th: p.name_th + ' × ' + n, en: p.name_en + ' × ' + n, amount: amount }], label: p.name_en + ' × ' + n + (atBr ? ' @' + atBr : ''), gift: gift ? 'TRUE' : '', at: atBr }, req.returnUrl);
   return { orderId: o.id, url: o.beamUrl, amount: amount };
 }
 /* ----- gifts: a course bought as a present, or tickets a member gives away. The tickets wait under a gift code
@@ -2510,7 +2528,7 @@ function cFulfil(store, o, now) {
     store.saveTicket({ id: 'P' + lnId(8), memberId: o.memberId, prog: o.prog, status: 'pass', src: 'pass', rule: '', expires: lnAddDays(now.date, +o.pass - 1), orderId: o.id, bookingId: '', createdAt: cStamp(now), usedAt: '' });
     cPassMint(store, now);
   } else if (o.kind === 'buy') {
-    for (var i = 0; i < +o.count; i++) store.saveTicket({ id: 'T' + lnId(8), memberId: o.memberId, prog: o.prog, status: 'active', src: +o.count === 1 ? 'single' : 'course', rule: '', expires: '', orderId: o.id, bookingId: '', createdAt: cStamp(now), usedAt: '' });
+    for (var i = 0; i < +o.count; i++) store.saveTicket({ id: 'T' + lnId(8), memberId: o.memberId, prog: o.prog, status: 'active', src: +o.count === 1 ? 'single' : 'course', rule: '', expires: '', orderId: o.id, bookingId: '', createdAt: cStamp(now), usedAt: '', at: o.at || '', value: o.at ? +o.amount : '' });
     if (lnTrue(o.gift)) cGiftWrap(store, now, store.tickets().filter(function (k) { return k.orderId === o.id && k.status === 'active'; }), o.memberId);
   } else if (o.kind === 'upcourse') {
     for (var j = 0; j < +o.count; j++) store.saveTicket({ id: 'T' + lnId(8), memberId: o.memberId, prog: o.prog, status: 'active', src: 'course', rule: '', expires: '', orderId: o.id, bookingId: '', createdAt: cStamp(now), usedAt: '' });
@@ -2629,7 +2647,7 @@ function cKiosk(a, req, store, now) {
     var phoneB = store.bookings().filter(function (x) { return x.memberId === m.id && x.date === now.date && x.status === 'booked' && x.payAtShop; })
       .sort(function (x, y) { return x.people[0].alloc[0].start - y.people[0].alloc[0].start; })[0];
     if (phoneB && (!today || today.status !== 'booked')) today = phoneB;
-    var tix = store.tickets().filter(function (k) { return k.memberId === m.id && k.status === 'active' && cTicketOK(k, now.date, now.min); });
+    var tix = store.tickets().filter(function (k) { return k.memberId === m.id && k.status === 'active' && cTicketOK(k, now.date, now.min, br && br.id); });
     var check = null;
     if (today && today.status === 'booked') {
       var st = today.people[0].alloc[0].start, chains = today.people.map(function (pe) { return pe.chain; });
@@ -2732,10 +2750,10 @@ function cKioskStart(req, store, now, br, preset) {   /* preset: a ticket made h
     others = req.others.map(function (o, i) {
       /* couple promo: two people on programs that share a "pair" price may pick different ones (neck or foot + head spa) */
       var op = o && o.prog && o.prog !== prog.id ? lnFind(LANA.PROGRAMS, o.prog) : prog;
-      if (op !== prog && !(req.others.length === 1 && +prog.pair && +op.pair === +prog.pair && lnOnSale(op) && lnProgAt(op, br))) throw new Error('BAD_FORM');
+      if (op !== prog && !(req.others.length === 1 && lnPairFor(prog, br.id) && lnPairFor(op, br.id) === lnPairFor(prog, br.id) && lnOnSale(op) && lnProgAt(op, br))) throw new Error('BAD_FORM');
       var x = cCleanPerson(op, Object.assign({}, o || {}, { prog: op.id }), i + 1, null); if (lnTrue(op.hair) && !x.hair) throw new Error('NEED_HAIR'); return x; });
   }
-  var pairDeal = others.length === 1 && +prog.pair > 0 && +(lnFind(LANA.PROGRAMS, others[0].prog) || {}).pair === +prog.pair;   /* 2 people: one price for both */
+  var pairDeal = others.length === 1 && lnPairFor(prog, br.id) > 0 && lnPairFor(lnFind(LANA.PROGRAMS, others[0].prog) || {}, br.id) === lnPairFor(prog, br.id);   /* 2 people: one price for both */
   var progOf = function (x) { return lnFind(LANA.PROGRAMS, x.prog) || prog; };
   var chain = lnChain(prog, pe), chains = [chain].concat(others.map(function (x) { return lnChain(progOf(x), x); })), start = Math.ceil(now.min / 5) * 5, al = null, rows = cRows(store, now.date, pb ? pb.id : null);
   var longest = Math.max.apply(null, chains.map(lnChainMin));
@@ -2754,7 +2772,7 @@ function cKioskStart(req, store, now, br, preset) {   /* preset: a ticket made h
   }
   if (!al) throw new Error(Math.ceil(now.min / 5) * 5 + longest > LANA.CLOSE ? 'TOO_LATE' : 'FULL');
   var member = null, tix = null;
-  if (preset) { if (!cTicketOK(preset, now.date, start)) throw new Error('PARTNER_TIME'); tix = [preset]; }
+  if (preset) { if (!cTicketOK(preset, now.date, start, br.id)) throw new Error('PARTNER_TIME'); tix = [preset]; }
   else if (req.useTicket || req.memberChoice === 'buy') {
     member = cKioskFindMember(store, req); if (!member) throw new Error('NOT_MEMBER');
   } else if (!req.memberChoice && !preset) {
@@ -2769,7 +2787,8 @@ function cKioskStart(req, store, now, br, preset) {   /* preset: a ticket made h
   if (req.useTicket && !preset) {
     /* a phone booking that already holds this member's ticket: use that one */
     var held = pb ? (pb.tix || []).map(function (id) { return lnFind(store.tickets(), id); }).filter(function (k) { return k && k.status === 'booked' && k.bookingId === pb.id && k.prog === prog.id; }) : [];
-    tix = held.length ? [held[0]] : cPickTickets(store, member.id, prog.id, 1, now.date, start); if (!tix) throw new Error('NO_TICKET');
+    tix = held.length ? [held[0]] : cPickTickets(store, member.id, prog.id, 1, now.date, start, br.id); if (!tix) throw new Error('NO_TICKET');
+    if (+tix[0].value) pe.value = +tix[0].value;
   }
   pe.name = name; pe.chain = chain; pe.alloc = al[0];
   others.forEach(function (x, i) { x.chain = chains[i + 1]; x.alloc = al[i + 1]; if (!String((req.others[i] || {}).name || '').trim()) x.name = name + ' +' + (i + 1); });
@@ -2784,9 +2803,10 @@ function cKioskStart(req, store, now, br, preset) {   /* preset: a ticket made h
   if (packN > 1 && !member) throw new Error('NEED_CONTACT');
   var kTier = member ? cTier(store, member, now) : null;
   var kTf = kTier ? kTier.free : [], kVf = member ? cVoucherFree(store, member, now, prog, pe.addons.filter(function (id) { return kTf.indexOf(id) < 0; })) : { free: [], used: [] };
-  var extras = lnPersonLines(prog, pe, kVf.free, kTf, kTier ? kTier.name_en : ''), total = lnSum(extras) + (tix ? 0 : lnPack(prog, packN));
-  others.forEach(function (x) { var xp = progOf(x), xl = lnPersonLines(xp, x, [], [], ''); extras = extras.concat(xl); total += lnSum(xl) + +xp.price; });
-  if (pairDeal) { total += +prog.pair - +prog.price - +progOf(others[0]).price; pe.value = others[0].value = +prog.pair / 2; }
+  var extras = lnPersonLines(prog, pe, kVf.free, kTf, kTier ? kTier.name_en : ''), total = lnSum(extras) + (tix ? 0 : packN === 1 ? lnPriceFor(prog, br.id) : lnPack(prog, packN));
+  if (!tix && packN === 1 && lnBrOver(prog, br.id)) pe.value = lnPriceFor(prog, br.id);
+  others.forEach(function (x) { var xp = progOf(x), xl = lnPersonLines(xp, x, [], [], ''); extras = extras.concat(xl); total += lnSum(xl) + lnPriceFor(xp, br.id); if (lnBrOver(xp, br.id)) x.value = lnPriceFor(xp, br.id); });
+  if (pairDeal) { total += lnPairFor(prog, br.id) - lnPriceFor(prog, br.id) - lnPriceFor(progOf(others[0]), br.id); pe.value = others[0].value = lnPairFor(prog, br.id) / 2; }
   var b = { id: lnId(8), code: 'LN' + lnId(5), q: '', branch: br.id, date: now.date, status: 'hold', people: [pe].concat(others), ext: 0, due: [], live: [], kiosk: true, src: 'kiosk',
     memberId: member ? member.id : '', guest: !member || member.source === 'kiosk' && !member.lineUserId, tix: [], paid: 0, email: email || (member && member.email) || '', phone: phone || (member && member.phone) || '',
     consent: !!req.consent, vkey: lnId(12), verifiedBy: req.useTicket ? (req.phone ? 'phone' : 'email') : '' };
@@ -3174,12 +3194,12 @@ export class Shop {
   async bookNote(req, out, st) {
     var to = this.groups[req.branch], token = this.env.LINE_GROUP_TOKEN || this.secrets.LINE_STAFF_TOKEN; if (!to || !token) return;
     var pg = lnFind(LANA.PROGRAMS, req.prog) || {}, n = Math.max(1, Math.min(4, +req.n || 1)), b = out.booking || {}, d = String(req.date || '').split('-'), m = +req.time;
-    var ph = String(req.phone || '').replace(/\D/g, ''), price = (+pg.price || 0) * n;
+    var ph = String(req.phone || '').replace(/\D/g, ''), price = lnPriceFor(pg, req.branch) * n;
     var text = '📅 จองใหม่' + (/แชท/.test(req.by || '') ? ' (' + String(req.by).slice(0, 30) + ')' : '') + '\n' +
       'คุณ ' + String(req.name || '').trim().slice(0, 40) + '\n' +
       'เบอร์ ' + (ph.length === 10 ? ph.slice(0, 3) + '-' + ph.slice(3, 6) + '-' + ph.slice(6) : ph) + '\n' +
       n + ' ท่าน\n' +
-      (pg.name_th || req.prog) + ' ' + price.toLocaleString('en-US') + '.-' + (n > 1 ? ' (ท่านละ ' + (+pg.price || 0).toLocaleString('en-US') + ')' : '') + '\n' +
+      (pg.name_th || req.prog) + ' ' + price.toLocaleString('en-US') + '.-' + (n > 1 ? ' (ท่านละ ' + lnPriceFor(pg, req.branch).toLocaleString('en-US') + ')' : '') + '\n' +
       'วันที่ ' + (+d[2]) + '/' + (+d[1]) + ' เวลา ' + lnHM(m) + ' น.' + (b.code ? '\nรหัส ' + b.code : '') + (req.note && !/^จองจากแชท/.test(req.note) ? '\nหมายเหตุ ' + String(req.note).slice(0, 80) : '');
     var r = await fetch('https://api.line.me/v2/bot/message/push', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ to: to, messages: [{ type: 'text', text: text }] }) }).catch(function () { return { status: 0 }; });
     st.log('', b.id || '', r.status === 200 ? 'group_book_note' : 'group_note_failed', req.branch);
