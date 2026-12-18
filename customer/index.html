@@ -1341,10 +1341,10 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
       var p = items[0], many = items.length > 1;
       return '<div class="pcard"><div class="top"><h3>' + esc(gnm(p)) + '</h3>' + (many ? '' : '<span class="dur">' + totalMin(p) + ' <small>' + t('นาที', 'min') + '</small></span>') + '</div>' +
         '<p>' + esc(S.lang !== 'th' ? zh(p.desc_en) : p.desc_th) + '</p>' + (many ? '' : stepBar(p)) +
-        (many ? '<div class="packs">' + items.map(function (x) { return '<div><span>' + esc(vl(x)) + '</span><span style="display:flex;gap:10px;align-items:center"><b class="price">' + baht(x.price) + '</b><button class="btn small" data-buy="' + x.id + '">' + t('ซื้อ', 'Buy') + '</button></span></div>'; }).join('') + '</div>'
-          : '<div class="packs">' + packList(p).map(function (k) { return '<div><span>' + k[1] + '</span><span class="price">' + baht(k[2]) + (typeof k[3] === 'number' && k[3] > 1 ? ' · ' + t('ครั้งละ ', '') + baht(Math.round(k[2] / k[3])) + t('', ' each') : k[0] === 'pass' ? ' · ' + k[4] : '') + '</span></div>'; }).join('') + '</div>') +
+        (many ? '<div class="packs">' + items.map(function (x) { return '<div><span>' + esc(vl(x)) + '</span><span style="display:flex;gap:10px;align-items:center"><b class="price">' + baht(x.price) + '</b></span></div>'; }).join('') + '</div>'
+          : '<div class="packs"><div><span>' + t('ราคา', 'Price') + '</span><b class="price">' + baht(p.price) + '</b></div></div>') +   /* menu only: no course sizes, no buy buttons */
         (p.hair ? '<p class="hint">' + t('ผมยาวจ่ายเพิ่มตามความยาว เพื่อเพิ่มเวลาเป่า เวลานวดของคุณไม่ถูกตัด', 'Long hair adds blow-dry time for a small fee, so your massage time is never cut.') + '</p>' : '') +
-        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="hint">' + esc(where(p)) + '</span>' + (many ? '' : '<button class="btn small" data-buy="' + p.id + '">' + t('ซื้อ', 'Buy') + '</button>') + '</div></div>';
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="hint">' + esc(where(p)) + '</span></div></div>';
     }).join(''); }).join('') + '</div>';
     return { title: t('เมนู', 'Menu'), body: h };
   }
