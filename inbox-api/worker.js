@@ -49,7 +49,7 @@ async function waHealth(env) {
     if (!waba) {
       const sc = await (await fetch(GRAPH + '/debug_token?input_token=' + env.WA_TOKEN, { headers: h })).json();
       const g = ((sc.data || {}).granular_scopes || []).find(x => x.scope === 'whatsapp_business_management') || {};
-      waba = String((g.target_ids || [])[0] || '');
+      waba = String((g.target_ids || [])[0] || '1779245583165229');   /* the token's scopes may not list the WhatsApp account: its id is kept here */
       if (sc.data && sc.data.is_valid === false) { out.ok = false; out.problem = 'token'; }
     }
     if (waba) {
@@ -285,7 +285,7 @@ async function api(req, env, url) {
     if (!env.WA_TOKEN) return json({ ok: false, error: 'NO_WA' });
     const scopes = await (await fetch(GRAPH + '/debug_token?input_token=' + env.WA_TOKEN, { headers: { Authorization: 'Bearer ' + env.WA_TOKEN } })).json().catch(() => ({}));
     const g = ((scopes.data || {}).granular_scopes || []).find(x => x.scope === 'whatsapp_business_management') || {};
-    const waba = String(body.waba || env.WA_WABA_ID || (g.target_ids || [])[0] || ''), h = { Authorization: 'Bearer ' + env.WA_TOKEN };
+    const waba = String(body.waba || env.WA_WABA_ID || (g.target_ids || [])[0] || '1779245583165229'), h = { Authorization: 'Bearer ' + env.WA_TOKEN };
     let fixed = null;
     if (body.page_sub) {   /* the Page also sends the replies typed in the Page inbox (message_echoes), so they count as answered here */
       const pr = await (await fetch(GRAPH + '/me/subscribed_apps?subscribed_fields=messages,messaging_postbacks,message_echoes&access_token=' + encodeURIComponent(env.META_PAGE_TOKEN || ''), { method: 'POST' })).json();
