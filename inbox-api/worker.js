@@ -38,6 +38,39 @@ async function setup(env) { for (const s of SCHEMA) await env.DB.prepare(s).run(
 async function bump(env) { await env.DB.prepare("INSERT OR REPLACE INTO meta (k, v) VALUES ('ver', ?)").bind(Date.now() + '.' + Math.random().toString(36).slice(2, 7)).run(); }
 async function ver(env) { const r = await env.DB.prepare("SELECT v FROM meta WHERE k = 'ver'").first(); return r ? String(r.v) : '0'; }
 
+/* ---------- WhatsApp health, every hour (cron) ----------
+   WhatsApp has no way to fetch missed messages later: they only come by webhook. So once an hour check that the
+   WhatsApp account still sends its webhooks to this app, re-subscribe it if not, and keep the result for the alert */
+async function waHealth(env) {
+  if (!env.WA_TOKEN || !env.WA_PHONE_ID) return null;
+  const h = { Authorization: 'Bearer ' + env.WA_TOKEN }, out = { at: Date.now(), ok: true, fixed: false, problem: '' };
+  try {
+    let waba = env.WA_WABA_ID || '';
+    if (!waba) {
+      const sc = await (await fetch(GRAPH + '/debug_token?input_token=' + env.WA_TOKEN, { headers: h })).json();
+      const g = ((sc.data || {}).granular_scopes || []).find(x => x.scope === 'whatsapp_business_management') || {};
+      waba = String((g.target_ids || [])[0] || '');
+      if (sc.data && sc.data.is_valid === false) { out.ok = false; out.problem = 'token'; }
+    }
+    if (waba) {
+      const mine = String(env.META_APP_ID || '1864502508332686');
+      const subs = await (await fetch(GRAPH + '/' + waba + '/subscribed_apps', { headers: h })).json();
+      const on = (subs.data || []).some(a => String((a.whatsapp_business_api_data || a).id || '') === mine);
+      if (subs.error) { out.ok = false; out.problem = 'token'; }
+      else if (!on) {
+        const r = await (await fetch(GRAPH + '/' + waba + '/subscribed_apps', { method: 'POST', headers: h })).json();
+        out.fixed = !!(r && r.success); if (!out.fixed) { out.ok = false; out.problem = 'subscribe'; }
+      }
+    }
+    const ph = await (await fetch(GRAPH + '/' + env.WA_PHONE_ID + '?fields=status,quality_rating', { headers: h })).json();
+    if (ph.error) { out.ok = false; out.problem = out.problem || 'token'; }
+    else if (ph.status && !/CONNECTED/i.test(ph.status)) { out.ok = false; out.problem = 'phone_' + String(ph.status).toLowerCase(); }
+  } catch (e) { out.ok = false; out.problem = 'net'; }
+  await env.DB.prepare("INSERT OR REPLACE INTO meta (k, v) VALUES ('wa_health', ?)").bind(JSON.stringify(out)).run();
+  return out;
+}
+async function metaJSON(env, k) { const r = await env.DB.prepare('SELECT v FROM meta WHERE k = ?').bind(k).first(); try { return r ? JSON.parse(r.v) : null; } catch (e) { return null; } }
+
 /* ---------- store ---------- */
 async function contact(env, id) { return env.DB.prepare('SELECT * FROM contacts WHERE id = ?').bind(id).first(); }
 async function saveIn(env, c, ch, m, profile) {
@@ -57,6 +90,9 @@ async function saveIn(env, c, ch, m, profile) {
   } else await upd();
   await env.DB.prepare('INSERT INTO msgs (c, dir, kind, text, media, by, at, ext) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(c, 'in', m.kind, m.text || '', m.media || '', '', m.at, m.ext || null).run();
   await bump(env);
+  /* the platform handed this message over late (WhatsApp once took 3 days): note it so the owner's LINE alert says so */
+  const lateMin = Math.round((Date.now() - (+m.at || Date.now())) / 60000);
+  if (lateMin > 60) await env.DB.prepare("INSERT OR REPLACE INTO meta (k, v) VALUES ('late', ?)").bind(JSON.stringify({ at: Date.now(), ch, min: lateMin })).run();
   return true;
 }
 function preview(m) { return m.kind === 'text' ? String(m.text || '').slice(0, 80) : m.kind === 'image' ? '📷 รูปภาพ' : m.kind === 'sticker' ? '😊 สติกเกอร์' : '📎 ' + m.kind; }
@@ -305,10 +341,13 @@ export default {
       if (url.pathname === '/count') {   /* only how many chats wait for an answer (no names, no text): the shop's LINE reminder reads it */
         await ensure(env);
         const r = await env.DB.prepare('SELECT COUNT(CASE WHEN unread > 0 THEN 1 END) AS t FROM contacts').first();
-        return json({ ok: true, threads: r.t });
+        const hl = await metaJSON(env, 'wa_health'), lt = await metaJSON(env, 'late');
+        const warn = { wa: hl && !hl.ok ? hl.problem : '', waFixed: hl && hl.fixed ? hl.at : 0, late: lt && Date.now() - lt.at < 2 * 3600e3 ? lt : null };
+        return json({ ok: true, threads: r.t, warn });
       }
       if (url.pathname.startsWith('/api/')) { await ensure(env); return await api(req, env, url); }
       return json({ ok: true, msg: 'Lana Inbox is running', channels: { line: !!env.LINE_TOKEN, facebook_instagram: !!env.META_PAGE_TOKEN, whatsapp: !!env.WA_TOKEN } });
     } catch (e) { return json({ ok: false, error: String(e.message || e) }, 500); }
-  }
+  },
+  async scheduled(ev, env, ctx) { ctx.waitUntil(ensure(env).then(() => waHealth(env)).catch(() => {})); }
 };
