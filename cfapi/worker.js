@@ -1400,6 +1400,30 @@ function stationApi(req, store, now) {
       .map(function (x) { return { id: x.id, n: +x.printN, text: lnSlipText(stSlip(x, br, store), now) }; }) };
     if (a === 'sPrinted') { var pb = lnFind(store.bookings(), req.id); if (pb && pb.branch === br.id) { pb.printDone = Math.max(+pb.printDone || 0, +req.n || 0); store.saveBooking(pb); } return { ok: true }; }
     /* booking taken by phone / Facebook page: seats are held, the guest pays at the counter tablet when they arrive */
+    /* one-off fix 18 Dec 2026 (CBP): a guest paid 4,990 for head spa x11 by mistake; it should be neck & shoulder 60 min x12 + 2 free head spa (partner ticket) */
+    if (a === 'sFix1218') {
+      var fo = store.orders().filter(function (o) { return o.kind === 'buy' && o.status === 'paid' && +o.amount === 4990 && o.prog === 'HEAD60' && +o.count === 11 && String(o.paidAt || o.createdAt || '').slice(0, 10) === '2026-12-18'; });
+      if (fo.length !== 1) return { found: fo.length, orders: fo.map(function (o) { return { id: o.id, paidAt: o.paidAt, memberId: o.memberId }; }) };
+      var fx = fo[0], fm = lnFind(store.members(), fx.memberId) || {};
+      var ft = store.tickets().filter(function (k) { return k.orderId === fx.id; });
+      var fu = ft.filter(function (k) { return k.prog === 'HEAD60' && k.status !== 'active'; }), fa = ft.filter(function (k) { return k.prog === 'HEAD60' && k.status === 'active'; });
+      var info = { order: fx.id, paidAt: fx.paidAt, name: fm.name || '', done: ft.filter(function (k) { return k.prog !== 'HEAD60'; }).length > 0,
+        tickets: ft.map(function (k) { return k.prog + ':' + k.status + (k.bookingId ? '@' + k.bookingId : ''); }) };
+      if (!req.apply || info.done) return info;
+      var partnerLeft = Math.max(0, 2 - fu.length), need = 12 + partnerLeft, tpl = fa[0] || ft[0];
+      for (var fi = 0; fi < Math.max(need, fa.length); fi++) {
+        var tk = fa[fi];
+        if (fi >= need) { tk.status = 'void'; store.saveTicket(tk); continue; }
+        if (!tk) tk = { id: 'T' + lnId(8), memberId: tpl.memberId, status: 'active', rule: '', expires: '', orderId: fx.id, bookingId: '', createdAt: cStamp(now), usedAt: '', at: tpl.at || '' };
+        if (fi < 12) { tk.prog = 'NECK60'; tk.src = 'course'; } else { tk.prog = 'PART45'; tk.src = 'partner'; }
+        delete tk.value; store.saveTicket(tk);
+      }
+      fx.prog = 'NECK60'; fx.label = 'Neck 60 x12 + head spa x2 (fixed)'; store.saveOrder(fx);
+      store.log('', '', 'fix1218', fx.id + ' used ' + fu.length + ' -> NECK60x12 PART45x' + partnerLeft);
+      info.applied = { neck60: 12, partner: partnerLeft, usedHead: fu.length };
+      info.tickets = store.tickets().filter(function (k) { return k.orderId === fx.id; }).map(function (k) { return k.prog + ':' + k.status; });
+      return info;
+    }
     if (a === 'sBookInfo') {
       var ptProg = {}; (LANA.PARTNERS || []).forEach(function (x) { if (x.prog) ptProg[x.prog] = 1; });
       var day = String(req.date || now.date), progs = LANA.PROGRAMS.filter(function (p) { return (lnOnSale(p) || ptProg[p.id]) && lnProgAt(p, br); }).map(function (p) {
