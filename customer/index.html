@@ -392,6 +392,46 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
   /* ---------- helpers ---------- */
   /* Chinese: the English text is looked up in ZH (i18n/zh.json); anything missing stays English */
   var ZH = {
+  "Head Spa Sleep Relax 60 min": "Sleep Relax 头疗 60分钟",
+  "Head Spa Sleep Relax 60 min + Ear Spa": "Sleep Relax 头疗 60分钟 + 耳部护理",
+  "Coconut Head Spa Sleep Relax 75 min": "椰子油 Sleep Relax 头疗 75分钟",
+  "Coconut Head Spa Sleep Relax 75 min + Ear Spa": "椰子油 Sleep Relax 头疗 75分钟 + 耳部护理",
+  "Sleep Relax Spa 60 min + Neck & Shoulder Massage 30 min": "Sleep Relax 头疗 60分钟 + 颈肩按摩 30分钟",
+  "Sleep Relax Spa 60 min + Foot Massage 30 min": "Sleep Relax 头疗 60分钟 + 足部按摩 30分钟",
+  "Sleep Relax Spa 75 min + Neck & Shoulder Massage 30 min": "Sleep Relax 头疗 75分钟 + 颈肩按摩 30分钟",
+  "Sleep Relax Spa 75 min + Foot Massage 30 min": "Sleep Relax 头疗 75分钟 + 足部按摩 30分钟",
+  "Sleep Relax Spa 60 min + Neck & Shoulder or Foot Massage 30 min": "Sleep Relax 头疗 60分钟 + 颈肩或足部按摩 30分钟",
+  "Sleep Relax Spa 75 min + Neck & Shoulder or Foot Massage 30 min": "Sleep Relax 头疗 75分钟 + 颈肩或足部按摩 30分钟",
+  "Neck & shoulders 30 min": "颈肩按摩 30分钟",
+  "Foot massage 30 min": "足部按摩 30分钟",
+  "Indian Head Massage 60 min": "印度头部按摩 60分钟",
+  "Gua Sha Face Lifting Massage 60 min": "刮痧面部提拉按摩 60分钟",
+  "Phonophoresis Vitamin Facial 60 min": "超声波导入维生素面部护理 60分钟",
+  "Ear Spa 60 min": "耳部护理 60分钟",
+  "Value pack: any 1-hour treatment": "超值套餐：任选1小时护理",
+  "Keratin + Nano spa": "角蛋白 + 纳米喷雾护理",
+  "Sound & aroma therapy, relaxing massage, ear spa": "声音与香薰疗法、放松按摩、耳部护理",
+  "Warm coconut oil, head massage, wash & treatment": "温热椰子油、头部按摩、洗发与护理",
+  "Indian head, neck & shoulder massage": "印度式头颈肩按摩",
+  "Gua sha face lifting massage": "刮痧面部提拉按摩",
+  "Facial massage & phonophoresis vitamin": "面部按摩与超声波导入维生素",
+  "Ear spa & relaxing massage": "耳部护理与放松按摩",
+  "The 60-minute Sleep Relax head spa with an ear spa in the same time. Deeply relaxing.": "60分钟 Sleep Relax 头疗，同时做耳部护理。深度放松。",
+  "A 75-minute head spa with warm coconut oil. Relaxing head massage, soft and moist hair.": "75分钟温热椰子油头疗。放松头部按摩，头发柔软滋润。",
+  "The 75-minute coconut head spa with an ear spa in the same time.": "75分钟椰子油头疗，同时做耳部护理。",
+  "Neck & shoulders 30 min, then the 60-minute Sleep Relax head spa. 90 minutes in all.": "先颈肩按摩30分钟，再做60分钟 Sleep Relax 头疗。共90分钟。",
+  "Foot massage 30 min, then the 60-minute Sleep Relax head spa. 90 minutes in all.": "先足部按摩30分钟，再做60分钟 Sleep Relax 头疗。共90分钟。",
+  "Neck & shoulders 30 min, then the 75-minute coconut Sleep Relax head spa. 105 minutes in all.": "先颈肩按摩30分钟，再做75分钟椰子油 Sleep Relax 头疗。共105分钟。",
+  "Foot massage 30 min, then the 75-minute coconut Sleep Relax head spa. 105 minutes in all.": "先足部按摩30分钟，再做75分钟椰子油 Sleep Relax 头疗。共105分钟。",
+  "A traditional Indian massage of the head, face, neck and shoulders. Eases tension and helps you sleep.": "传统印度式头、脸、颈、肩按摩。缓解紧绷，帮助入睡。",
+  "A gua sha face massage that lifts and boosts circulation for a fresher look.": "刮痧面部按摩，提拉紧致、促进循环，气色更好。",
+  "Facial massage with phonophoresis to push vitamins into the skin. Moist, brighter skin.": "面部按摩并用超声波导入维生素。肌肤滋润透亮。",
+  "An ear spa with a relaxing massage around the ears, head and neck. Helps you unwind and sleep.": "耳部护理，并放松按摩耳周、头部和颈部。帮助放松入睡。",
+  "Keratin repairs dry, damaged hair and calms frizz, with a nano mist spa that helps it soak deep into the hair. Soft, smooth, glossy hair.": "角蛋白修复干枯受损发质、减少毛躁，搭配纳米喷雾让护理深入发芯。头发柔顺有光泽。",
+  "Use each ticket for any of these": "每张券可任选以下一项",
+  "Tickets never expire and can be shared with a partner or friend. No refunds.": "券永不过期，可与伴侣或朋友共用。不退款。",
+  "No offers right now": "目前没有优惠",
+  "Price": "价格",
  "& get queue number": "和取号",
  "(100% to them)": "（全部给他们）",
  "(optional)": "（选填）",
@@ -1355,11 +1395,11 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
     if (!promos.some(function (p) { return p.id === u.prog; })) u.prog = promos[0].id;
     var p = prog(u.prog); if (!p.deals.some(function (d) { return String(d.n) === String(u.pack); })) u.pack = String(p.deals[0].n);
     var dl = p.deals.filter(function (d) { return String(d.n) === String(u.pack); })[0];
-    var dname = function (d) { var m = /^(\d+)\s*\+\s*(\d+)$/.exec(d.label || ''); return m ? t('ซื้อ ' + m[1] + ' แถม ' + m[2], 'Buy ' + m[1] + ' get ' + m[2] + ' free') : d.label || (d.n + t(' ครั้ง', ' sessions')); };
+    var dname = function (d) { var m = /^(\d+)\s*\+\s*(\d+)$/.exec(d.label || ''); return m ? (S.lang === 'th' ? 'ซื้อ ' + m[1] + ' แถม ' + m[2] : S.lang === 'zh' ? '买' + m[1] + '送' + m[2] : 'Buy ' + m[1] + ' get ' + m[2] + ' free') : d.label || cnt(d.n); }, cnt = function (n) { return S.lang === 'th' ? n + ' ครั้ง' : S.lang === 'zh' ? n + '次' : n + ' sessions'; };
     promos.forEach(function (pp) {
       h += '<div class="sec"><h3>' + esc(nm(pp)) + '</h3><div class="grid3">' + pp.deals.map(function (d) {
         var on = pp.id === u.prog && String(d.n) === String(u.pack);
-        return '<button class="opt" data-promo="' + pp.id + ':' + d.n + '" aria-pressed="' + on + '"><span class="t">' + dname(d) + '</span><span class="s price">' + baht(d.price) + '</span><span class="s">' + d.n + t(' ครั้ง · ตกครั้งละ ', ' sessions · ') + baht(Math.round(d.price / d.n)) + '</span></button>';
+        return '<button class="opt" data-promo="' + pp.id + ':' + d.n + '" aria-pressed="' + on + '"><span class="t">' + dname(d) + '</span><span class="s price">' + baht(d.price) + '</span><span class="s">' + cnt(d.n) + ' · ' + (S.lang === 'th' ? 'ตกครั้งละ ' : S.lang === 'zh' ? '每次 ' : '') + baht(Math.round(d.price / d.n)) + (S.lang === 'en' ? ' each' : '') + '</span></button>';
       }).join('') + '</div><p class="hint" style="margin-top:10px"><b>' + t('สามารถเลือกทำได้เลย', 'Use each ticket for any of these') + '</b></p><ul class="hint" style="margin:4px 0 0 18px;padding:0">' +
         pp.uses.map(function (id) { var x = prog(id); return x ? '<li>' + esc(nm(x)) + '</li>' : ''; }).join('') + '</ul>' +
         '<p class="hint">' + t('ตั๋วไม่มีวันหมดอายุ แชร์ให้แฟนหรือเพื่อนใช้ได้ ไม่รับคืนเงิน', 'Tickets never expire and can be shared with a partner or friend. No refunds.') + '</p></div>';
@@ -1367,7 +1407,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
     h += '<div class="sec"><button class="opt" data-giftbuy aria-pressed="' + !!u.gift + '"><span class="t">🎁 ' + t('ซื้อเป็นของขวัญให้คนอื่น', 'Buy as a gift for someone') + '</span><span class="s">' +
       t('จ่ายแล้วได้โค้ดของขวัญ ส่งให้เพื่อนเอาไปยื่นที่หน้าร้าน ไม่หมดอายุ (ตั๋วไม่เข้าบัญชีคุณ)', 'You get a gift code to send. Your friend shows it at the shop. Never expires (the tickets do not go to your account).') + '</span></button></div>';
     return { title: t('ซื้อและจอง', 'Buy & Book'), body: h,
-      foot: '<div class="sum">' + dname(dl) + ' · ' + dl.n + t(' ครั้ง', ' sessions') + '<b class="price">' + baht(dl.price) + '</b></div><button class="btn" id="buygo">' + t('ชำระเงิน', 'Pay') + '</button>' };
+      foot: '<div class="sum">' + dname(dl) + ' · ' + cnt(dl.n) + '<b class="price">' + baht(dl.price) + '</b></div><button class="btn" id="buygo">' + t('ชำระเงิน', 'Pay') + '</button>' };
   }
   function scrSignup() {
     var u = S.ui;
