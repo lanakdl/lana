@@ -1870,6 +1870,8 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
   document.addEventListener('pointerdown', idle);
 
   api('config').then(function (cfg) {
+    /* this branch's own prices (opening promotion): one visit and the couple deal; courses keep the normal price */
+    (cfg.programs || []).forEach(function (p) { var o = p.brPrice && p.brPrice[S.branch]; if (o) { p.listPrice = p.price; p.price = o.price; p.pair = o.pair; } });
     S.cfg = cfg;
     if (!S.key || !branch(S.branch)) return go('setup');
     var o = Q.get('order');
