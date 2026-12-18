@@ -467,7 +467,7 @@ html, body { overflow: hidden; }
   }
   function menuText() {
     var mk = function (cfg) {
-      var ps = (cfg.programs || []).filter(function (p) { return !p.hidden && (p.cat === 'hair' || p.cat === 'set'); });
+      var ps = (cfg.programs || []).filter(function (p) { return !p.hidden && p.where !== 'shop' && (p.cat === 'hair' || p.cat === 'set'); });
       var row = function (p) { return '• ' + p.name_th + ' ' + Number(p.price).toLocaleString('en-US') + '.-' + (p.name_en ? '\n  ' + p.name_en : ''); };
       return 'เมนูสปาผม · Head spa menu\n' + ps.filter(function (p) { return p.cat === 'hair'; }).map(row).join('\n') +
         (ps.some(function (p) { return p.cat === 'set'; }) ? '\n\nเซ็ต นวด + สปาผม · Massage + head spa\n' + ps.filter(function (p) { return p.cat === 'set'; }).map(row).join('\n') : '') +
