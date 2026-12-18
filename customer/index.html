@@ -392,6 +392,27 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
   /* ---------- helpers ---------- */
   /* Chinese: the English text is looked up in ZH (i18n/zh.json); anything missing stays English */
   var ZH = {
+  "Use within the course period from the day you buy. Can be shared with a partner or friend. No refunds.": "自购买日起在有效期内使用，可与伴侣或朋友共用。不退款。",
+  "10-session course, choose any treatment": "10次课程，可任选护理",
+  "Wash + Nano Mist Spa 45 min": "洗发 + 纳米喷雾护理 45分钟",
+  "Wash & nano mist spa": "洗发与纳米喷雾护理",
+  "Ear Spa 45 min": "耳部护理 45分钟",
+  "Head, Neck & Shoulder Massage 60 min": "头颈肩按摩 60分钟",
+  "Office Syndrome Massage 60 min": "办公室综合症按摩 60分钟",
+  "Office syndrome massage": "办公室综合症按摩",
+  "Phonophoresis Vitamin Facial 45 min": "超声波导入维生素面部护理 45分钟",
+  "Face Lifting Massage 45 min": "面部提拉按摩 45分钟",
+  "Face lifting massage": "面部提拉按摩",
+  "Gua Sha Facial 45 min": "面部刮痧 45分钟",
+  "Gua sha facial": "面部刮痧",
+  "Foot Massage 30 min": "足部按摩 30分钟",
+  "A wash with a nano mist spa that helps the treatment soak deep into the hair, then a blow-dry.": "洗发并做纳米喷雾护理，让护理深入发芯，再吹干。",
+  "An ear spa with a relaxing massage around the ears, head and neck.": "耳部护理，并放松按摩耳周、头部和颈部。",
+  "Head massage plus neck and shoulder release. Eases headaches and stiffness.": "头部按摩加颈肩放松。缓解头痛与僵硬。",
+  "Deep work on the neck, shoulders, back and arms that get tight from desk work.": "深层放松久坐办公而紧绷的颈、肩、背和手臂。",
+  "A lifting face massage that boosts circulation for a fresher look.": "面部提拉按摩，促进循环，气色更好。",
+  "A gua sha facial that eases puffiness and tension for a fresher look.": "面部刮痧，消除浮肿与紧绷，气色更好。",
+  "A 30-minute foot massage.": "30分钟足部按摩。",
   "EXPRESS": "快速洗吹",
   "Express สระไดร์ Dyson": "快速洗发 + Dyson 吹干",
   "Warm Thai herbal compress on the head, neck and shoulders. Eases tight muscles.": "在头、颈、肩敷上温热泰式草药球。舒缓紧绷肌肉。",
@@ -1363,7 +1384,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
     return '';
   }
   /* the same treatment in several lengths (or with a choice of second part) is one card / one choice */
-  function onSale() { return S.cfg.programs.filter(function (p) { return !p.hidden && p.where !== 'shop' && !isFlex(p); }); }   /* where: 'shop' = front counter only, 'line' = LINE only */
+  function onSale() { return S.cfg.programs.filter(function (p) { return !p.hidden && p.where !== 'shop' && p.where !== 'ticket' && !isFlex(p); }); }   /* where: 'shop' = front counter only, 'line' = LINE only */
   function vl(p) { return p.vlabel ? (S.lang !== 'th' ? zh(p.vlabel.en) : p.vlabel.th) : nm(p); }
   function gnm(p) { return p.group ? (S.lang !== 'th' ? zh(p.group.en) : p.group.th) : nm(p); }
   function bundles(list) { var out = [], at = {}; list.forEach(function (p) { var k = p.group ? 'g:' + p.group.th : p.id; if (at[k] === undefined) { at[k] = out.length; out.push([]); } out[at[k]].push(p); }); return out; }
@@ -1405,10 +1426,11 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
     promos.forEach(function (pp) {
       h += '<div class="sec"><h3>' + esc(nm(pp)) + '</h3><div class="grid3">' + pp.deals.map(function (d) {
         var on = pp.id === u.prog && String(d.n) === String(u.pack);
-        return '<button class="opt" data-promo="' + pp.id + ':' + d.n + '" aria-pressed="' + on + '"><span class="t">' + dname(d) + '</span><span class="s price">' + baht(d.price) + '</span><span class="s">' + cnt(d.n) + ' · ' + (S.lang === 'th' ? 'ตกครั้งละ ' : S.lang === 'zh' ? '每次 ' : '') + baht(Math.round(d.price / d.n)) + (S.lang === 'en' ? ' each' : '') + '</span></button>';
+        return '<button class="opt" data-promo="' + pp.id + ':' + d.n + '" aria-pressed="' + on + '"><span class="t">' + dname(d) + '</span><span class="s price">' + (d.was ? '<s style="opacity:.55;font-weight:400">' + baht(d.was) + '</s> ' : '') + baht(d.price) + '</span><span class="s">' + cnt(d.n) + ' · ' + (S.lang === 'th' ? 'ตกครั้งละ ' : S.lang === 'zh' ? '每次 ' : '') + baht(Math.round(d.price / d.n)) + (S.lang === 'en' ? ' each' : '') + '</span>' +
+          (d.days ? '<span class="s">' + (d.days % 365 === 0 ? (S.lang === 'th' ? 'อายุ ' + (d.days / 365 * 12) + ' เดือน' : S.lang === 'zh' ? '有效期 ' + (d.days / 365 * 12) + ' 个月' : 'Valid ' + (d.days / 365 * 12) + ' months') : (S.lang === 'th' ? 'อายุ ' + d.days + ' วัน' : S.lang === 'zh' ? '有效期 ' + d.days + ' 天' : 'Valid ' + d.days + ' days')) + '</span>' : '') + '</button>';
       }).join('') + '</div><p class="hint" style="margin-top:10px"><b>' + t('สามารถเลือกทำได้เลย', 'Use each ticket for any of these') + '</b></p><ul class="hint" style="margin:4px 0 0 18px;padding:0">' +
         pp.uses.map(function (id) { var x = prog(id); return x ? '<li>' + esc(nm(x)) + '</li>' : ''; }).join('') + '</ul>' +
-        '<p class="hint">' + t('ตั๋วไม่มีวันหมดอายุ แชร์ให้แฟนหรือเพื่อนใช้ได้ ไม่รับคืนเงิน', 'Tickets never expire and can be shared with a partner or friend. No refunds.') + '</p></div>';
+        '<p class="hint">' + (pp.deals.some(function (d) { return d.days; }) ? t('ใช้ได้ภายในอายุคอร์สนับจากวันที่ซื้อ แชร์ให้แฟนหรือเพื่อนใช้ได้ ไม่รับคืนเงิน', 'Use within the course period from the day you buy. Can be shared with a partner or friend. No refunds.') : t('ตั๋วไม่มีวันหมดอายุ แชร์ให้แฟนหรือเพื่อนใช้ได้ ไม่รับคืนเงิน', 'Tickets never expire and can be shared with a partner or friend. No refunds.')) + '</p></div>';
     });
     h += '<div class="sec"><button class="opt" data-giftbuy aria-pressed="' + !!u.gift + '"><span class="t">🎁 ' + t('ซื้อเป็นของขวัญให้คนอื่น', 'Buy as a gift for someone') + '</span><span class="s">' +
       t('จ่ายแล้วได้โค้ดของขวัญ ส่งให้เพื่อนเอาไปยื่นที่หน้าร้าน ไม่หมดอายุ (ตั๋วไม่เข้าบัญชีคุณ)', 'You get a gift code to send. Your friend shows it at the shop. Never expires (the tickets do not go to your account).') + '</span></button></div>';
