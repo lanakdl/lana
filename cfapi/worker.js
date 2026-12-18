@@ -3245,6 +3245,7 @@ export class Shop {
     await this.after(job, st);
     if (job.push.length) await this.linePush(job.push, st);
     if (LN_CHAT_ALERT_AT.indexOf(now.min) >= 0) await this.chatAlert(st).catch(function () {});
+    if (now.min % 60 === 25) await this.inboxWarn(st).catch(function () {});   /* hourly, after the Inbox's own WhatsApp check at :17 */
     this.flush(job.dirty);
     return out;
   }
@@ -3255,6 +3256,24 @@ export class Shop {
     if (v === null) { var me = st.staff().filter(function (s) { return String(s.id).toUpperCase() === LN_CHAT_ALERT_STAFF; })[0]; return me && me.lineUserId ? [me.lineUserId] : []; }
     try { list = v.charAt(0) === '[' ? JSON.parse(v) : (v ? [v] : []); } catch (e) { list = []; }
     return list.filter(function (u, i) { return /^U[0-9a-f]{32}$/.test(u) && list.indexOf(u) === i; }).slice(0, 20);
+  }
+  /* the Inbox's warnings to the owners' LINE, each only once: WhatsApp stopped sending its messages here (problem
+     not fixed by itself), WhatsApp had dropped and was re-connected, or a message arrived hours after it was sent */
+  async inboxWarn(st) {
+    var token = this.secrets.LINE_STAFF_TOKEN; if (!token) return;
+    var to = this.chatAlertList(st); if (!to.length) return;
+    var c = await (await fetch(LN_INBOX + '/count')).json(), w = c && c.warn; if (!w) return;
+    var row = this.q("SELECT v FROM kv WHERE k = 'inboxWarnSeen'")[0], seen = {}; try { seen = JSON.parse(row ? row.v : '{}') || {}; } catch (e) {}
+    var msgs = [], day = new Date().toISOString().slice(0, 10);
+    var what = { token: 'รหัสเชื่อมต่อ WhatsApp หมดอายุหรือถูกยกเลิก', subscribe: 'WhatsApp ไม่ยอมส่งข้อความเข้าระบบ', phone_disconnected: 'เบอร์ WhatsApp หลุดการเชื่อมต่อ', net: 'เช็ก WhatsApp ไม่ได้' };
+    if (w.wa && seen.wa !== w.wa + day) { msgs.push('⚠️ Lana Inbox: ' + (what[w.wa] || ('WhatsApp มีปัญหา (' + w.wa + ')')) + '\nข้อความ WhatsApp ใหม่อาจไม่เข้า Inbox ช่วยเช็กด่วน'); seen.wa = w.wa + day; }
+    if (!w.wa) seen.wa = '';
+    if (w.waFixed && seen.waFixed !== w.waFixed) { msgs.push('🔧 Lana Inbox: WhatsApp หลุดการเชื่อมต่อ ระบบต่อกลับให้แล้ว\nข้อความช่วงที่หลุดอาจมาช้า ช่วยเปิด Inbox ดูด้วยค่ะ'); seen.waFixed = w.waFixed; }
+    if (w.late && seen.late !== w.late.at) { var hrs = Math.round(w.late.min / 60); msgs.push('⏰ Lana Inbox: มีข้อความ ' + ({ wa: 'WhatsApp', fb: 'Facebook', ig: 'Instagram', line: 'LINE' }[w.late.ch] || '') + ' มาถึงช้า ' + (hrs >= 24 ? Math.round(hrs / 24) + ' วัน' : hrs + ' ชม.') + ' (ช้าจากฝั่งแอปนั้น)\nช่วยเปิด Inbox ตอบด่วน' + (w.late.ch === 'wa' && hrs >= 24 ? ' (เกิน 24 ชม. WhatsApp ไม่ให้ตอบแบบปกติ)' : '')); seen.late = w.late.at; }
+    this.sql.exec('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)', 'inboxWarnSeen', JSON.stringify(seen));
+    if (!msgs.length) return;
+    var r = await fetch('https://api.line.me/v2/bot/message/multicast', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ to: to, messages: msgs.slice(0, 5).map(function (t) { return { type: 'text', text: t }; }) }) });
+    st.log('', '', r.status === 200 ? 'inbox_warn' : 'inbox_warn_failed', msgs.length + '');
   }
   /* the owners' LINE (lanastaff OA): "N customer chats wait unread" — only when there are any */
   async chatAlert(st) {
