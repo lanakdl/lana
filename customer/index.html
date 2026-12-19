@@ -392,6 +392,8 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
   /* ---------- helpers ---------- */
   /* Chinese: the English text is looked up in ZH (i18n/zh.json); anything missing stays English */
   var ZH = {
+  "Who recommended this course? (optional)": "谁推荐了这个课程？（可选）",
+  "— Nobody / my own choice —": "— 没有 / 自己选的 —",
   "Office Syndrome Massage": "办公室综合症按摩",
   "Office Syndrome Massage 120 min": "办公室综合症按摩 120分钟",
   "Thai balm massage": "泰式药膏按摩",
@@ -1439,6 +1441,9 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
         pp.uses.map(function (id) { var x = prog(id); return x ? '<li>' + esc(nm(x)) + '</li>' : ''; }).join('') + '</ul>' +
         '<p class="hint">' + (pp.deals.some(function (d) { return d.days; }) ? t('ใช้ได้ภายในอายุคอร์สนับจากวันที่ซื้อ แชร์ให้แฟนหรือเพื่อนใช้ได้ ไม่รับคืนเงิน', 'Use within the course period from the day you buy. Can be shared with a partner or friend. No refunds.') : t('ตั๋วไม่มีวันหมดอายุ แชร์ให้แฟนหรือเพื่อนใช้ได้ ไม่รับคืนเงิน', 'Tickets never expire and can be shared with a partner or friend. No refunds.')) + '</p></div>';
     });
+    var sellers = S.cfg.sellers || [];   /* the staff member who recommended this course (they get a share) */
+    if (sellers.length && !u.gift) h += '<div class="sec"><label class="f" for="bu-seller">' + t('ใครแนะนำคอร์สนี้ (ถ้ามี)', 'Who recommended this course? (optional)') + '<select id="bu-seller"><option value="">' + t('— ไม่มี / ซื้อเอง —', '— Nobody / my own choice —') + '</option>' +
+      sellers.map(function (x) { return '<option value="' + esc(x.id) + '"' + (u.seller === x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></label></div>';
     h += '<div class="sec"><button class="opt" data-giftbuy aria-pressed="' + !!u.gift + '"><span class="t">🎁 ' + t('ซื้อเป็นของขวัญให้คนอื่น', 'Buy as a gift for someone') + '</span><span class="s">' +
       t('จ่ายแล้วได้โค้ดของขวัญ ส่งให้เพื่อนเอาไปยื่นที่หน้าร้าน ไม่หมดอายุ (ตั๋วไม่เข้าบัญชีคุณ)', 'You get a gift code to send. Your friend shows it at the shop. Never expires (the tickets do not go to your account).') + '</span></button></div>';
     return { title: t('ซื้อและจอง', 'Buy & Book'), body: h,
@@ -1820,7 +1825,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
   function buyGo() {
     var u = S.ui; if (!needMember('buy', { prog: u.prog, pack: u.pack })) return;
     var p = prog(u.prog);
-    run(api('buy', { prog: u.prog, pack: u.pack, gift: !!u.gift && u.pack !== 'pass', returnUrl: returnUrl() })).then(function (r) { goPay(r, nm(p) + (u.pack === 'pass' ? ' · ' + t('บุฟเฟ่ต์ 30 วัน', '30-day buffet') : ' × ' + (({ '1': 1, '3': 3, '5': 5, '11': 11 })[u.pack] || u.pack))); render(); }).catch(function () {});
+    run(api('buy', { prog: u.prog, pack: u.pack, gift: !!u.gift && u.pack !== 'pass', seller: !u.gift && u.seller || '', returnUrl: returnUrl() })).then(function (r) { goPay(r, nm(p) + (u.pack === 'pass' ? ' · ' + t('บุฟเฟ่ต์ 30 วัน', '30-day buffet') : ' × ' + (({ '1': 1, '3': 3, '5': 5, '11': 11 })[u.pack] || u.pack))); render(); }).catch(function () {});
   }
   function signupGo() {
     var u = S.ui; u.name = $('su-name').value.trim(); u.phone = $('su-phone').value.trim(); u.email = $('su-email').value.trim(); u.consent = $('su-consent').checked; u.privacy = $('su-privacy').checked; u.bm = $('su-bm').value;
@@ -1926,6 +1931,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
       if (!el.checked) pe.addons = pe.addons.filter(function (id) { var a = addon(id); return !(a && a.needs === ap[1] && okA(ap[1])); });
       pe.addons.slice().forEach(function (id) { var a = addon(id); if (a && a.needs && okA(a.needs) && pe.addons.indexOf(a.needs) < 0) pe.addons.push(a.needs); });
       u.time = null; render(); }
+    if (el.id === 'bu-seller') { u.seller = el.value; return; }
     if (el.dataset.pn) u.people[+el.dataset.pn].name = el.value;
     if (el.dataset.note) { u.people[+el.dataset.note].note = el.value.trim(); render(); }
     if (el.dataset.health) { u.people[+el.dataset.health].healthOk = el.checked; render(); }
