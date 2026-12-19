@@ -198,7 +198,7 @@ html, body { overflow: hidden; }
       '<label>สาขา<select id="k-br"><option value="NIM"' + (br === 'CBP' ? '' : ' selected') + '>Nimman (NIM)</option><option value="CBP"' + (br === 'CBP' ? ' selected' : '') + '>Chiang Mai Business Park (CBP)</option></select></label>' +
       '<button class="big" data-ksave>บันทึก</button></div></div>';
   }
-  var ERR = { KIOSK_SET: '', CLAIMED: 'เบอร์นี้ใช้สิทธิ์ฟรีของคลินิกนี้ไปแล้ว', PARTNER_ONE: 'ฟรีจากคลินิก จองได้ทีละ 1 คน', NO_TICKET: 'ตั๋วไม่พอ หรือใช้วัน/เวลา/สาขานี้ไม่ได้',  LINE_COUPON: 'ดึงคูปองจาก LINE ไม่ได้ ลองใหม่', NO_LINE: 'ยังไม่ได้เชื่อม LINE', KEY: 'รหัสผ่าน Inbox ไม่ถูกต้อง', BAD_KEY: 'รหัสผ่าน Inbox ไม่ถูกต้อง', NET: 'เชื่อมต่อไม่ได้ ลองใหม่', WINDOW_24H: 'เกิน 24 ชั่วโมงหลังลูกค้าทักล่าสุด Facebook/IG ไม่ให้ส่งแล้ว ต้องรอลูกค้าทักมาใหม่',
+  var ERR = { KIOSK_SET: '', BAD_EMAIL: 'อีเมลไม่ถูกต้อง', CLAIMED: 'เบอร์นี้ใช้สิทธิ์ฟรีของคลินิกนี้ไปแล้ว', PARTNER_ONE: 'ฟรีจากคลินิก จองได้ทีละ 1 คน', NO_TICKET: 'ตั๋วไม่พอ หรือใช้วัน/เวลา/สาขานี้ไม่ได้',  LINE_COUPON: 'ดึงคูปองจาก LINE ไม่ได้ ลองใหม่', NO_LINE: 'ยังไม่ได้เชื่อม LINE', KEY: 'รหัสผ่าน Inbox ไม่ถูกต้อง', BAD_KEY: 'รหัสผ่าน Inbox ไม่ถูกต้อง', NET: 'เชื่อมต่อไม่ได้ ลองใหม่', WINDOW_24H: 'เกิน 24 ชั่วโมงหลังลูกค้าทักล่าสุด Facebook/IG ไม่ให้ส่งแล้ว ต้องรอลูกค้าทักมาใหม่',
     LINE_QUOTA: 'โควตาข้อความ LINE OA เดือนนี้หมดแล้ว ตอบในแอป LINE OA แทน หรืออัปแพ็กเกจ', CHANNEL_OFF: 'ช่องทางนี้ยังไม่ได้เปิดส่ง', KIOSK_KEY: 'ยังไม่ได้ตั้งรหัสแท็บเล็ตในเครื่องนี้ (ตั้งที่หน้ารับงานก่อน)', NO_LANA: 'ยังไม่ได้ตั้งลิงก์ระบบ Lana', IMG_BIG: 'รูปใหญ่เกินไป ลองรูปอื่น', NOT_HERE: 'โปรแกรมนี้ไม่มีที่สาขานี้', BAD_TIME: 'เวลานี้จองไม่ได้แล้ว เลือกใหม่', NEED_NAME: 'ใส่ชื่อลูกค้าก่อน', BAD_PHONE: 'เบอร์โทรไม่ถูกต้อง', SLOT_TAKEN: 'เวลานี้เพิ่งเต็ม เลือกเวลาอื่น', IMG_READ: 'เปิดรูปนี้ไม่ได้ ลองรูปอื่น', BAD_FORM: 'กรอกข้อมูลไม่ครบ' };
   function errT(e) { var k = String(e && e.message || e); return k in ERR ? ERR[k] : (/^META_SEND/.test(k) ? 'Facebook/IG ส่งไม่ได้: ' + k.slice(10) : /^LINE_SEND/.test(k) ? 'LINE ส่งไม่ได้ (' + k.slice(10) + ')' : k); }
 
@@ -397,7 +397,8 @@ html, body { overflow: hidden; }
   function bookOpen() {
     var t = S.threads.filter(function (x) { return x.id === S.cur; })[0] || {};
     var nm = /^[0-9a-z]{4,}$/i.test(t.name || '') ? '' : (t.name || '');
-    S.bk = { branch: bkBranch(), brs: [], date: ymd(new Date()), n: 1, prog: '', time: null, name: nm, phone: '', note: 'จองจากแชท ' + ((CH[t.channel] || [''])[0]), progs: null, times: null, days: 8, who: null, busy: false };
+    var waN = t.channel === 'wa' ? String(t.id || '').replace(/^wa:/, '').replace(/\D/g, '') : '';   /* WhatsApp: their number is known already */
+    S.bk = { branch: bkBranch(), brs: [], date: ymd(new Date()), n: 1, prog: '', time: null, name: nm, phone: waN ? (waN.indexOf('66') === 0 ? '0' + waN.slice(2) : '+' + waN) : '', email: '', noPhone: false, note: 'จองจากแชท ' + ((CH[t.channel] || [''])[0]), progs: null, times: null, days: 8, who: null, busy: false };
     render();
     var k = S.bk;
     (S.cfg ? Promise.resolve(S.cfg) : lana('cust', 'config').then(function (c) { S.cfg = c; return c; })).then(function (c) {
@@ -428,7 +429,7 @@ html, body { overflow: hidden; }
   function bookView() {
     var k = S.bk, days = []; for (var i = 0; i < (k.days || 8); i++) { var d = new Date(); d.setDate(d.getDate() + i); days.push(ymd(d)); }
     var pg = (k.progs || []).filter(function (p) { return p.id === k.prog; })[0];
-    var ready = k.prog && k.time != null && !(pg && pg.partner && !k.useT && !k.partner) && k.name.trim() && k.phone.replace(/\D/g, '').length >= 9 && !k.busy;
+    var ready = k.prog && k.time != null && !(pg && pg.partner && !k.useT && !k.partner) && k.name.trim() && (k.noPhone || k.phone.replace(/\D/g, '').length >= 9) && !k.busy;
     return '<div class="ov" data-ovbg><div class="ovbox" role="dialog" aria-label="ลงจอง"><h2>ลงจองให้ลูกค้า<span class="sp"></span><button data-bkclose aria-label="ปิด">×</button></h2>' +
       (k.brs.length > 1 ? '<div class="lbl">สาขา</div><div class="chips">' + k.brs.map(function (b) { return '<button data-bkb="' + esc(b.id) + '" aria-pressed="' + (k.branch === b.id) + '">' + esc(b.name_th || b.id) + '</button>'; }).join('') + '</div>' : '') +
       '<p class="hint">' + (k.useT ? 'ใช้ตั๋วของลูกค้า' : pg && pg.partner ? 'ทำฟรีจากคลินิก' : 'ลูกค้าจ่ายที่ร้าน') + ' · ร้านได้รับแจ้งในกลุ่ม LINE ของสาขา</p>' +
@@ -439,7 +440,7 @@ html, body { overflow: hidden; }
         '<div class="lbl">วัน</div><div class="chips">' + days.map(function (ds, i) { return '<button data-bkd="' + ds + '" aria-pressed="' + (k.date === ds) + '">' + dayLabel(ds, i) + '</button>'; }).join('') + '</div>' +
         '<div class="lbl">เวลา</div>' + (!k.prog ? '<p class="hint">เลือกโปรแกรมก่อน</p>' : !k.times ? '<p class="hint">กำลังหาเวลาว่าง…</p>' : !k.times.some(function (x) { return x.ok; }) ? '<p class="hint">วันนี้ไม่มีเวลาว่างสำหรับโปรแกรมนี้ ลองวันอื่น</p>' :
           '<div class="chips">' + k.times.map(function (x) { return '<button data-bkt="' + x.m + '" aria-pressed="' + (k.time === x.m) + '"' + (x.ok ? '' : ' disabled') + '>' + hhmm(x.m) + '</button>'; }).join('') + '</div>') +
-        '<label>เบอร์โทร<input id="bk-phone" type="tel" inputmode="tel" value="' + esc(k.phone) + '" placeholder="08x-xxx-xxxx"></label>' + (k.who ? '<span class="who">สมาชิกเดิม: ' + esc(k.who.name) + '</span>' : '') +
+        '<label class="chk" style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="checkbox" id="bk-nophone"' + (k.noPhone ? ' checked' : '') + '> ลูกค้าไม่มีเบอร์ (เช่น นักท่องเที่ยว)</label>' + (k.noPhone ? '<label>อีเมล (ถ้ามี)<input id="bk-email" type="email" inputmode="email" value="' + esc(k.email || '') + '" placeholder="name@email.com"></label><p class="hint">ไม่มีเบอร์: ตอนมาถึง ให้ลูกค้าบอกชื่อที่หน้าร้าน (ถ้ามีอีเมล ใช้อีเมลเช็กอินที่คีออสก์ได้)</p>' : '<label>เบอร์โทร (ไทย หรือ +ต่างประเทศ)<input id="bk-phone" type="tel" inputmode="tel" value="' + esc(k.phone) + '" placeholder="08x-xxx-xxxx หรือ +44…"></label>') + (k.who ? '<span class="who">สมาชิกเดิม: ' + esc(k.who.name) + '</span>' : '') +
         ((k.tix || []).length ? '<div class="lbl">ตั๋วที่มี (กดเพื่อใช้ตั๋ว)</div><div class="chips">' + k.tix.map(function (x) { return '<button data-bktix="' + esc(x.prog) + '" aria-pressed="' + (!!k.useT && k.prog === x.prog) + '">🎟 ' + esc(x.name) + ' · เหลือ ' + x.n + '</button>'; }).join('') + '</div>' +
           (k.useT ? '<p class="hint">ใช้ตั๋ว · ลูกค้าไม่ต้องจ่าย ตั๋วจะถูกตัดตอนเช็กอิน</p>' : '') : '') +
         '<label>ชื่อลูกค้า<input id="bk-name" value="' + esc(k.name) + '" placeholder="ชื่อที่ใช้เรียกที่ร้าน"></label>' +
@@ -450,7 +451,7 @@ html, body { overflow: hidden; }
   function bookGo() {
     var k = S.bk; if (!k || k.busy) return; k.busy = true; render();
     var pg = (k.progs || []).filter(function (p) { return p.id === k.prog; })[0] || {};
-    lana('station', 'sBook', { branch: k.branch, prog: k.prog, n: k.n, date: k.date, time: k.time, name: k.name.trim(), phone: k.phone.replace(/\D/g, ''), note: k.note, useTicket: !!k.useT, partner: pg.partner && !k.useT ? k.partner : '', by: ('แชท ' + (S.by || '')).trim() }).then(function (r) {
+    lana('station', 'sBook', { branch: k.branch, prog: k.prog, n: k.n, date: k.date, time: k.time, name: k.name.trim(), phone: k.noPhone ? '' : (/^\s*\+/.test(k.phone) ? '+' : '') + k.phone.replace(/\D/g, ''), email: k.noPhone ? (k.email || '').trim() : '', noPhone: !!k.noPhone, note: k.note, useTicket: !!k.useT, partner: pg.partner && !k.useT ? k.partner : '', by: ('แชท ' + (S.by || '')).trim() }).then(function (r) {
       var b = r.booking || {}, d = new Date(k.date + 'T00:00:00');
       S.bk = null; render();
       put('จองให้เรียบร้อยแล้วค่ะ ✅\n' + pg.name + (k.n > 1 ? ' · ' + k.n + ' ท่าน' : '') + (k.useT ? ' (ใช้ตั๋ว)' : pg.partner ? ' (ฟรีจากคลินิก)' : '') + '\nวันที่ ' + d.getDate() + '/' + (d.getMonth() + 1) + ' เวลา ' + hhmm(k.time) + ' น.\nชื่อ ' + k.name.trim() + (b.code ? ' · รหัส ' + b.code : '') +
@@ -532,10 +533,11 @@ html, body { overflow: hidden; }
   }
   document.addEventListener('input', function (e) { if (e.target.id === 'q') { S.q = e.target.value; render(); } if (e.target.id === 'txt') grow(e.target);
     if (S.bk && e.target.id === 'bk-name') { S.bk.name = e.target.value; syncGo(); } if (S.bk && e.target.id === 'bk-note') S.bk.note = e.target.value;
+    if (S.bk && e.target.id === 'bk-email') { S.bk.email = e.target.value; return; }
     if (S.bk && e.target.id === 'bk-phone') { S.bk.phone = e.target.value; syncGo(); if (e.target.value.replace(/\D/g, '').length === 10) bookWho(); }
     if (S.rpf && e.target.id === 'rp-t') S.rpf.title = e.target.value; if (S.rpf && e.target.id === 'rp-x') S.rpf.text = e.target.value; });
   function syncGo() { var k = S.bk, b = document.querySelector('[data-bkgo]'), pq = (k.progs || []).filter(function (x) { return x.id === k.prog; })[0]; if (b) b.disabled = !(k.prog && k.time != null && !(pq && pq.partner && !k.useT && !k.partner) && k.name.trim() && k.phone.replace(/\D/g, '').length >= 9 && !k.busy); }
-  document.addEventListener('change', function (e) { if (e.target.id === 'bk-prog') { S.bk.prog = e.target.value; var pp = (S.bk.progs || []).filter(function (x) { return x.id === S.bk.prog; })[0]; S.bk.partner = ''; if (pp && pp.partner) { S.bk.n = 1; var cl = (S.bk.pts || []).filter(function (x) { return x.prog === pp.id; }); if (cl.length === 1) S.bk.partner = cl[0].id; } if (!(S.bk.tix || []).some(function (x) { return x.prog === S.bk.prog; })) S.bk.useT = false; S.bk.time = null; return bookTimes(); } if (e.target.id === 'imgin') { pickImage(e.target.files && e.target.files[0]); e.target.value = ''; } });
+  document.addEventListener('change', function (e) { if (e.target.id === 'bk-nophone') { S.bk.noPhone = e.target.checked; if (S.bk.noPhone) { S.bk.who = null; S.bk.tix = []; S.bk.useT = false; } render(); return; } if (e.target.id === 'bk-prog') { S.bk.prog = e.target.value; var pp = (S.bk.progs || []).filter(function (x) { return x.id === S.bk.prog; })[0]; S.bk.partner = ''; if (pp && pp.partner) { S.bk.n = 1; var cl = (S.bk.pts || []).filter(function (x) { return x.prog === pp.id; }); if (cl.length === 1) S.bk.partner = cl[0].id; } if (!(S.bk.tix || []).some(function (x) { return x.prog === S.bk.prog; })) S.bk.useT = false; S.bk.time = null; return bookTimes(); } if (e.target.id === 'imgin') { pickImage(e.target.files && e.target.files[0]); e.target.value = ''; } });
   document.addEventListener('paste', function (e) {
     if (!S.cur || !e.clipboardData) return;
     var it = [].slice.call(e.clipboardData.items || []).filter(function (x) { return x.kind === 'file' && /^image\//.test(x.type); })[0];
