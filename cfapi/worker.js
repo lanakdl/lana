@@ -480,15 +480,16 @@ function lnPay(bk, staff) {
     var prog = lnFind(LANA.PROGRAMS, pe.prog); if (!prog) return;
     var hair = lnFind(LANA.HAIR, pe.hair) || LANA.HAIR[0], style = lnFind(LANA.STYLES, pe.style) || LANA.STYLES[0];
     var extras = lnExtras(pe);
-    var R = lnRateAt(prog, bk, pe), two = R.massage && R.wash;
+    var R = lnRateAt(prog, bk, pe), two = R.massage && R.wash, cut = +pe.cut > 0 && +pe.cut < 1 ? +pe.cut : 1;
+    if (cut < 1) R = Object.assign({}, R, { massage: R.massage * cut, wash: R.wash * cut });   /* course sold by a staff member: they got their share at the sale */
     if (pe.partner) {   /* free ticket from a partner clinic: a flat fee for bringing the guest in, + pay for anything they paid extra */
       add('ตั๋วฟรีพาร์ทเนอร์ (เหมา) · ' + prog.name_th, R.partner);
       if (extras.pay) add('ของเพิ่ม: ' + extras.label, extras.pay);
       return;
     }
     if (lnShareFor(staff, bk)) {
-      var sale = lnPriceAt(prog, bk, pe) + (lnTrue(prog.hairFree) ? 0 : hair.price) + style.price + (pe.addons || []).reduce(function (s, id) { var a = lnFind(LANA.ADDONS, id); return s + (a ? a.price : 0); }, 0);
-      add('10% ' + prog.name_th, sale * LANA.FT_SHARE);
+      var sale = lnPriceAt(prog, bk, pe) * cut + (lnTrue(prog.hairFree) ? 0 : hair.price) + style.price + (pe.addons || []).reduce(function (s, id) { var a = lnFind(LANA.ADDONS, id); return s + (a ? a.price : 0); }, 0);
+      add((cut < 1 ? '10% (คอร์สมีคนขาย: ตัวบริการครึ่งเดียว) ' : '10% ') + prog.name_th, sale * LANA.FT_SHARE);
     } else {
       add(prog.name_th + (two ? ' · ส่วนนวด' : ''), R.massage);
       add(prog.name_th + (two ? ' · ส่วนผม' : '') + ' (' + Math.round(LANA.HAIR_SHARE * 100) + '%)', R.wash);
@@ -527,7 +528,8 @@ function lnPayShare(bk, staff) {
     var rowOfRes = function (res) { return mine.filter(function (r) { return kindOf(r) === res; })[0] || mine[0]; };
     var hair = lnFind(LANA.HAIR, pe.hair) || LANA.HAIR[0], style = lnFind(LANA.STYLES, pe.style) || LANA.STYLES[0];
     var dryR = mine.filter(function (r) { return kindOf(r) === 'dry'; })[0], firstR = mine.filter(function (r) { return kindOf(r) !== 'dry'; })[0] || mine[0];
-    var exDry = lnExtras(pe, 'dry'), R = lnRateAt(prog, bk, pe), two = R.massage && R.wash;
+    var exDry = lnExtras(pe, 'dry'), R = lnRateAt(prog, bk, pe), two = R.massage && R.wash, cut = +pe.cut > 0 && +pe.cut < 1 ? +pe.cut : 1;
+    if (cut < 1) R = Object.assign({}, R, { massage: R.massage * cut, wash: R.wash * cut });
     var massR = mine.filter(function (r) { return kindOf(r) === 'thai' || kindOf(r) === 'chair' || kindOf(r) === 'oil'; })[0] || firstR, washR = mine.filter(function (r) { return kindOf(r) === 'wash'; })[0] || firstR;
     var myAddons = (pe.addons || []).filter(function (id) { var x = lnFind(LANA.ADDONS, id); return x && +x.price && owner(x.seat === 'first' ? mine[0] : rowOfRes(String(x.seat || '').replace('+', ''))) === staff.id; });
     var addAmt = myAddons.reduce(function (t, id) { return t + lnXPay('addon', lnFind(LANA.ADDONS, id)); }, 0);
@@ -552,7 +554,7 @@ function lnPayShare(bk, staff) {
       shareExtras();
     } else if (lnShareFor(staff, bk)) {
       var all = 0, me = 0; mine.forEach(function (r) { var m = Math.max(0, r.end - r.start); all += m; if (owner(r) === staff.id) me += m; });
-      var sale = lnPriceAt(prog, bk, pe) + (lnTrue(prog.hairFree) ? 0 : hair.price) + style.price + (pe.addons || []).reduce(function (t, id) { var x = lnFind(LANA.ADDONS, id); return t + (x ? x.price : 0); }, 0);
+      var sale = lnPriceAt(prog, bk, pe) * cut + (lnTrue(prog.hairFree) ? 0 : hair.price) + style.price + (pe.addons || []).reduce(function (t, id) { var x = lnFind(LANA.ADDONS, id); return t + (x ? x.price : 0); }, 0);
       if (all && me) add('10% ' + prog.name_th + ' (ทำ ' + me + ' จาก ' + all + ' นาที)', sale * LANA.FT_SHARE * me / all);
     } else {
       if (R.massage && owner(massR) === staff.id) add(prog.name_th + (two ? ' · ส่วนนวด' : ''), R.massage);
@@ -604,6 +606,21 @@ function lnUses(p) { return String((p && p.uses) || '').split(/[|,]/).map(functi
 function lnDeals(p) { return String((p && p.deals) || '').split('|').map(function (x) { var a = x.split(':'); return { n: +a[0], price: +a[1], label: String(a[2] || '').trim(), days: +a[3] || 0, was: +a[4] || 0 }; }).filter(function (d) { return d.n > 0 && d.price > 0; }); }
 function lnFits(k, progId) { if (!k) return false; if (k.prog === progId) return true; return lnUses(lnFind(LANA.PROGRAMS, k.prog)).indexOf(String(progId).toUpperCase()) >= 0; }
 function lnIsFlex(p) { return lnUses(p).length > 0; }
+/* who sold a course: 5% to the seller when it is paid, and each visit from it pays the therapist half (5% instead of 10%) */
+LANA.SELL_SHARE = 0.05;
+function lnSellerOK(store, id) { var s = id ? lnFind(store.staff(), String(id)) : null; return s && String(s.active).toUpperCase() !== 'FALSE' ? s : null; }
+function lnCourseTix(o, now) {   /* extra fields for the tickets of a course order: its age, the value of one visit, and the half pay when it had a seller */
+  var p = lnFind(LANA.PROGRAMS, o.prog), dl = lnDeals(p).filter(function (d) { return d.n === +o.count; })[0], x = {};
+  if (dl && dl.days) x.expires = lnAddDays(String(o.paidAt || o.createdAt || cStamp(now)).slice(0, 10), dl.days - 1);
+  if (lnIsFlex(p) && +o.count) x.value = Math.round(+(o.listAmount || o.amount) / +o.count * 100) / 100;
+  if (o.seller) x.cut = 0.5;
+  return x;
+}
+function lnSales(store, from, to) {   /* seller commissions: one line per paid course that names a seller */
+  return store.orders().filter(function (o) { var d = String(o.paidAt || '').slice(0, 10); return o.status === 'paid' && o.seller && d && d >= from && d <= to; }).map(function (o) {
+    var p = lnFind(LANA.PROGRAMS, o.prog) || {}; return { date: String(o.paidAt).slice(0, 10), sid: o.seller, amount: Math.round(+(o.listAmount || o.amount) * LANA.SELL_SHARE * 100) / 100, what: 'ค่าคอมขายคอร์ส 5% · ' + (p.name_th || o.prog) + ' ' + o.count + ' ครั้ง', orderId: o.id };
+  });
+}
 function lnPack(p, n) {
   var dl = lnDeals(p).filter(function (d) { return d.n === n; })[0]; if (dl) return dl.price;
   if (lnIsFlex(p)) return 0;   /* promo tickets are sold only as their deals */
@@ -933,6 +950,7 @@ function apiPayReport(me, store, now) {
     out.push({ date: b.date, q: b.q || b.code, prog: (lnFind(LANA.PROGRAMS, b.people[0].prog) || {}).name_th, lines: p.lines, total: p.total, held: held, status: b.status });
     if (!held) { days[b.date] = (days[b.date] || 0) + p.total; fees[b.date] = (fees[b.date] || 0) + p.total - (p.tip || 0); }
   });
+  lnSales(store, '0000', '9999').forEach(function (x) { if (x.sid !== me.id) return; out.push({ date: x.date, q: '', prog: x.what, lines: [{ label: x.what, amount: x.amount }], total: x.amount, held: false, status: 'done' }); days[x.date] = (days[x.date] || 0) + x.amount; });
   store.shifts().forEach(function (r) { if (r.staffId === me.id && !(r.date in fees)) { fees[r.date] = 0; days[r.date] = days[r.date] || 0; } });
   if (me.type === 'HR') store.shifts().forEach(function (r) { if (r.staffId !== me.id) return; var w = lnWage(me, r, now), m = lnWageMin(r, now); if (!w) return; days[r.date] = (days[r.date] || 0) + w; out.push({ date: r.date, q: '', prog: 'ค่าแรงรายชั่วโมง', lines: [{ label: Math.floor(m / 60) + ' ชม. ' + (m % 60) + ' นาที × ' + (+me.hourly || 50) + ' บาท/ชม.', amount: w }], total: w, held: false, status: 'done' }); });
   /* past days: top-up is final; today: shown as "so far" */
@@ -1088,7 +1106,12 @@ function lnReports(store) {
   store.shifts().forEach(function (r) { var s = lnFind(staff, r.staffId), k = r.date + '|' + r.staffId; if (!s || s.type === 'FT') return;
     if (!pay[k]) pay[k] = { date: r.date, branch: s.branch, staffId: s.id, name: s.name, type: s.type === 'HR' ? 'รายชั่วโมง' : 'พาร์ทไทม์', jobs: 0, fee: 0, tips: 0, held: 0, early: 0, waiting: 0 };
     var w = lnWage(s, r); if (w) { pay[k].wage = (pay[k].wage || 0) + w; pay[k].fee += w; D(r.date, s.branch).payroll += w; } });
-  Object.keys(pay).forEach(function (k) { var P = pay[k], s = lnFind(staff, P.staffId), tu = lnTopUp(store, s, P.date, P.fee);
+  lnSales(store, '0000', '9999').forEach(function (x) {   /* 5% to the staff member who sold a course */
+    var s = lnFind(staff, x.sid); if (!s) return; var k = x.date + '|' + s.id;
+    var P = pay[k] = pay[k] || { date: x.date, branch: s.branch, staffId: s.id, name: s.name, type: s.type === 'FT' ? 'ประจำ' : s.type === 'HR' ? 'รายชั่วโมง' : 'พาร์ทไทม์', jobs: 0, fee: 0, tips: 0, held: 0, early: 0, waiting: 0 };
+    P.sell = (P.sell || 0) + x.amount; P.fee += x.amount; D(x.date, s.branch).payroll += x.amount;
+  });
+  Object.keys(pay).forEach(function (k) { var P = pay[k], s = lnFind(staff, P.staffId), tu = lnTopUp(store, s, P.date, P.fee - (P.sell || 0));
     P.topup = tu; if (tu) { P.fee += tu; D(P.date, P.branch).payroll += tu; } });
   var dl = Object.keys(days).map(function (k) { return days[k]; }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : a.branch < b.branch ? -1 : 1; });
   var pl = Object.keys(pay).map(function (k) { return pay[k]; }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : a.name < b.name ? -1 : 1; });
@@ -1242,9 +1265,15 @@ function ownerApi(req, store, now) {
           name: s.name, sid: s.id, fee: fee, tip: tip, held: held, waiting: b.status === 'finished', early: !!b.earlyByStaff, lines: p.lines });
       });
     });
+    lnSales(store, from, to).forEach(function (x) {   /* 5% to the staff member who sold a course */
+      var s = lnFind(staff, x.sid); if (!s || !inBr(s.branch)) return;
+      var P = people[s.id] = people[s.id] || { id: s.id, name: s.name, type: s.type === 'FT' ? 'ประจำ' : s.type === 'HR' ? 'รายชั่วโมง' : 'พาร์ทไทม์', jobs: 0, fee: 0, tips: 0, held: 0 };
+      P.fee += x.amount; P.sell = (P.sell || 0) + x.amount;
+      list.push({ date: x.date, time: '', q: '', what: x.what, steps: '', shared: 1, name: s.name, sid: s.id, fee: x.amount, tip: 0, held: false, waiting: false, early: false, lines: [{ label: x.what, amount: x.amount }], sale: true });
+    });
     /* daily guarantee top-ups (days already over) */
     var dayFee = {};
-    list.forEach(function (x) { if (!x.held) { var k = x.date + '|' + x.sid; dayFee[k] = (dayFee[k] || 0) + x.fee; } });
+    list.forEach(function (x) { if (!x.held && !x.sale) { var k = x.date + '|' + x.sid; dayFee[k] = (dayFee[k] || 0) + x.fee; } });
     store.shifts().forEach(function (r) {
       var s = lnFind(staff, r.staffId); if (!s || lnIsShare(s) || !inBr(s.branch) || r.date < from || r.date > to || r.date >= now.date) return;
       var k = r.date + '|' + s.id; if (dayFee[k] === -1) return;
@@ -1501,7 +1530,7 @@ function stationApi(req, store, now) {
         x.chain = chs[i]; x.alloc = al[i];
         var nb = { id: lnId(8), code: 'LN' + lnId(5), q: '', branch: br.id, date: req.date, status: 'booked', people: [x], ext: 0, due: [], live: [], memberId: mem.id, tix: [], vouchers: [], paid: 0,
           src: 'phone', payAtShop: true, phone: ph, email: mem.email || '', group: group, bookedBy: String(req.by || 'หน้าร้าน').slice(0, 30) };
-        if (useT) { var tk = useT[i]; tk.status = 'booked'; tk.bookingId = nb.id; store.saveTicket(tk); nb.tix = [tk.id]; if (tk.src === 'partner') x.partner = true; if (+tk.value) x.value = +tk.value; }
+        if (useT) { var tk = useT[i]; tk.status = 'booked'; tk.bookingId = nb.id; store.saveTicket(tk); nb.tix = [tk.id]; if (tk.src === 'partner') x.partner = true; if (+tk.value) x.value = +tk.value; if (+tk.cut) x.cut = +tk.cut; }
         if (ptClaim && !i) { nb.partner = bPt.id; ptClaim.bookingId = nb.id; ptClaim.ticketId = useT[0].id; ptClaim.status = 'issued'; store.saveClaim(ptClaim); }
         store.saveBooking(nb); store.log('', nb.id, 'book_phone', br.id + ' ' + nb.date + ' ' + lnHM(m) + ' ' + pg.id + (n > 1 ? ' ' + (i + 1) + '/' + n : ''));
         return nb;
@@ -1982,6 +2011,7 @@ function cConfig(store) {
   var brs = store.branches();
   return {
     open: LANA.OPEN, close: LANA.CLOSE, noShow: LANA.NOSHOW_MIN, extPrice: LANA.EXT_PRICE, extMin: LANA.EXT_MIN, lead: LN_C.LEAD, days: LN_C.DAYS, step: LN_C.STEP,
+    sellers: (store.staff ? store.staff() : []).filter(function (x) { return String(x.active).toUpperCase() !== 'FALSE' && x.name; }).map(function (x) { return { id: x.id, name: x.name, branch: x.branch }; }),   /* who can be named as the seller of a value pack */
     branches: brs.map(function (b) { return { id: b.id, name_th: b.name_th, name_en: b.name_en, active: lnTrue(b.active), soon: String(b.active).toUpperCase() === 'SOON', addr: b.addr || '', map: b.map || '', res: { wash: +b.wash || 0, dry: +b.dry || 0, thai: +b.thai || 0, chair: +b.chair || 0, oil: +b.oil || 0 } }; }).filter(function (b) { return b.active || b.soon; }),
     /* programs no longer sold stay in the list (hidden) so tickets already bought still show and can be used */
     programs: LANA.PROGRAMS.map(function (p) {
@@ -2274,7 +2304,7 @@ function cBook(me, req, store, now) {
   if (!people.length) throw new Error('BAD_FORM');
   if (lnTrue(prog.hair) && people.some(function (pe) { return !pe.hair; })) throw new Error('NEED_HAIR');
   var tix = cPickTickets(store, me.id, prog.id, people.length, req.date, m, br && br.id); if (!tix) throw new Error('NO_TICKET');
-  tix.forEach(function (k, i) { if (+k.value && people[i]) people[i].value = +k.value; });
+  tix.forEach(function (k, i) { if (+k.value && people[i]) people[i].value = +k.value; if (+k.cut && people[i]) people[i].cut = +k.cut; });
   var chains = people.map(function (pe) { return lnChain(prog, pe); }), al = lnAllocate(br, req.date, m, chains, cRows(store, req.date, null));
   if (!al) throw new Error('SLOT_TAKEN');
   var tier = cTier(store, me, now), tf = tier ? tier.free : [], tn = tier ? tier.name_en : '';
@@ -2468,7 +2498,8 @@ function cBuy(me, req, store, now) {
     var po = cNewOrder(store, now, { memberId: me.id, kind: 'buy', amount: amount, prog: p.id, count: 1, pass: 30, items: [{ th: p.name_th + ' บุฟเฟ่ต์ 30 วัน', en: p.name_en + ' 30-day buffet', amount: amount }], label: p.name_en + ' buffet' }, req.returnUrl);
     return { orderId: po.id, url: po.beamUrl, amount: amount };
   }
-  var o = cNewOrder(store, now, { memberId: me.id, kind: 'buy', amount: amount, prog: p.id, count: n, items: [{ th: p.name_th + ' × ' + n, en: p.name_en + ' × ' + n, amount: amount }], label: p.name_en + ' × ' + n + (atBr ? ' @' + atBr : ''), gift: gift ? 'TRUE' : '', at: atBr }, req.returnUrl);
+  var sl = lnIsFlex(p) && !gift ? lnSellerOK(store, req.seller) : null;   /* who recommended the course (value pack only) */
+  var o = cNewOrder(store, now, { memberId: me.id, kind: 'buy', amount: amount, seller: sl ? sl.id : '', prog: p.id, count: n, items: [{ th: p.name_th + ' × ' + n, en: p.name_en + ' × ' + n, amount: amount }], label: p.name_en + ' × ' + n + (atBr ? ' @' + atBr : ''), gift: gift ? 'TRUE' : '', at: atBr }, req.returnUrl);
   return { orderId: o.id, url: o.beamUrl, amount: amount };
 }
 /* ----- gifts: a course bought as a present, or tickets a member gives away. The tickets wait under a gift code
@@ -2598,8 +2629,8 @@ function cFulfil(store, o, now) {
     store.saveTicket({ id: 'P' + lnId(8), memberId: o.memberId, prog: o.prog, status: 'pass', src: 'pass', rule: '', expires: lnAddDays(now.date, +o.pass - 1), orderId: o.id, bookingId: '', createdAt: cStamp(now), usedAt: '' });
     cPassMint(store, now);
   } else if (o.kind === 'buy') {
-    var oDeal = lnDeals(lnFind(LANA.PROGRAMS, o.prog)).filter(function (d) { return d.n === +o.count; })[0], oExp = oDeal && oDeal.days ? lnAddDays(now.date, oDeal.days - 1) : '';   /* a course with an age: good until then */
-    for (var i = 0; i < +o.count; i++) store.saveTicket({ id: 'T' + lnId(8), memberId: o.memberId, prog: o.prog, status: 'active', src: +o.count === 1 ? 'single' : 'course', rule: '', expires: oExp, orderId: o.id, bookingId: '', createdAt: cStamp(now), usedAt: '', at: o.at || '', value: o.at ? +o.amount : lnIsFlex(lnFind(LANA.PROGRAMS, o.prog)) ? Math.round(+o.amount / +o.count * 100) / 100 : '' });
+    var cx = lnCourseTix(o, now);
+    for (var i = 0; i < +o.count; i++) store.saveTicket(Object.assign({ id: 'T' + lnId(8), memberId: o.memberId, prog: o.prog, status: 'active', src: +o.count === 1 ? 'single' : 'course', rule: '', expires: '', orderId: o.id, bookingId: '', createdAt: cStamp(now), usedAt: '', at: o.at || '', value: o.at ? +o.amount : '' }, cx));
     if (lnTrue(o.gift)) cGiftWrap(store, now, store.tickets().filter(function (k) { return k.orderId === o.id && k.status === 'active'; }), o.memberId);
   } else if (o.kind === 'upcourse') {
     for (var j = 0; j < +o.count; j++) store.saveTicket({ id: 'T' + lnId(8), memberId: o.memberId, prog: o.prog, status: 'active', src: 'course', rule: '', expires: '', orderId: o.id, bookingId: '', createdAt: cStamp(now), usedAt: '' });
@@ -2622,7 +2653,8 @@ function cFulfil(store, o, now) {
         (b.tix || []).forEach(function (id) { var k = lnFind(store.tickets(), id); if (k && k.status === 'void') { k.status = 'booked'; k.bookingId = b.id; store.saveTicket(k); } });
       } else store.log('', b.id, 'PAID_AFTER_HOLD_REFUND_NEEDED', o.id + ' ' + o.amount);
     }
-    for (var w = 1; w < (+o.count || 1); w++) store.saveTicket({ id: 'T' + lnId(8), memberId: o.memberId, prog: o.prog, status: 'active', src: 'course', rule: '', expires: '', orderId: o.id, bookingId: '', createdAt: cStamp(now), usedAt: '' });
+    var wx = lnCourseTix(o, now);
+    for (var w = 1; w < (+o.count || 1); w++) store.saveTicket(Object.assign({ id: 'T' + lnId(8), memberId: o.memberId, prog: o.prog, status: 'active', src: 'course', rule: '', expires: '', orderId: o.id, bookingId: '', createdAt: cStamp(now), usedAt: '' }, wx));
     if (b.status === 'hold') { b.status = 'checkedin'; b.q = cQueue(store, b); b.checkedAt = lnHM(now.min); b.holdUntil = ''; }
     store.saveBooking(b);
   } else if (o.kind === 'shop') {   /* gift shop: the things leave this branch's stock when paid */
@@ -2870,6 +2902,7 @@ function cKioskStart(req, store, now, br, preset) {   /* preset: a ticket made h
     var held = pb ? (pb.tix || []).map(function (id) { return lnFind(store.tickets(), id); }).filter(function (k) { return k && k.status === 'booked' && k.bookingId === pb.id && lnFits(k, prog.id); }) : [];
     tix = held.length ? [held[0]] : cPickTickets(store, member.id, prog.id, 1, now.date, start, br.id); if (!tix) throw new Error('NO_TICKET');
     if (+tix[0].value) pe.value = +tix[0].value;
+    if (+tix[0].cut) pe.cut = +tix[0].cut;
   }
   pe.name = name; pe.chain = chain; pe.alloc = al[0];
   others.forEach(function (x, i) { x.chain = chains[i + 1]; x.alloc = al[i + 1]; if (!String((req.others[i] || {}).name || '').trim()) x.name = name + ' +' + (i + 1); });
@@ -2879,12 +2912,20 @@ function cKioskStart(req, store, now, br, preset) {   /* preset: a ticket made h
     store.saveMember(member);
   }
   /* buying a course at the counter: today's visit uses one, the rest go to the member's wallet (needs a phone or email) */
-  var packN = tix ? 1 : ({ '1': 1, '3': 3, '5': 5, '11': 11 })[String(req.pack || '1')] || 1;
-  if (!tix && (!lnOnSale(prog) || !lnPack(prog, packN))) throw new Error('BAD_FORM');
+  /* value pack bought at the counter: today's treatment is one of its choices, the rest go to the member's wallet */
+  var flex = req.flex ? lnFind(LANA.PROGRAMS, req.flex) : null, fDeal = null, fSeller = null;
+  if (req.flex) {
+    fDeal = !tix && !pb && !others.length && flex && lnIsFlex(flex) && lnOnSale(flex) && lnUses(flex).indexOf(prog.id) >= 0 ? lnDeals(flex).filter(function (d) { return d.n === +req.pack; })[0] : null;
+    if (!fDeal) throw new Error('BAD_FORM');
+    fSeller = lnSellerOK(store, req.seller);
+  }
+  var packN = tix ? 1 : fDeal ? fDeal.n : ({ '1': 1, '3': 3, '5': 5, '11': 11 })[String(req.pack || '1')] || 1;
+  if (!tix && !fDeal && (!lnOnSale(prog) || !lnPack(prog, packN))) throw new Error('BAD_FORM');
   if (packN > 1 && !member) throw new Error('NEED_CONTACT');
   var kTier = member ? cTier(store, member, now) : null;
   var kTf = kTier ? kTier.free : [], kVf = member ? cVoucherFree(store, member, now, prog, pe.addons.filter(function (id) { return kTf.indexOf(id) < 0; })) : { free: [], used: [] };
-  var extras = lnPersonLines(prog, pe, kVf.free, kTf, kTier ? kTier.name_en : ''), total = lnSum(extras) + (tix ? 0 : packN === 1 ? lnPriceFor(prog, br.id) : lnPack(prog, packN));
+  var extras = lnPersonLines(prog, pe, kVf.free, kTf, kTier ? kTier.name_en : ''), total = lnSum(extras) + (tix ? 0 : fDeal ? fDeal.price : packN === 1 ? lnPriceFor(prog, br.id) : lnPack(prog, packN));
+  if (fDeal) { pe.value = Math.round(fDeal.price / fDeal.n * 100) / 100; if (fSeller) pe.cut = 0.5; }
   if (!tix && packN === 1 && lnBrOver(prog, br.id)) pe.value = lnPriceFor(prog, br.id);
   others.forEach(function (x) { var xp = progOf(x), xl = lnPersonLines(xp, x, [], [], ''); extras = extras.concat(xl); total += lnSum(xl) + lnPriceFor(xp, br.id); if (lnBrOver(xp, br.id)) x.value = lnPriceFor(xp, br.id); });
   if (pairDeal) { total += lnPairFor(prog, br.id) - lnPriceFor(prog, br.id) - lnPriceFor(progOf(others[0]), br.id); pe.value = others[0].value = lnPairFor(prog, br.id) / 2; }
@@ -2896,14 +2937,15 @@ function cKioskStart(req, store, now, br, preset) {   /* preset: a ticket made h
   var kt = null;
   if (tix) { tix.forEach(function (k) { k.status = 'booked'; k.bookingId = b.id; store.saveTicket(k); }); b.tix = tix.map(function (k) { return k.id; }); if (tix[0].src === 'partner') pe.partner = true; }
   else {
-    kt = { id: 'T' + lnId(8), memberId: b.memberId, prog: prog.id, status: 'booked', src: packN > 1 ? 'course' : 'kiosk', rule: '', expires: '', orderId: '', bookingId: b.id, createdAt: cStamp(now), usedAt: '' };
+    kt = { id: 'T' + lnId(8), memberId: b.memberId, prog: fDeal ? flex.id : prog.id, status: 'booked', src: packN > 1 ? 'course' : 'kiosk', rule: '', expires: fDeal && fDeal.days ? lnAddDays(now.date, fDeal.days - 1) : '', orderId: '', bookingId: b.id, createdAt: cStamp(now), usedAt: '' };
+    if (fDeal) { kt.value = pe.value; if (fSeller) kt.cut = 0.5; }
     var kts = [kt].concat(others.map(function (x) { return Object.assign({}, kt, { id: 'T' + lnId(8), prog: x.prog }); }));
     b.tix = kts.map(function (x) { return x.id; });
   }
   var out = {};
   if (total > 0) {
     b.holdUntil = cStamp({ date: now.date, min: now.min + LN_C.HOLD_MIN });
-    var o = cNewOrder(store, now, { memberId: b.memberId, kind: 'walkin', amount: total, bookingId: b.id, prog: prog.id, count: packN, items: (tix ? [] : pairDeal ? [{ th: 'โปรคู่ 2 คน: ' + prog.name_th + (progOf(others[0]) !== prog ? ' + ' + progOf(others[0]).name_th : ''), en: 'Couple deal: ' + prog.name_en + (progOf(others[0]) !== prog ? ' + ' + progOf(others[0]).name_en : ''), amount: +prog.pair }] : [{ th: prog.name_th + (packN > 1 ? ' คอร์ส ' + packN + ' ครั้ง' : others.length ? ' × ' + (others.length + 1) + ' คน' : ''), en: prog.name_en + (packN > 1 ? ' × ' + packN : others.length ? ' × ' + (others.length + 1) : ''), amount: lnPack(prog, packN) * (others.length + 1) }]).concat(extras.filter(function (l) { return l.amount; })), label: prog.name_en }, req.returnUrl);
+    var o = cNewOrder(store, now, { memberId: b.memberId, kind: 'walkin', amount: total, listAmount: fDeal ? fDeal.price : '', seller: fSeller ? fSeller.id : '', bookingId: b.id, prog: fDeal ? flex.id : prog.id, count: packN, items: (tix ? [] : pairDeal ? [{ th: 'โปรคู่ 2 คน: ' + prog.name_th + (progOf(others[0]) !== prog ? ' + ' + progOf(others[0]).name_th : ''), en: 'Couple deal: ' + prog.name_en + (progOf(others[0]) !== prog ? ' + ' + progOf(others[0]).name_en : ''), amount: +prog.pair }] : [{ th: (fDeal ? flex : prog).name_th + (packN > 1 ? ' คอร์ส ' + packN + ' ครั้ง' : others.length ? ' × ' + (others.length + 1) + ' คน' : ''), en: (fDeal ? flex : prog).name_en + (packN > 1 ? ' × ' + packN : others.length ? ' × ' + (others.length + 1) : ''), amount: lnPack(prog, packN) * (others.length + 1) }]).concat(extras.filter(function (l) { return l.amount; })), label: prog.name_en }, req.returnUrl);
     b.orderId = o.id; out.orderId = o.id; out.url = o.beamUrl; out.amount = total;
     if (kt) kts.forEach(function (x) { x.orderId = o.id; });
   } else { b.status = 'checkedin'; b.q = cQueue(store, b); b.checkedAt = lnHM(now.min); }
