@@ -626,7 +626,9 @@ function lnAddonRes(a) { var s = String(a && a.seat || ''); return s.charAt(0) =
 function lnAddonFor(a, progId) {
   var f = String(a.for || '').split(',').map(function (x) { return x.trim(); });
   if (f.indexOf(progId) >= 0) return true;
-  if (f.indexOf('HAIR') >= 0) { var p = lnFind(LANA.PROGRAMS, progId); return !!p && lnTrue(p.hair); }
+  var p = lnFind(LANA.PROGRAMS, progId);
+  if (f.indexOf('HAIR') >= 0 && p && lnTrue(p.hair)) return true;
+  if (f.indexOf('MASSAGE') >= 0 && p && String(p.cat || '') === 'massage') return true;   /* every massage on the menu */
   return false;
 }
 /* what one person pays on top of the ticket: long hair, blow-dry style, add-ons (free ones from vouchers) */
