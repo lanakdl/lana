@@ -1505,9 +1505,13 @@ function stationApi(req, store, now) {
       if (!pg || !(lnOnSale(pg) || bPt) || !lnProgAt(pg, br)) throw new Error('NOT_HERE');
       if (!cDateOK(String(req.date), now) || !cTimeOK(req.time) || (req.date === now.date && m < now.min)) throw new Error('BAD_TIME');
       if (!name) throw new Error('NEED_NAME');
-      if (!ph || !cPhoneOK(ph)) throw new Error('BAD_PHONE');
-      var mem = cMemberBy(store, 'phone', ph);
-      if (!mem) { mem = { id: 'M' + lnId(7), lineUserId: '', name: name, phone: ph, email: '', birthMonth: '', consentMarketing: 'FALSE', privacyAt: '', noShows: 0, source: 'phone', createdAt: cStamp(now), lastPrefs: '' }; store.saveMember(mem); }
+      var em = String(req.email || '').trim().toLowerCase().slice(0, 80);
+      if (ph && !cPhoneOK(ph)) throw new Error('BAD_PHONE');
+      if (!ph && !req.noPhone) throw new Error('BAD_PHONE');   /* guests without a phone (tourists): staff tick "no phone"; an email is kept if they have one */
+      if (em && !cEmailOK(em)) throw new Error('BAD_EMAIL');
+      if (!ph && (req.partner || req.useTicket)) throw new Error('BAD_PHONE');
+      var mem = ph ? cMemberBy(store, 'phone', ph) : em ? cMemberBy(store, 'email', em) : null;
+      if (!mem) { mem = { id: 'M' + lnId(7), lineUserId: '', name: name, phone: ph, email: em, birthMonth: '', consentMarketing: 'FALSE', privacyAt: '', noShows: 0, source: 'phone', createdAt: cStamp(now), lastPrefs: '' }; store.saveMember(mem); }
       /* several people coming together: one booking each (each pays at the counter tablet), seats found for all at the same time */
       var n = Math.max(1, Math.min(4, +req.n || 1)), group = n > 1 ? lnId(6) : '';
       var pes = Array.apply(null, Array(n)).map(function (_, i) { var x = cCleanPerson(pg, { hair: lnTrue(pg.hair) ? 'short' : '', note: req.note }, i, null); x.name = i ? name + ' (คนที่ ' + (i + 1) + ')' : name; return x; });
