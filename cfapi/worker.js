@@ -2378,7 +2378,7 @@ function cTodayVisit(store, memberId, now) {
 }
 /* at the door: a booking whose check-in window is open now beats a visit that is only waiting */
 function cCheckinVisit(store, memberId, now) {
-  var due = store.bookings().filter(function (x) { var st = x.people[0].alloc[0].start; return x.memberId === memberId && x.date === now.date && x.status === 'booked' && now.min >= st - 30 && now.min <= st + LANA.NOSHOW_MIN; })[0];
+  var due = store.bookings().filter(function (x) { if (x.memberId !== memberId || x.date !== now.date || x.status !== 'booked' || !(x.people[0].alloc || []).length) return false; var st = x.people[0].alloc[0].start; return now.min >= st - 30 && now.min <= st + LANA.NOSHOW_MIN; })[0];
   var cur = cTodayVisit(store, memberId, now);
   return due && (!cur || cur.status !== 'inservice') ? due : cur;
 }
@@ -2671,6 +2671,8 @@ function cSweep(store, now) {
       b.status = 'cancelled'; b.cancelReason = 'no_slot'; store.saveBooking(b);
       (b.tix || []).forEach(function (id) { var k = lnFind(store.tickets(), id); if (k && k.bookingId === b.id && k.status === 'booked') { k.status = 'active'; k.bookingId = ''; store.saveTicket(k); } });
       store.log('', b.id, 'cancel_noslot', (b.people && b.people[0] && b.people[0].prog || '') + ' ' + b.date);
+    } else if (b.people && b.people.some(function (pe) { return !(pe.alloc && pe.alloc.length); })) {   /* a past visit typed in later has no bed: give it one (unit 0, never clashes) so screens and reports can read its time */
+      var t0 = +b.svcStart || 600; b.people.forEach(function (pe) { if (!(pe.alloc && pe.alloc.length)) pe.alloc = [{ branch: b.branch, date: b.date, res: 'wash', unit: 0, start: t0, end: t0 + 45 }]; }); store.saveBooking(b);
     }
   });
   store.bookings().forEach(function (b) {
