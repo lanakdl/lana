@@ -411,7 +411,7 @@ html, body { overflow: hidden; }
   function bookProgs() {
     var k = S.bk; if (!k) return; k.progs = null; k.times = null; render();
     lana('station', 'sBookInfo', { branch: k.branch }).then(function (r) {
-      if (S.bk !== k) return; k.progs = r.progs; k.pts = r.partners || []; k.days = r.days || 8;
+      if (S.bk !== k) return; k.progs = r.progs; k.list = r.list || []; k.pts = r.partners || []; k.days = r.days || 8;
       if (k.prog && !r.progs.some(function (p) { return p.id === k.prog; })) { k.prog = ''; k.time = null; }
       if (k.prog) bookTimes(); else render();
     }).catch(function (e) { S.bk = null; render(); toast(errT(e)); });
@@ -446,7 +446,17 @@ html, body { overflow: hidden; }
         '<label>ชื่อลูกค้า<input id="bk-name" value="' + esc(k.name) + '" placeholder="ชื่อที่ใช้เรียกที่ร้าน"></label>' +
         '<label>หมายเหตุ<input id="bk-note" value="' + esc(k.note) + '"></label>' +
         '<button class="big" data-bkgo' + (ready ? '' : ' disabled') + '>' + (k.busy ? 'กำลังจอง…' : 'ยืนยันจอง' + (pg && k.time != null ? ' · ' + dayLabel(k.date, days.indexOf(k.date)) + ' ' + hhmm(k.time) : '')) + '</button>') +
-      '</div></div>';
+      bkListHtml(k) + '</div></div>';
+  }
+  /* bookings already made at this branch: add a person (booked one too few) or cancel */
+  function bkListHtml(k) {
+    var L = k.list || []; if (!L.length) return '';
+    var seen = {}, rows = [];
+    L.forEach(function (b) { var g = b.group || b.id; if (seen[g]) { seen[g].n++; seen[g].ids.push(b.id); return; } seen[g] = { b: b, n: 1, ids: [b.id] }; rows.push(seen[g]); });
+    return '<div class="lbl" style="margin-top:18px">นัดที่ลงไว้แล้ว (สาขานี้)</div>' + rows.slice(0, 30).map(function (r) { var b = r.b, cf = k.bkx === b.id;
+      return '<div class="rp" style="display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)"><span><b>' + esc(b.date.slice(8) + '/' + b.date.slice(5, 7) + ' ' + hhmm(b.start)) + '</b> · ' + esc(b.name || '-') + ' · ' + esc(b.prog) + ' · <b>' + r.n + ' คน</b></span><span style="display:flex;gap:6px;flex:0 0 auto">' +
+        '<button data-bkadd="' + esc(b.id) + '"' + (k.busy ? ' disabled' : '') + '>+1 คน</button>' +
+        '<button data-bkx="' + esc(r.ids[r.ids.length - 1]) + '"' + (k.busy ? ' disabled' : '') + '>' + (k.bkx === r.ids[r.ids.length - 1] ? 'กดอีกครั้งเพื่อยกเลิก' : r.n > 1 ? '−1 คน' : 'ยกเลิก') + '</button></span></div>'; }).join('');
   }
   function bookGo() {
     var k = S.bk; if (!k || k.busy) return; k.busy = true; render();
@@ -517,6 +527,8 @@ html, body { overflow: hidden; }
       if (kk.progs && !kk.progs.some(function (p) { return p.id === d.bktix; })) { toast('โปรแกรมของตั๋วนี้ไม่มีที่สาขานี้'); return; }
       kk.useT = true; kk.prog = d.bktix; kk.time = null; return bookTimes(); }
     if (d.bkpt) { S.bk.partner = d.bkpt; render(); return; }
+    if (d.bkadd) { var ka = S.bk; ka.busy = true; render(); lana('station', 'sBookAdd', { branch: ka.branch, id: d.bkadd, by: S.by || '' }).then(function (r) { ka.busy = false; ka.list = r.list; toast('เพิ่มอีก 1 คนแล้ว'); bookTimes(); }).catch(function (e) { ka.busy = false; toast(e.message === 'SLOT_TAKEN' ? 'เวลานั้นเตียงเต็ม เพิ่มคนไม่ได้' : errT(e)); render(); }); return; }
+    if (d.bkx) { var kx = S.bk; if (kx.bkx !== d.bkx) { kx.bkx = d.bkx; render(); return; } kx.bkx = null; kx.busy = true; render(); lana('station', 'sBookCancel', { branch: kx.branch, id: d.bkx }).then(function (r) { kx.busy = false; kx.list = r.list; toast('ยกเลิกแล้ว'); bookTimes(); }).catch(function (e) { kx.busy = false; toast(errT(e)); render(); }); return; }
     if (d.bkn) { S.bk.n = +d.bkn; return bookTimes(); }
     if (d.bkd) { S.bk.date = d.bkd; S.bk.time = null; return bookTimes(); }
     if (d.bkt) { S.bk.time = +d.bkt; return render(); }
