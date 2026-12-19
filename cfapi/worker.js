@@ -286,6 +286,7 @@ function lnCrewFree(rows, branch, date, res, a, b) {
   return true;
 }
 function lnAllocate(branch, date, start, chains, rows) {
+  if (!chains.length || chains.some(function (c) { return !c || !c.length; })) return null;   /* nothing to place (e.g. a promo course, not a treatment): never a booking without a bed */
   if (start < LANA.OPEN || start + Math.max.apply(null, chains.map(lnChainMin)) > LANA.CLOSE) return null;
   var used = rows.slice(), out = [];
   for (var i = 0; i < chains.length; i++) {
@@ -2665,6 +2666,13 @@ function cPassMint(store, now) {
 }
 function cSweep(store, now) {
   cPassMint(store, now);
+  store.bookings().forEach(function (b) {   /* a booking that got no bed or time cannot be served: cancel it and give its tickets back */
+    if (['hold', 'booked'].indexOf(b.status) >= 0 && !(b.people && b.people[0] && b.people[0].alloc && b.people[0].alloc.length)) {
+      b.status = 'cancelled'; b.cancelReason = 'no_slot'; store.saveBooking(b);
+      (b.tix || []).forEach(function (id) { var k = lnFind(store.tickets(), id); if (k && k.bookingId === b.id && k.status === 'booked') { k.status = 'active'; k.bookingId = ''; store.saveTicket(k); } });
+      store.log('', b.id, 'cancel_noslot', (b.people && b.people[0] && b.people[0].prog || '') + ' ' + b.date);
+    }
+  });
   store.bookings().forEach(function (b) {
     if (b.status === 'hold' && b.holdUntil) { var h = cMinOf(b.holdUntil); if (now.date > h.date || (now.date === h.date && now.min > h.min)) cReleaseHold(store, b); }
     if (b.status === 'booked' && (b.date < now.date || (b.date === now.date && now.min > b.people[0].alloc[0].start + LANA.NOSHOW_MIN))) cNoShow(store, b, now);
@@ -2710,6 +2718,7 @@ function cKiosk(a, req, store, now) {
   cSweep(store, now);
   var br = lnFind(store.branches(), req.branch); if (!br || !lnTrue(br.active)) throw new Error('BAD_BRANCH');
   if (a === 'kFind') {
+    cSweep(store, now);
     var m = cKioskFindMember(store, req);
     if (!m) return { member: null };
     var today = cCheckinVisit(store, m.id, now);
