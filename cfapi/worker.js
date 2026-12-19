@@ -278,7 +278,9 @@ function lnDuty(store, now) {
     br._duty = d;
   });
 }
+var LN_NOCREW = false;   /* staff booking from the chat: only beds and chairs limit it, not how many staff are on the list or on duty */
 function lnCrewFree(rows, branch, date, res, a, b) {
+  if (LN_NOCREW) return true;
   var cap = branch._cap; if (!cap) return true;
   var du = branch._duty; if (du && du.date === date) cap = { mass: Math.min(cap.mass, du.mass), hair: Math.min(cap.hair, du.hair), all: Math.min(cap.all, du.all) };
   var g = LN_GROUP[res]; if (g && lnPeak(rows, branch.id, date, g, a, b) >= cap[g]) return false;
@@ -1402,6 +1404,10 @@ function stSched(br, store, now, date) {
   return { date: date, today: now.date, now: now.min, open: LANA.OPEN, close: LANA.CLOSE, step: LN_C.STEP, noShow: LANA.NOSHOW_MIN, days: stDays(now), cols: cols, blocks: blocks };
 }
 function stationApi(req, store, now) {
+  LN_NOCREW = req.action === 'sBookInfo' || req.action === 'sBook';
+  try { return stationApi0(req, store, now); } finally { LN_NOCREW = false; }
+}
+function stationApi0(req, store, now) {
   var k = store.kioskKey(); if (!k || String(req.kiosk || '') !== String(k)) throw new Error('KIOSK_KEY');
   var br = lnFind(store.branches(), String(req.branch || '').toUpperCase()); if (!br) throw new Error('BAD_BRANCH');
   var a = req.action;
