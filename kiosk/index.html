@@ -395,6 +395,12 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
   function errT(e) { var k = String(e && e.message || e), x = ERR[k]; return x ? t(x[0], x[1]) : k; }
   /* Chinese: the English text is looked up in ZH (i18n/zh.json); anything missing stays English */
   var ZH = {
+  "Value pack": "超值课程",
+  "Choose any treatment each time. Use one today, the rest stay in LINE": "每次可任选护理。今天用1次，其余保存在LINE",
+  "Now choose today's treatment below": "请在下方选择今天的护理",
+  "Cancel pack": "取消课程",
+  "Staff who recommended this pack": "推荐此课程的员工",
+  "— Nobody —": "— 没有 —",
   "Office Syndrome Massage": "办公室综合症按摩",
   "Office Syndrome Massage 120 min": "办公室综合症按摩 120分钟",
   "Thai balm massage": "泰式药膏按摩",
@@ -1269,7 +1275,9 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
   function newPerson() { return { hair: null, addons: [], style: 'normal', pressure: 'medium', elbow: 'ok', stretch: 'ok', focus: [], quiet: false, alerts: [], healthOk: false }; }
   function lines(p, pe, useT, tf, tn, pack) {
     var out = [], h = hairT(pe.hair), st = styleT(pe.style), n = { '3': 3, '5': 5, '11': 11 }[pack] || 1;
-    if (!useT) out.push({ label: nm(p) + (n > 1 ? t(' · คอร์ส ', ' · ') + (n === 11 ? t('10 แถม 1', '10 + 1') : n + t(' ครั้ง', ' sessions')) : ''), amount: n === 3 ? p.pack3 : n === 5 ? p.pack5 : n === 11 ? p.pack11 : p.price });
+    var fk = !useT && S.k && S.k.flex ? prog(S.k.flex.id) : null, fdl = fk ? (fk.deals || []).filter(function (d) { return d.n === S.k.flex.n; })[0] : null;
+    if (fdl) out.push({ label: nm(fk) + ' · ' + fdl.n + t(' ครั้ง', ' sessions') + ' (' + t('วันนี้: ', 'today: ') + nm(p) + ')', amount: fdl.price });
+    else if (!useT) out.push({ label: nm(p) + (n > 1 ? t(' · คอร์ส ', ' · ') + (n === 11 ? t('10 แถม 1', '10 + 1') : n + t(' ครั้ง', ' sessions')) : ''), amount: n === 3 ? p.pack3 : n === 5 ? p.pack5 : n === 11 ? p.pack11 : p.price });
     if (p.hair && !p.hairFree && h && h.price) out.push({ label: t('ผมยาว', 'Long hair') + ' (' + nm(h) + ')', amount: h.price });
     if (p.hair && st.price) out.push({ label: nm(st), amount: st.price });
     pe.addons.forEach(function (id) { var a = find(S.cfg.addons, id), f = (tf || []).indexOf(id) >= 0; if (a) out.push({ label: nm(a) + (f ? ' · ' + t('ฟรีสิทธิ์ ', 'free · ') + tn : ''), amount: f ? 0 : a.price }); });
@@ -1420,6 +1428,15 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
     ids.slice().forEach(function (id) { var a = find(all, id); if (a && a.needs && ok(a.needs) && ids.indexOf(a.needs) < 0) ids.push(a.needs); });
     return ids;
   }
+  /* value pack (choose any treatment each visit): always first; picking it turns the menu below into its choices for today */
+  function flexTop(br, fx) {
+    var packs = S.cfg.programs.filter(function (p) { return p.uses && p.uses.length && !p.hidden && p.where !== 'shop' && (p.deals || []).length && p.at.indexOf(br.id) >= 0; });
+    if (!packs.length) return '';
+    return '<div class="kmenu" style="padding-bottom:0"><div class="mgroup"><div class="mglabel"><b>' + t('คอร์สสุดคุ้ม', 'Value pack') + '</b><span>' + t('เลือกทำได้ทุกครั้ง ใช้วันนี้ 1 ครั้ง ที่เหลือเก็บไว้ใน LINE', 'Choose any treatment each time. Use one today, the rest stay in LINE') + '</span></div><div class="grid3">' +
+      packs.map(function (p) { return p.deals.map(function (d) { var on = fx && fx.id === p.id && S.k.flex.n === d.n;
+        return '<button class="opt" data-kflex="' + p.id + ':' + d.n + '" aria-pressed="' + !!on + '"><span class="t">' + esc(nm(p)) + '</span><span class="s">' + (d.was ? '<s>' + baht(d.was) + '</s> ' : '') + '<b>' + baht(d.price) + '</b> · ' + d.n + t(' ครั้ง', ' sessions') + (d.days ? ' · ' + t('อายุ ', 'valid ') + Math.round(d.days / 30.4) + t(' เดือน', ' months') : '') + '</span></button>'; }).join(''); }).join('') + '</div>' +
+      (fx ? '<p class="hint" style="margin-top:8px"><b>' + t('เลือกบริการที่จะทำวันนี้ด้านล่าง', 'Now choose today\'s treatment below') + '</b> · <button class="btn small ghost" data-kflex="">' + t('ยกเลิกคอร์ส', 'Cancel pack') + '</button></p>' : '') + '</div></div>';
+  }
   function menu(list, useT, owned) {
     var cat = function (p) { return p.cat || (p.hair ? 'hair' : 'massage'); };
     var groups = [[t('สปาผม', 'Hair'), t('นวดศีรษะ สระ และไดร์ผม จบในที่เดียว', 'Head massage, wash and blow-dry'), list.filter(function (p) { return cat(p) === 'hair'; })],
@@ -1431,16 +1448,18 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
   function walkin() {
     var k = S.k, br = branch(S.branch), useT = !!k.useT, owned = {};
     (k.tickets || []).forEach(function (x) { var xp = prog(x.prog); ((xp && xp.uses && xp.uses.length) ? xp.uses : [x.prog]).forEach(function (id) { owned[id] = (owned[id] || 0) + 1; }); });   /* a promo ticket counts for every treatment it can be used for */
-    var list = S.cfg.programs.filter(function (p) { return p.at.indexOf(br.id) >= 0 && !(p.uses && p.uses.length) && (useT ? owned[p.id] : !p.hidden && p.where !== 'line' && p.where !== 'ticket'); });
+    var fx = !useT && k.flex ? prog(k.flex.id) : null;   /* buying the value pack: today's treatment is one of its choices */
+    if (k.flex && !fx) k.flex = null;
+    var list = S.cfg.programs.filter(function (p) { return p.at.indexOf(br.id) >= 0 && !(p.uses && p.uses.length) && (fx ? fx.uses.indexOf(p.id) >= 0 : useT ? owned[p.id] : !p.hidden && p.where !== 'line' && p.where !== 'ticket'); });
     if (!list.length) return '<div class="khome"><h2>' + t('ตั๋วของคุณใช้ที่สาขานี้ไม่ได้', 'Your tickets cannot be used at this branch') + '</h2><div class="row2"><button class="btn kb" data-kbuy>' + t('ซื้อโปรแกรมที่มีที่นี่', 'Buy a treatment here') + '</button><button class="btn ghost kb" data-k="home">' + t('กลับหน้าแรก', 'Home') + '</button></div></div>';
     if (k.prog && !list.some(function (p) { return p.id === k.prog; })) k.prog = '';
     if (!k.prog && bundle(list).length === 1) k.prog = list[0].id;
-    if (!k.prog) return menu(list, useT, owned);
+    if (!k.prog) return (!useT && !k.phoneBooking ? flexTop(br, fx) : '') + menu(list, useT, owned);
     if (!k.person) k.person = newPerson();
     var p0 = prog(k.prog), p = p0, pe = k.person;
     var sib = siblings(p0, list);
     /* walk-in group: one form per person (tabs), then one payment */
-    var canGroup = !useT && (k.pack || '1') === '1' && !k.phoneBooking, others = canGroup ? (k.others || []) : [];
+    var canGroup = !useT && !fx && (k.pack || '1') === '1' && !k.phoneBooking, others = canGroup ? (k.others || []) : [];
     var pairMates = p0.pair && others.length === 1 ? list.filter(function (x) { return x.pair === p0.pair; }) : [];
     others.forEach(function (o) { var x = o.prog && prog(o.prog); if (o.prog && (!x || others.length !== 1 || !p0.pair || x.pair !== p0.pair)) o.prog = ''; });
     if (!(k.cur > 0 && k.cur <= others.length)) k.cur = 0;
@@ -1473,7 +1492,11 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
       '<div class="prow"><span>' + t('ระหว่างนวด', 'During') + '</span><div class="chips">' + chip('data-kpref="quiet|0"', !pe.quiet, t('คุยได้', 'Happy to chat')) + chip('data-kpref="quiet|1"', !!pe.quiet, t('ขอพักเงียบๆ', 'Quiet, please')) + '</div></div>' +
       '<div class="prow"><span>' + t('แจ้งหมอนวด (ถ้ามี)', 'Tell your therapist (if any)') + '</span><div class="chips">' + (S.cfg.alerts || []).map(function (x) { return chip('data-kalert="' + x.id + '"', (pe.alerts || []).indexOf(x.id) >= 0, esc(nm(x))); }).join('') + '</div></div>' +
       ((pe.alerts || []).length ? '<label class="check"><input type="checkbox" id="k-health"' + (pe.healthOk ? ' checked' : '') + '><span>' + t('ยินยอมให้ Lana เก็บข้อมูลนี้ และให้หมอนวดที่ดูแลเห็นเท่านั้น', 'I agree Lana keeps this and only my therapist sees it') + '</span></label>' : '') + '</div>';
-    if (!useT && !others.length) h += '<span class="hint">' + t('ซื้อกี่ครั้ง', 'How many sessions') + '</span><div class="grid3">' + [['1', t('ครั้งเดียว', 'Today only'), p0.price], ['3', t('คอร์ส 3 ครั้ง', '3 sessions'), p0.pack3], ['5', t('คอร์ส 5 ครั้ง', '5 sessions'), p0.pack5], ['11', t('10 แถม 1', '10 + 1 free'), p0.pack11]].filter(function (x) { return x[2]; }).map(function (x) {
+    if (fx) { var fd = fx.deals.filter(function (d) { return d.n === k.flex.n; })[0] || fx.deals[0], sellers = (S.cfg.sellers || []).filter(function (x) { return !x.branch || x.branch === S.branch; });
+      h += '<div class="addon top" style="display:block"><b>' + esc(nm(fx)) + ' · ' + fd.n + t(' ครั้ง ', ' sessions ') + baht(fd.price) + '</b><br><span class="hint">' + t('วันนี้ใช้ 1 ครั้ง (', 'Today uses 1 (') + esc(nm(p0)) + t(') ที่เหลือ ', '), the other ') + (fd.n - 1) + t(' ครั้งเก็บไว้ใน LINE ของร้าน (MY LANA)', ' stay in the shop\'s LINE (MY LANA)') + '</span></div>' +
+        (sellers.length ? '<label class="f">' + t('พนักงานที่แนะนำคอร์สนี้', 'Staff who recommended this pack') + '<select id="k-seller"><option value="">' + t('— ไม่มี —', '— Nobody —') + '</option>' + sellers.map(function (x) { return '<option value="' + esc(x.id) + '"' + (k.seller === x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></label>' : '');
+    }
+    if (!useT && !fx && !others.length) h += '<span class="hint">' + t('ซื้อกี่ครั้ง', 'How many sessions') + '</span><div class="grid3">' + [['1', t('ครั้งเดียว', 'Today only'), p0.price], ['3', t('คอร์ส 3 ครั้ง', '3 sessions'), p0.pack3], ['5', t('คอร์ส 5 ครั้ง', '5 sessions'), p0.pack5], ['11', t('10 แถม 1', '10 + 1 free'), p0.pack11]].filter(function (x) { return x[2]; }).map(function (x) {
       return '<button class="opt" data-kpack="' + x[0] + '" aria-pressed="' + ((k.pack || '1') === x[0]) + '"><span class="t">' + x[1] + '</span><span class="s">' + baht(x[2]) + '</span></button>'; }).join('') + '</div>' +
       ((k.pack || '1') !== '1' ? '<span class="hint">' + t('ใช้วันนี้ 1 ครั้ง ที่เหลือเก็บไว้ใช้ครั้งหน้า ดูได้ใน LINE ของร้าน (MY LANA) ต้องใส่เบอร์หรืออีเมล', 'One is used today; the rest are saved for next time (see MY LANA in our LINE). Phone or email needed.') + '</span>' : '');
     var tier = k.tier || null, ls = lines(p0, k.person, useT, (tier ? tier.free : []).concat(k.vouchers || []), tier ? nm(tier) : t('โค้ด', 'code'), k.pack);
@@ -1505,7 +1528,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
     return h;
   }
   /* keep typed name/phone/email when the screen redraws */
-  function saveForm() { var k = S.k; if (k.cur && k.others && k.others[k.cur - 1] && $('k-oname')) k.others[k.cur - 1].name = $('k-oname').value.trim(); if ($('k-name')) { k.name = $('k-name').value.trim(); k.phoneRaw = $('k-phone').value.trim(); k.email = $('k-email').value.trim(); k.consent = $('k-consent').checked; } }
+  function saveForm() { var k = S.k; if ($('k-seller')) k.seller = $('k-seller').value; if (k.cur && k.others && k.others[k.cur - 1] && $('k-oname')) k.others[k.cur - 1].name = $('k-oname').value.trim(); if ($('k-name')) { k.name = $('k-name').value.trim(); k.phoneRaw = $('k-phone').value.trim(); k.email = $('k-email').value.trim(); k.consent = $('k-consent').checked; } }
   function qrSvg(text) {
     try { var q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); } catch (e) { return '<span class="hint">' + esc(text) + '</span>'; }
   }
@@ -1808,13 +1831,14 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
         k.err = errT(e); render(); });
     }
     if (k.phoneBooking) req.phoneBooking = k.phoneBooking;
+    if (k.flex && !k.useT) { var se = $('k-seller'); if (se) k.seller = se.value; Object.assign(req, { flex: k.flex.id, pack: String(k.flex.n), seller: k.seller || '' }); }
     saveForm(); if (!k.useT && (k.pack || '1') === '1' && !k.phoneBooking && (k.others || []).length) req.others = k.others.map(function (o) { return Object.assign({}, o, { prog: k.others.length === 1 && o.prog ? o.prog : '' }); });
     if (k.useT) Object.assign(req, k.who, { useTicket: true });
     else if (k.memberChoice) Object.assign(req, k.who, { memberChoice: 'buy' });
     else {
       k.name = $('k-name').value.trim(); k.phoneRaw = $('k-phone').value.trim(); k.email = $('k-email').value.trim(); k.consent = $('k-consent').checked;
       if (!k.name) { k.err = errT('NEED_NAME'); return render(); }
-      if ((k.pack || '1') !== '1' && !k.phoneRaw && !k.email) { k.err = t('ซื้อคอร์สต้องใส่เบอร์หรืออีเมล เพื่อเก็บตั๋วที่เหลือ', 'Courses need a phone or email to keep the remaining sessions'); return render(); }
+      if (((k.pack || '1') !== '1' || k.flex) && !k.phoneRaw && !k.email) { k.err = t('ซื้อคอร์สต้องใส่เบอร์หรืออีเมล เพื่อเก็บตั๋วที่เหลือ', 'Courses need a phone or email to keep the remaining sessions'); return render(); }
       Object.assign(req, { name: k.name, phone: k.phoneRaw, email: k.email, consent: k.consent, memberChoice: k.choice || undefined });
     }
     if (k.forceNext) { req.force = true; k.forceNext = false; }
@@ -1903,6 +1927,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
     if (d.kvar) { saveForm(); k.prog = d.kvar; if (k.person) k.person.addons = k.person.addons.filter(function (id) { var a = find(S.cfg.addons, id); return a && a.for.indexOf(d.kvar) >= 0; }); if (!(prog(d.kvar) || {}).pack3 && k.pack === '3') k.pack = '1'; return render(); }
     if (d.kmenu !== undefined) { k.prog = ''; k.person = null; k.others = []; k.cur = 0; render(); var tb2 = $('tbody'); if (tb2) tb2.scrollTop = 0; return; }
     if (d.kpack) { saveForm(); k.pack = d.kpack; return render(); }
+    if (d.kflex !== undefined) { saveForm(); var fq = d.kflex.split(':'); k.flex = d.kflex ? { id: fq[0], n: +fq[1] } : null; k.prog = ''; k.person = null; k.pack = '1'; k.others = []; return render(); }
     if (d.khair) { saveForm(); curPe(k).hair = d.khair; return render(); }
     if (d.kn) { saveForm(); var on = (k.others || []).slice(0, +d.kn - 1); while (on.length < +d.kn - 1) on.push(Object.assign(newPerson(), { name: '', prog: '' })); if (on.length !== 1) on.forEach(function (o) { o.prog = ''; }); k.others = on; if (k.cur > on.length) k.cur = 0; return render(); }
     if (d.kcur !== undefined) { saveForm(); k.cur = +d.kcur; render(); var tbc = $('tbody'); if (tbc) tbc.scrollTop = 0; return; }
