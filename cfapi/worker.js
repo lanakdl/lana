@@ -1404,7 +1404,7 @@ function stSched(br, store, now, date) {
   return { date: date, today: now.date, now: now.min, open: LANA.OPEN, close: LANA.CLOSE, step: LN_C.STEP, noShow: LANA.NOSHOW_MIN, days: stDays(now), cols: cols, blocks: blocks };
 }
 function stationApi(req, store, now) {
-  LN_NOCREW = req.action === 'sBookInfo' || req.action === 'sBook';
+  LN_NOCREW = req.action === 'sBookInfo' || req.action === 'sBook' || req.action === 'sBookAdd';
   try { return stationApi0(req, store, now); } finally { LN_NOCREW = false; }
 }
 function stationApi0(req, store, now) {
@@ -1546,6 +1546,22 @@ function stationApi0(req, store, now) {
         return nb;
       });
       return { ok: true, booking: { id: made[0].id, code: made[0].code, date: made[0].date, start: m, n: n }, list: stPhoneList(br, store, now) };
+    }
+    /* a booking made for too few people: add one more at the same time (same name and phone, same group) */
+    if (a === 'sBookAdd') {
+      var ab = lnFind(store.bookings(), req.id); if (!ab || !ab.payAtShop || ab.branch !== br.id || ab.status !== 'booked') throw new Error('NOT_FOUND');
+      var ap = lnFind(LANA.PROGRAMS, ab.people[0].prog); if (!ap) throw new Error('NOT_HERE');
+      var grp = ab.group || ab.id, mates = store.bookings().filter(function (x) { return (x.group || x.id) === grp && x.status === 'booked'; });
+      if (mates.length >= 4) throw new Error('TOO_MANY');
+      var ast = ab.people[0].alloc[0].start, npe = cCleanPerson(ap, { hair: ab.people[0].hair || 'short', name: ab.people[0].name }, 1, null); npe.name = ab.people[0].name;
+      var ach = lnChain(ap, npe), aal = lnAllocate(br, ab.date, ast, [ach], cRows(store, ab.date, null));
+      if (!aal) throw new Error('SLOT_TAKEN');
+      npe.chain = ach; npe.alloc = aal[0];
+      if (!ab.group) { ab.group = grp; store.saveBooking(ab); }
+      var nb2 = { id: lnId(8), code: 'LN' + lnId(5), q: '', branch: br.id, date: ab.date, status: 'booked', people: [npe], ext: 0, due: [], live: [], memberId: ab.memberId, tix: [], vouchers: [], paid: 0,
+        src: 'phone', payAtShop: true, phone: ab.phone, email: ab.email || '', group: grp, bookedBy: String(req.by || 'หน้าร้าน').slice(0, 30) };
+      store.saveBooking(nb2); store.log('', nb2.id, 'book_phone_add', br.id + ' ' + ab.date + ' ' + lnHM(ast) + ' +1 to ' + ab.id);
+      return { ok: true, list: stPhoneList(br, store, now) };
     }
     if (a === 'sBookCancel') {
       var cb = lnFind(store.bookings(), req.id); if (!cb || !cb.payAtShop || cb.branch !== br.id) throw new Error('NOT_FOUND');
@@ -1957,7 +1973,7 @@ function stBoard(br, store, now) {
 function stPhoneList(br, store, now) {
   return store.bookings().filter(function (b) { return b.payAtShop && b.branch === br.id && b.status === 'booked' && b.date >= now.date; })
     .sort(function (x, y) { return (x.date + lnHM(x.people[0].alloc[0].start)) < (y.date + lnHM(y.people[0].alloc[0].start)) ? -1 : 1; })
-    .map(function (b) { var p = lnFind(LANA.PROGRAMS, b.people[0].prog) || {}; return { id: b.id, code: b.code, date: b.date, start: b.people[0].alloc[0].start, name: b.people[0].name, phone: b.phone, prog: p.name_th || b.people[0].prog, price: +p.price || 0, ticket: (b.tix || []).length > 0 }; });
+    .map(function (b) { var p = lnFind(LANA.PROGRAMS, b.people[0].prog) || {}; return { id: b.id, code: b.code, date: b.date, start: b.people[0].alloc[0].start, name: b.people[0].name, phone: b.phone, group: b.group || '', by: b.bookedBy || '', prog: p.name_th || b.people[0].prog, price: +p.price || 0, ticket: (b.tix || []).length > 0 }; });
 }
 function toMinHM(hm) { var p = String(hm || '').split(':'); return p.length > 1 ? +p[0] * 60 + +p[1] : 0; }
 
