@@ -1366,6 +1366,12 @@ function lnQueueText(store, now, text, branchIds) {
   return parts.join('\n\n') || 'ยังไม่มีสาขาที่เปิดค่ะ';
 }
 /* ---------- appointment grid at the station tablet ---------- */
+/* short note for the branch's LINE group when the chat inbox cancels a booking or adds a person */
+function stBookNote(head, b, n) {
+  var pg = lnFind(LANA.PROGRAMS, b.people[0].prog) || {}, d = String(b.date || '').split('-'), ph = String(b.phone || '').replace(/\D/g, ''), st = (b.people[0].alloc && b.people[0].alloc[0] || {}).start;
+  return head + '\nคุณ ' + String(b.people[0].name || '').slice(0, 40) + (ph ? '\nเบอร์ ' + (ph.length === 10 ? ph.slice(0, 3) + '-' + ph.slice(3, 6) + '-' + ph.slice(6) : (/^\s*\+/.test(b.phone) ? '+' : '') + ph) : '') +
+    '\n' + (pg.name_th || b.people[0].prog) + '\nวันที่ ' + (+d[2]) + '/' + (+d[1]) + (st != null ? ' เวลา ' + lnHM(st) + ' น.' : '') + (n ? '\nตอนนี้เหลือ ' + n + ' ท่าน' : '') + (b.code ? '\nรหัส ' + b.code : '');
+}
 function stDays(now) { var out = []; for (var i = 0; i < LN_C.DAYS; i++) out.push(lnAddDays(now.date, i)); return out; }
 /* a booking not yet checked in at this branch (only those can be moved or cancelled here) */
 function stOwnBooking(store, br, id) {
@@ -1561,14 +1567,15 @@ function stationApi0(req, store, now) {
       var nb2 = { id: lnId(8), code: 'LN' + lnId(5), q: '', branch: br.id, date: ab.date, status: 'booked', people: [npe], ext: 0, due: [], live: [], memberId: ab.memberId, tix: [], vouchers: [], paid: 0,
         src: 'phone', payAtShop: true, phone: ab.phone, email: ab.email || '', group: grp, bookedBy: String(req.by || 'หน้าร้าน').slice(0, 30) };
       store.saveBooking(nb2); store.log('', nb2.id, 'book_phone_add', br.id + ' ' + ab.date + ' ' + lnHM(ast) + ' +1 to ' + ab.id);
-      return { ok: true, list: stPhoneList(br, store, now) };
+      return { ok: true, list: stPhoneList(br, store, now), groupNote: stBookNote('➕ เพิ่ม 1 ท่าน', ab, mates.length + 1) };
     }
     if (a === 'sBookCancel') {
       var cb = lnFind(store.bookings(), req.id); if (!cb || !cb.payAtShop || cb.branch !== br.id) throw new Error('NOT_FOUND');
       if (cb.status !== 'booked') throw new Error('NOT_NOW');
       cb.status = 'cancelled'; store.saveBooking(cb); store.log('', cb.id, 'cancel_phone', '');
       (cb.tix || []).forEach(function (id) { var k = lnFind(store.tickets(), id); if (k && k.status === 'booked' && k.bookingId === cb.id) { k.status = 'active'; k.bookingId = ''; store.saveTicket(k); } });   /* ticket back to the wallet */
-      return { ok: true, list: stPhoneList(br, store, now) };
+      var left = cb.group ? store.bookings().filter(function (x) { return x.group === cb.group && x.status === 'booked'; }).length : 0;
+      return { ok: true, list: stPhoneList(br, store, now), groupNote: stBookNote(left ? '➖ ยกเลิก 1 ท่าน' : '❌ ยกเลิกนัด', cb, left) };
     }
     /* appointment grid: beds across the top, time down the side; tap a booking to move or cancel it */
     if (a === 'sSched') return stSched(br, store, now, String(req.date || now.date));
@@ -3372,6 +3379,7 @@ export class Shop {
     var failed = await this.after(job, st);
     if (job.push.length) await this.linePush(job.push, st);
     if (!err && !failed && req.app === 'station' && req.action === 'sBook' && out && out.ok) await this.bookNote(req, out, st).catch(function () {});
+    if (!err && !failed && req.app === 'station' && out && out.groupNote) { await this.groupNote(req.branch, out.groupNote, st).catch(function () {}); delete out.groupNote; }
     var res;
     if (err) res = { ok: false, error: err };
     else if (failed) res = { ok: false, error: failed };
@@ -3405,6 +3413,11 @@ export class Shop {
       'วันที่ ' + (+d[2]) + '/' + (+d[1]) + ' เวลา ' + lnHM(m) + ' น.' + (b.code ? '\nรหัส ' + b.code : '') + (req.note && !/^จองจากแชท/.test(req.note) ? '\nหมายเหตุ ' + String(req.note).slice(0, 80) : '');
     var r = await fetch('https://api.line.me/v2/bot/message/push', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ to: to, messages: [{ type: 'text', text: text }] }) }).catch(function () { return { status: 0 }; });
     st.log('', b.id || '', r.status === 200 ? 'group_book_note' : 'group_note_failed', req.branch);
+  }
+  async groupNote(branch, text, st) {
+    var to = this.groups[branch], token = this.env.LINE_GROUP_TOKEN || this.secrets.LINE_STAFF_TOKEN; if (!to || !token) return;
+    var r = await fetch('https://api.line.me/v2/bot/message/push', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ to: to, messages: [{ type: 'text', text: String(text).slice(0, 1500) }] }) }).catch(function () { return { status: 0 }; });
+    st.log('', '', r.status === 200 ? 'group_note' : 'group_note_failed', branch);
   }
   async lineStaff(req, via) {
     var token = via === 'group' ? this.env.LINE_GROUP_TOKEN : this.secrets.LINE_STAFF_TOKEN; if (!token || !this.cfg) return { ok: true };
