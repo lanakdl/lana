@@ -392,6 +392,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
   /* ---------- helpers ---------- */
   /* Chinese: the English text is looked up in ZH (i18n/zh.json); anything missing stays English */
   var ZH = {
+  "total": "共",
   "Who recommended this course? (optional)": "谁推荐了这个课程？（可选）",
   "— Nobody / my own choice —": "— 没有 / 自己选的 —",
   "Office Syndrome Massage": "办公室综合症按摩",
@@ -1417,7 +1418,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
       var p = items[0], many = items.length > 1;
       return '<div class="pcard"><div class="top"><h3>' + esc(gnm(p)) + '</h3>' + (many ? '' : '<span class="dur">' + totalMin(p) + ' <small>' + t('นาที', 'min') + '</small></span>') + '</div>' +
         '<p>' + esc(S.lang !== 'th' ? zh(p.desc_en) : p.desc_th) + '</p>' + (many ? '' : stepBar(p)) +
-        (many ? '<div class="packs">' + items.map(function (x) { return '<div><span>' + esc(vl(x)) + '</span><span style="display:flex;gap:10px;align-items:center"><b class="price">' + baht(x.price) + '</b></span></div>'; }).join('') + '</div>'
+        (many ? '<div class="packs">' + items.map(function (x) { return '<div><span>' + esc(vl(x)) + (x.steps.length ? ' · ' + totalMin(x) + ' ' + t('นาที', 'min') : '') + '</span><span style="display:flex;gap:10px;align-items:center"><b class="price">' + baht(x.price) + '</b></span></div>' + (x.steps.length > 1 ? '<div style="padding:2px 0 10px">' + stepBar(x) + '</div>' : ''); }).join('') + '</div>'
           : '<div class="packs"><div><span>' + t('ราคา', 'Price') + '</span><b class="price">' + baht(p.price) + '</b></div></div>') +   /* menu only: no course sizes, no buy buttons */
         (p.hair ? '<p class="hint">' + t('ผมยาวจ่ายเพิ่มตามความยาว เพื่อเพิ่มเวลาเป่า เวลานวดของคุณไม่ถูกตัด', 'Long hair adds blow-dry time for a small fee, so your massage time is never cut.') + '</p>' : '') +
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="hint">' + esc(where(p)) + '</span></div></div>';
@@ -1438,7 +1439,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
         return '<button class="opt" data-promo="' + pp.id + ':' + d.n + '" aria-pressed="' + on + '"><span class="t">' + dname(d) + '</span><span class="s price">' + (d.was ? '<s style="opacity:.55;font-weight:400">' + baht(d.was) + '</s> ' : '') + baht(d.price) + '</span><span class="s">' + cnt(d.n) + ' · ' + (S.lang === 'th' ? 'ตกครั้งละ ' : S.lang === 'zh' ? '每次 ' : '') + baht(Math.round(d.price / d.n)) + (S.lang === 'en' ? ' each' : '') + '</span>' +
           (d.days ? '<span class="s">' + (d.days % 365 === 0 ? (S.lang === 'th' ? 'อายุ ' + (d.days / 365 * 12) + ' เดือน' : S.lang === 'zh' ? '有效期 ' + (d.days / 365 * 12) + ' 个月' : 'Valid ' + (d.days / 365 * 12) + ' months') : (S.lang === 'th' ? 'อายุ ' + d.days + ' วัน' : S.lang === 'zh' ? '有效期 ' + d.days + ' 天' : 'Valid ' + d.days + ' days')) + '</span>' : '') + '</button>';
       }).join('') + '</div><p class="hint" style="margin-top:10px"><b>' + t('สามารถเลือกทำได้เลย', 'Use each ticket for any of these') + '</b></p><ul class="hint" style="margin:4px 0 0 18px;padding:0">' +
-        pp.uses.map(function (id) { var x = prog(id); return x ? '<li>' + esc(nm(x)) + '</li>' : ''; }).join('') + '</ul>' +
+        pp.uses.map(function (id) { var x = prog(id); return x ? '<li style="margin-bottom:10px"><b>' + esc(nm(x)) + '</b>' + (x.steps.length ? ' · ' + t('รวม ', 'total ') + totalMin(x) + ' ' + t('นาที', 'min') + stepBar(x) : '') + '</li>' : ''; }).join('') + '</ul>' +
         '<p class="hint">' + (pp.deals.some(function (d) { return d.days; }) ? t('ใช้ได้ภายในอายุคอร์สนับจากวันที่ซื้อ แชร์ให้แฟนหรือเพื่อนใช้ได้ ไม่รับคืนเงิน', 'Use within the course period from the day you buy. Can be shared with a partner or friend. No refunds.') : t('ตั๋วไม่มีวันหมดอายุ แชร์ให้แฟนหรือเพื่อนใช้ได้ ไม่รับคืนเงิน', 'Tickets never expire and can be shared with a partner or friend. No refunds.')) + '</p></div>';
     });
     var sellers = S.cfg.sellers || [];   /* the staff member who recommended this course (they get a share) */
@@ -1548,7 +1549,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
       u.people.length = u.n;
       h += '<div class="sec"><h3><span class="n">1</span>' + t('ใช้ตั๋วไหน', 'Which ticket') + '</h3><div class="opts">' + ids.map(function (id) {
         return '<button class="opt" data-bk-prog="' + id + '" aria-pressed="' + (id === u.prog) + '"><span class="t">' + esc(nm(prog(id))) + '</span><span class="s">' + t('เหลือ ', '') + owned[id] + t(' ใบ', ' left') + '</span></button>';
-      }).join('') + '</div></div>';
+      }).join('') + '</div>' + (prog(u.prog) && prog(u.prog).steps.length ? '<div style="margin-top:12px"><span class="hint">' + esc(nm(prog(u.prog))) + ' · ' + t('รวม ', 'total ') + totalMin(prog(u.prog)) + ' ' + t('นาที', 'min') + '</span>' + stepBar(prog(u.prog)) + '</div>' : '') + '</div>';   /* what happens and for how long, before they pick a time */
       var maxN = Math.min(owned[u.prog], 4);
       h += '<div class="sec"><h3><span class="n">2</span>' + t('ไปกี่คน', 'How many people') + '</h3><div class="grid3">' + [1, 2, 3].map(function (n) {
         return '<button class="opt" data-bk-n="' + n + '" aria-pressed="' + (u.n === n) + '"' + (n > maxN ? ' disabled' : '') + '><span class="t" style="text-align:center">' + n + ' ' + t('คน', n > 1 ? 'people' : 'person') + '</span></button>';
