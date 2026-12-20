@@ -1679,6 +1679,29 @@ function stationApi0(req, store, now) {
       return stBoard(br, store, now);
     }
     /* sell an add-on or a Dyson style during the visit (hair treatments): added to the bill, paid at checkout. Tap again to take it off */
+    if (a === 'sCloseAdd') {   /* "close the job" screen: charge for what was added during the visit, before the guest's survey. Tap again to take it off */
+      if (['finished', 'done'].indexOf(b.status) < 0) throw new Error('NOT_NOW');
+      if (b.sv) throw new Error('NOT_NOW');
+      var cpe = b.people[0], cpg = lnFind(LANA.PROGRAMS, cpe.prog) || {}, cn = b.people.length, cx = lnCloseExtras(b); b.due = b.due || [];
+      if (req.ext) {
+        if (+req.ext > 0) { b.ext = (+b.ext || 0) + 1; b.due.push({ kind: 'ext', atClose: true, th: 'ต่อเวลา 30 นาที', en: 'Extra 30 min', amount: cx.ext }); }
+        else { var le = b.due.filter(function (d) { return d.kind === 'ext' && d.atClose; }).pop(); if (le) { b.due.splice(b.due.indexOf(le), 1); b.ext = Math.max(0, (+b.ext || 0) - 1); } }
+      } else if (req.addon) {
+        var cad = lnFind(cx.addons, req.addon); if (!cad) throw new Error('BAD_FORM');
+        var chad = b.due.filter(function (d) { return d.kind === 'addon' && d.id === cad.id; })[0];
+        if (chad) { b.due.splice(b.due.indexOf(chad), 1); cpe.addons = (cpe.addons || []).filter(function (x) { return x !== cad.id; }); }
+        else { cpe.addons = (cpe.addons || []).concat([cad.id]); b.due.push({ kind: 'addon', id: cad.id, th: cad.th, en: cad.en, amount: cad.price }); }
+      } else if (req.style) {
+        var cst = lnFind(cx.styles, req.style); if (!cst) throw new Error('BAD_FORM');
+        var chs = b.due.filter(function (d) { return d.kind === 'style'; })[0];
+        if (chs) b.due.splice(b.due.indexOf(chs), 1);
+        if (!chs || chs.id !== cst.id) { cpe.style = cst.id; b.due.push({ kind: 'style', id: cst.id, from: chs ? chs.from : (cpe.style || 'normal'), th: cst.th, en: cst.en, amount: cst.price }); }
+        else cpe.style = chs.from || 'normal';
+      } else throw new Error('BAD_FORM');
+      if (b.status === 'done' && lnSum(b.due) > 0) { b.status = 'finished'; b.paidDue = false; }   /* reopened so the extra can be paid */
+      store.saveBooking(b); store.log(String(req.by || b.staffId || ''), b.id, 'close_add', JSON.stringify({ ext: req.ext || 0, addon: req.addon || '', style: req.style || '' }));
+      return { extra: lnCloseExtras(b), due: lnSum(b.due) };
+    }
     if (a === 'sChangeProg') {   /* pressed the wrong treatment, or the guest switched: price difference is collected at the end */
       if (['inservice', 'finished', 'done'].indexOf(b.status) < 0) throw new Error('NOT_NOW');
       var np = lnFind(LANA.PROGRAMS, req.prog); if (!np || !lnOnSale(np) || !lnProgAt(np, br)) throw new Error('NOT_HERE');
@@ -2480,8 +2503,9 @@ function cVisitAction(a, req, store, now, me) {
   } else if (a === 'checkout') {
     if (b.status !== 'finished') throw new Error('NOT_NOW');
     var tip = Math.max(0, Math.min(5000, Math.round(+req.tip || 0))), stars = Math.max(1, Math.min(5, Math.round(+req.stars || 0)));
-    if (!+req.stars) throw new Error('NEED_STARS');
-    b.co = { tip: tip, stars: stars, cmt: String(req.cmt || '').slice(0, 500) };
+    if (!+req.stars && !req.pre) throw new Error('NEED_STARS');   /* pre: "close the job" takes the extra by card first, the guest rates afterwards */
+    b.co = req.pre ? { tip: 0, stars: 0, cmt: '' } : { tip: tip, stars: stars, cmt: String(req.cmt || '').slice(0, 500) };
+    if (req.pre) tip = 0;
     var total = lnSum(b.due || []) + tip;
     var open = b.orderId ? lnFind(store.orders(), b.orderId) : null;
     if (open && open.kind === 'checkout' && open.status === 'pending') {
@@ -2503,6 +2527,15 @@ function cVisitAction(a, req, store, now, me) {
   }
   out.booking = cView(b, store, now, true);
   return out;
+}
+/* at "close the job": what staff can still charge for (time added, add-ons, a Dyson style) and what is on the bill now */
+function lnCloseExtras(b) {
+  var pe = b.people[0], pg = lnFind(LANA.PROGRAMS, pe.prog) || {}, n = b.people.length;
+  return { lines: (b.due || []).map(function (d) { return { kind: d.kind || '', id: d.id || '', atClose: !!d.atClose, th: d.th, en: d.en, amount: +d.amount || 0 }; }),
+    ext: lnBkExtPrice(b) * n,
+    addons: (LANA.ADDONS || []).filter(function (a) { return +a.price > 0 && !/^UP/.test(a.id) && !a.needs && lnAddonFor(a, pg.id) && (pe.addons || []).indexOf(a.id) < 0 || (b.due || []).some(function (d) { return d.kind === 'addon' && d.id === a.id; }); })
+      .filter(function (a) { return +a.price > 0 && lnAddonFor(a, pg.id); }).map(function (a) { return { id: a.id, th: a.name_th, en: a.name_en || a.name_th, price: +a.price * n }; }),
+    styles: lnTrue(pg.hair) ? (LANA.STYLES || []).filter(function (x) { return +x.price > 0; }).map(function (x) { return { id: x.id, th: x.name_th, en: x.name_en || x.name_th, price: +x.price * n }; }) : [] };
 }
 function cCheckoutDone(store, b, now) {
   b.status = 'done'; b.paidDue = true; b.tip = b.co ? b.co.tip : 0; b.stars = b.co ? b.co.stars : 0; b.comment = b.co ? b.co.cmt : '';
@@ -2870,6 +2903,26 @@ function cKiosk(a, req, store, now) {
     return { staff: store.staff().filter(function (s) { return s.branch === br.id && String(s.active).toUpperCase() !== 'FALSE'; }).map(function (s) { return { id: s.id, name: s.name, on: onIds.indexOf(s.id) >= 0, pin: !!String(s.pin || '').trim(), lastMin: s.id in lastBy ? lastBy[s.id] : -1, last: s.id in lastBy ? lnHM(lastBy[s.id]) : '', busy: store.bookings().filter(function (b) { return b.branch === br.id && b.date === now.date && b.status === 'inservice' && b.staffId === s.id; }).map(function (b) { return b.q || b.code; }) }; })
       .sort(function (x, y) { return (y.on ? 1 : 0) - (x.on ? 1 : 0); }) }; }
   if (a === 'kOut') return { list: store.bookings().filter(function (b) { return b.branch === br.id && b.date === now.date && b.status === 'finished'; }).map(function (b) { return { id: b.id, q: b.q || b.code, name: b.people[0].name, due: lnSum(b.due || []), view: cView(b, store, now, false) }; }) };
+  /* close every job: today's guests at this branch, staff tap one, the guest fills a short survey (then pays what is left) */
+  if (a === 'kClose') { var sMap = {}; store.staff().forEach(function (s) { sMap[s.id] = s.name; });
+    return { list: store.bookings().filter(function (b) { return b.branch === br.id && b.date === now.date && ['inservice', 'finished', 'done'].indexOf(b.status) >= 0; })
+      .sort(function (x, y) { return (+x.svcStart || 0) - (+y.svcStart || 0); })
+      .map(function (b) { var p = lnFind(LANA.PROGRAMS, b.people[0].prog) || {};
+        return { id: b.id, q: b.q || b.code || '', name: b.people.map(function (x) { return x.name; }).join(', '), n: b.people.length, prog: p.id || '', staff: sMap[b.staffId] || '', at: lnHM(+b.svcStart || 0),
+          state: b.status === 'inservice' ? 'busy' : b.sv ? 'closed' : 'open', due: b.status === 'finished' ? lnSum(b.due || []) : 0,
+          hair: b.people.some(function (x) { var q = lnFind(LANA.PROGRAMS, x.prog) || {}; return lnTrue(q.dry) || lnTrue(q.hair); }), extra: lnCloseExtras(b) }; }) }; }
+  if (a === 'kSurvey') {
+    var sb = lnFind(store.bookings(), req.id); if (!sb || sb.branch !== br.id || ['finished', 'done'].indexOf(sb.status) < 0) throw new Error('NOT_NOW');
+    var sst = Math.max(1, Math.min(5, Math.round(+req.stars || 0))); if (!+req.stars) throw new Error('NEED_STARS');
+    var pick = function (v, ok) { return ok.indexOf(String(v || '')) >= 0 ? String(v) : ''; };
+    sb.sv = { stars: sst, press: pick(req.press, ['soft', 'ok', 'hard']), hair: pick(req.hair, ['good', 'ok', 'bad']), cmt: String(req.cmt || '').slice(0, 500), at: lnHM(now.min) };
+    sb.co = { tip: 0, stars: sst, cmt: sb.sv.cmt };
+    if (sb.status === 'done') { sb.stars = sst; if (sb.sv.cmt) sb.comment = sb.sv.cmt; store.saveBooking(sb); }
+    else if (lnSum(sb.due || []) > 0) store.saveBooking(sb);
+    else cCheckoutDone(store, sb, now);
+    store.log(sb.staffId || '', sb.id, 'survey', 'stars ' + sst + ' press ' + sb.sv.press + ' hair ' + sb.sv.hair);
+    return { ok: true, due: sb.status === 'finished' ? lnSum(sb.due || []) : 0 };
+  }
   if (a === 'kBoard') return { board: apiBoard(br.id, store, now) };
   throw new Error('UNKNOWN');
 }
