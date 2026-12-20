@@ -220,6 +220,33 @@ label.f { display: grid; gap: 4px; font-size: 12.5px; color: var(--ink-2); }
 .kbig span { font-size: 13.5px; color: var(--ink-2); }
 .kbig:not(:disabled):hover { border-color: var(--olive); }
 .kbig.small { padding: 14px; }
+.kbig.kclose { background: var(--olive); color: var(--olive-ink); border-color: var(--olive); }
+.kbig.kclose span { color: inherit; opacity: .85; }
+.cl-red { color: #b3261e; }
+.cl-list { display: grid; gap: 8px; }
+.cl-row { display: grid; grid-template-columns: 56px 1fr auto; gap: 12px; align-items: center; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px; width: 100%; }
+.cl-row.open { border: 2px solid #b3261e; }
+.cl-row[disabled] { opacity: .6; }
+.cl-row .cl-main { display: grid; gap: 2px; }
+.cl-q { font-size: 20px; font-weight: 700; text-align: center; }
+.cl-tag { font-size: 13px; font-weight: 700; border-radius: 999px; padding: 4px 10px; background: var(--sand); }
+.cl-tag.red { background: #b3261e; color: #fff; }
+.cl-tag.ok { background: var(--olive); color: var(--olive-ink); }
+.corner { display: flex; justify-content: space-between; gap: 12px; }
+.extrow { display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 8px; }
+.extrow .btn { width: 64px; height: 56px; font-size: 26px; padding: 0; }
+.extn { font-size: 30px; font-weight: 700; min-width: 40px; text-align: center; }
+.chips.cl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.cl-add[aria-pressed="true"] { background: var(--olive); color: var(--olive-ink); border-color: var(--olive); }
+.cl-add[aria-pressed="true"] .s { color: inherit; }
+.stars.big { justify-content: center; gap: 10px; }
+.stars.big button { font-size: 52px; }
+.sv3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
+.sv3 button { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 4px; font-weight: 600; display: grid; gap: 4px; justify-items: center; }
+.sv3 button[aria-pressed="true"] { background: var(--olive); color: var(--olive-ink); border-color: var(--olive); }
+.sv-e { font-size: 30px; }
+.survey .ticket { text-align: center; }
+.staffnote { background: var(--sand); border-color: var(--sand); text-align: left; }
 .kbig:disabled { opacity: .5; }
 .kbtns .kbig:first-child { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 .kbtns .kbig:first-child span { color: var(--paper); opacity: .8; }
@@ -367,7 +394,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
 
   /* one tap = one order: the same request is never sent twice while the first is on its way,
      and while a change is being saved the buttons ignore taps (a slow connection made people tap twice) */
-  var INFLIGHT = {}, NETN = 0, READ_ACTIONS = /^(config|hello|me|slots|visit|order|feed|kFind|kBoard|kOut|kStaff|sBoard|sSched|sBookInfo|sBookWho|sMoveSlots|sDropInfo|sSlip|oDay|oMonth|oPay|oPerson|oInit|seen)$/;
+  var INFLIGHT = {}, NETN = 0, READ_ACTIONS = /^(config|hello|me|slots|visit|order|feed|kFind|kBoard|kOut|kClose|kStaff|sBoard|sSched|sBookInfo|sBookWho|sMoveSlots|sDropInfo|sSlip|oDay|oMonth|oPay|oPerson|oInit|seen)$/;
   function netBusy(d) { NETN = Math.max(0, NETN + d); try { document.body.classList.toggle('netbusy', NETN > 0); if (d > 0 && LASTBTN && LASTBTN.isConnected && Date.now() - LASTTAP < 800) LASTBTN.classList.add('working'); } catch (e) {} }
   /* the button just tapped shows a spinner right away, so nobody wonders whether the tap counted */
   var LASTBTN = null, LASTTAP = 0;
@@ -565,6 +592,51 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
  "Back pain / disc problem": "背痛/椎间盘问题",
  "Back to the menu": "返回菜单",
  "Balance and tip": "余款和小费",
+"Partner clinic / gift code": "合作诊所 / 礼品码",
+"Staff fill this in": "由员工填写",
+"Photo of the coupon or bill": "拍下优惠券或账单",
+"Type the code and the guest's phone": "输入礼品码和客人电话",
+"Take payment ": "收款 ",
+"Nothing extra · hand the tablet to the guest": "没有加收 · 把平板交给客人",
+"Extra": "加收",
+"Then the guest's survey opens": "付款后会打开客人的评价页",
+" · card": " · 刷卡",
+"Staff": "员工",
+"Anything extra to charge?": "还有要加收的吗？",
+"Did the guest add time or anything during the visit? Tap it before handing over the tablet. Tap again to remove.": "服务中客人有加时或加项吗？交给客人前先点选，再点一次可取消。",
+"Extra 30 min": "加时30分钟",
+"Dyson styling": "Dyson 造型",
+"Extra to pay": "加收合计",
+"Nothing extra": "没有加收",
+"Done · hand the tablet to the guest": "完成 · 把平板交给客人",
+"Close a job (staff)": "结束服务（员工）",
+"Treatment done: tap the guest, hand them the tablet": "服务结束：点选客人，把平板交给客人",
+"Close a job · today's guests": "结束服务 · 今日客人",
+"Tap the guest who has finished, then hand them the tablet": "点选已完成的客人，然后把平板交给客人",
+"not closed: ": "未结束：",
+"In treatment": "服务中",
+"Closed": "已结束",
+"Not closed": "未结束",
+"No guests yet today": "今天还没有客人",
+"How was your visit today?": "今天的体验怎么样？",
+"Overall": "整体满意度",
+"Massage pressure": "按摩力度",
+"Too soft": "太轻",
+"Just right": "刚好",
+"Too strong": "太重",
+"Wash, blow-dry & hair": "洗发、吹干和发型",
+"Loved it": "非常喜欢",
+"Not happy": "不满意",
+"Anything you'd like to tell us? (optional)": "有什么想告诉我们的吗？（可不填）",
+"Send": "提交",
+"Tap the stars first": "请先点星星",
+"Thank you so much": "非常感谢",
+"If you enjoyed it, you can tip our staff directly kha": "如果您喜欢今天的服务，可以直接给员工小费",
+"See you again soon kha": "期待再次见到您",
+"Staff:": "员工：",
+"thank the guest, walk them out, then tap this": "感谢客人，送客人到门口，然后点这里",
+"When you finish, our staff will bring you back to this tablet.": "结束后，员工会带您回到这台平板。",
+"Balance": "余款",
  "Base of skull": "后脑底部",
  "Been to Lana before?": "以前来过Lana吗？",
  "Before you go": "离开前",
@@ -1300,7 +1372,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
     pe.addons.forEach(function (id) { var a = find(S.cfg.addons, id), f = (tf || []).indexOf(id) >= 0; if (a) out.push({ label: nm(a) + (f ? ' · ' + t('ฟรีสิทธิ์ ', 'free · ') + tn : ''), amount: f ? 0 : a.price }); });
     return out;
   }
-  function go(screen, extra) { if (screen === 'home') { try { sessionStorage.removeItem('lana-k-who'); } catch (e) {} } S.k = Object.assign({ screen: screen }, extra || {}); $('beam').hidden = true; render(); $('tbody').scrollTop = 0; }
+  function go(screen, extra) { if (screen === 'home') { S.nextSurvey = null; try { sessionStorage.removeItem('lana-k-who'); } catch (e) {} } S.k = Object.assign({ screen: screen }, extra || {}); $('beam').hidden = true; render(); $('tbody').scrollTop = 0; }
 
   /* ---------- screens ---------- */
   function keypad(val, label, phoneMode) {
@@ -1323,11 +1395,9 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
       return '<div class="khome"><span class="eyebrow">' + esc(nm(br)) + '</span><h1>' + t('ยินดีต้อนรับสู่ Lana', 'Welcome to Lana') + '</h1>' +
         '<div class="kbtns"><button class="kbig" data-k="phone"><b>' + t('มีนัดแล้ว / เป็นสมาชิก', 'I have a booking / I\'m a member') + '</b><span>' + t('ใส่เบอร์โทรเพื่อเช็กอิน', 'Enter your phone to check in') + '</span></button>' +
         '<button class="kbig" data-k="walkask"><b>' + t('ยังไม่ได้จอง', 'Walk in') + '</b><span>' + t('เลือกโปรแกรมและเริ่มเลย', 'Choose a treatment and start') + '</span></button></div>' +
-        '<button class="kbig small" data-k="partner"><b>' + t('ลูกค้ามาจากคลินิกพาร์ทเนอร์', 'Guest from a partner clinic') + '</b><span>' + t('พนักงานกรอกให้ · ถ่ายรูปคูปองหรือบิล', 'Staff fill this in · photo of the coupon or bill') + '</span></button>' +
-        '<button class="kbig small" data-k="gift"><b>🎁 ' + t('มีโค้ดของขวัญ', 'I have a gift code') + '</b><span>' + t('พนักงานใส่โค้ดกับเบอร์ของผู้รับ', 'Staff type the code and the guest\'s phone') + '</span></button>' +
-        '<button class="kbig small" data-k="shop"><b>' + t('ขายของฝาก · สต็อก', 'Gift shop · stock') + '</b><span>' + t('สำหรับพนักงาน', 'Staff only') + '</span></button>' +
-        '<button class="kbig small" data-k="out"><b>' + t('จ่ายและให้ดาวก่อนกลับ', 'Pay & rate before you leave') + '</b><span>' + t('แตะหมายเลขคิวของคุณ', 'Tap your queue number') + '</span></button>' +
-        '<p class="hint">' + t('ไม่ต้องแอด LINE · จ่ายด้วยบัตรที่เคาน์เตอร์', 'No LINE needed · pay by card at the counter') + '</p><button class="linkbtn" data-k="setup">' + t('ตั้งค่า (พนักงาน)', 'Settings (staff)') + '</button></div>';
+        '<button class="kbig small" data-k="pgift"><b>🎁 ' + t('พาร์ทเนอร์ / โค้ดของขวัญ', 'Partner clinic / gift code') + '</b><span>' + t('พนักงานกรอกให้', 'Staff fill this in') + '</span></button>' +
+        '<button class="kbig kclose" data-k="close"><b>✅ ' + t('ปิดงาน (พนักงาน)', 'Close a job (staff)') + '</b><span>' + t('ทำเสร็จแล้ว แตะชื่อลูกค้า ให้ลูกค้าทำแบบประเมิน', 'Treatment done: tap the guest, hand them the tablet') + '</span></button>' +
+        '<p class="hint">' + t('ไม่ต้องแอด LINE · จ่ายด้วยบัตรที่เคาน์เตอร์', 'No LINE needed · pay by card at the counter') + '</p><div class="corner"><button class="linkbtn" data-k="setup">' + t('ตั้งค่า (พนักงาน)', 'Settings (staff)') + '</button><button class="linkbtn" data-k="shop">' + t('ของฝาก · สต็อก', 'Gift shop · stock') + '</button></div></div>';
     }
     if (k.screen === 'phone' && k.mode === 'email') return '<div class="kcol"><h2>' + t('อีเมลที่ใช้จองหรือสมัคร', 'Your email') + '</h2>' + idTabs() + '<input id="k-em" type="email" inputmode="email" placeholder="you@example.com" value="' + esc(k.email || '') + '" style="font-size:20px;padding:14px">' + (k.err ? '<p class="err">' + esc(k.err) + '</p>' : '') + '<button class="btn block kb" data-kemail>' + t('ถัดไป', 'Next') + '</button><p class="hint">' + t('นักท่องเที่ยวที่ไม่รู้เบอร์ซิม ใช้อีเมลได้เลย', 'Not sure of your SIM number? Use your email.') + '</p></div>';
     if (k.screen === 'phone') return '<div class="kcol"><h2>' + t('เบอร์โทรที่ใช้จองหรือสมัคร', 'Your phone number') + '</h2>' + idTabs() + keypad(k.val || '', k.intl ? t('รหัสประเทศ + เบอร์ เช่น 4479…', 'Country code + number, e.g. 4479…') : '08x-xxx-xxxx', true) + (k.err ? '<p class="err">' + esc(k.err) + '</p>' : '') + '</div>';
@@ -1371,7 +1441,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
         return '<div class="khome"><span class="eyebrow">' + t('จ่ายแล้ว · คิว ', 'Paid · queue ') + esc(k.q) + '</span><h2>' + t('เลือกพนักงานก่อนเริ่มงาน', 'Choose who does the job') + '</h2>' + acceptHtml(k) + slip +
           nextBtn + '<button class="btn ghost" data-kskipacc>' + t('ยังไม่มีใครว่าง · ให้ลูกค้ารอคิว', 'Nobody free yet · guest waits in the queue') + '</button></div>'; }
       return '<div class="khome"><span class="eyebrow">' + t('เช็กอินแล้ว', 'Checked in') + '</span><div class="qno">' + esc(k.q) + '</div><h2>' + t('รอเรียกคิวสักครู่นะคะ', 'We will call your number shortly') + '</h2>' +
-        '<p class="hint">' + esc(k.label || '') + '</p>' + slip + '<p class="hint" style="font-size:16px">' + t('นั่งรอได้เลย เดี๋ยวพนักงานเรียกคิว', 'Please take a seat, we will call your number.') + '</p><p class="hint">' + t('เสร็จแล้วกลับมาที่แท็บเล็ตนี้ แตะ "จ่ายและให้ดาวก่อนกลับ"', 'When you finish, come back here and tap "Pay & rate before you leave".') + '</p>' +
+        '<p class="hint">' + esc(k.label || '') + '</p>' + slip + '<p class="hint" style="font-size:16px">' + t('นั่งรอได้เลย เดี๋ยวพนักงานเรียกคิว', 'Please take a seat, we will call your number.') + '</p><p class="hint">' + t('ทำเสร็จแล้ว พนักงานจะพากลับมาที่แท็บเล็ตนี้', 'When you finish, our staff will bring you back to this tablet.') + '</p>' +
         nextBtn + (k.bid ? acceptHtml(k) : '') + '<button class="btn kb' + (nextBtn || (k.bid && !k.acc) ? ' ghost' : '') + '" data-k="home">' + t('เสร็จ', 'Done') + '</button></div>';
     }
     if (k.screen === 'out') {
@@ -1387,6 +1457,40 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
         (c2.stars && c2.stars <= 3 ? '<label class="f">' + t('บอกเราหน่อยว่าเกิดอะไรขึ้น', 'Tell us what happened') + '<textarea id="cmt">' + esc(c2.cmt) + '</textarea></label>' : '') +
         kv(t('รวม', 'Total'), baht(total), 'total') + '<button class="btn block kb" data-kcheckout' + (c2.stars ? '' : ' disabled') + '>' + (total ? t('จ่าย ', 'Pay ') + baht(total) : t('ส่งดาว', 'Send rating')) + '</button></div></div>';
     }
+    if (k.screen === 'close') {
+      if (!k.list) { api('kClose').then(function (r) { S.k.list = r.list; render(); }).catch(function (e) { toast(errT(e)); }); return '<div class="spin"></div>'; }
+      var open = k.list.filter(function (b) { return b.state === 'open'; }).length;
+      return '<div class="kcol"><h2>' + t('ปิดงาน · ลูกค้าวันนี้', 'Close a job · today\'s guests') + '</h2><p class="hint">' + t('แตะชื่อลูกค้าที่ทำเสร็จแล้ว แล้วยื่นแท็บเล็ตให้ลูกค้า', 'Tap the guest who has finished, then hand them the tablet') + (open ? ' · <b class="cl-red">' + t('ยังไม่ปิด ', 'not closed: ') + open + '</b>' : '') + '</p>' +
+        (k.list.length ? '<div class="cl-list">' + k.list.map(function (b) {
+          var tag = b.state === 'busy' ? '<span class="cl-tag busy">' + t('กำลังทำ', 'In treatment') + '</span>' : b.state === 'closed' ? '<span class="cl-tag ok">✓ ' + t('ปิดแล้ว', 'Closed') + '</span>' : '<span class="cl-tag red">' + t('ยังไม่ปิด', 'Not closed') + '</span>';
+          return '<button class="cl-row ' + b.state + '" data-cl="' + esc(b.id) + '"' + (b.state === 'open' ? '' : ' disabled') + '><span class="cl-q">' + esc(b.q || '·') + '</span><span class="cl-main"><b>' + esc(b.name) + (b.n > 1 ? ' (' + b.n + ')' : '') + '</b><span class="hint">' + esc(nm(prog(b.prog)) || '') + (b.staff ? ' · ' + esc(b.staff) : '') + (b.at && b.at !== '00:00' ? ' · ' + b.at : '') + '</span></span>' + tag + '</button>'; }).join('') + '</div>'
+          : '<div class="empty">' + t('วันนี้ยังไม่มีลูกค้า', 'No guests yet today') + '</div>') +
+        '<button class="btn ghost" data-k="home">' + t('กลับหน้าแรก', 'Home') + '</button></div>';
+    }
+    if (k.screen === 'pgift') return '<div class="khome"><h1>' + t('พาร์ทเนอร์ / โค้ดของขวัญ', 'Partner clinic / gift code') + '</h1><div class="kbtns">' +
+      '<button class="kbig" data-k="partner"><b>' + t('ลูกค้ามาจากคลินิกพาร์ทเนอร์', 'Guest from a partner clinic') + '</b><span>' + t('ถ่ายรูปคูปองหรือบิล', 'Photo of the coupon or bill') + '</span></button>' +
+      '<button class="kbig" data-k="gift"><b>🎁 ' + t('มีโค้ดของขวัญ', 'I have a gift code') + '</b><span>' + t('ใส่โค้ดกับเบอร์ของผู้รับ', 'Type the code and the guest\'s phone') + '</span></button></div><button class="btn ghost" data-k="home">' + t('กลับ', 'Back') + '</button></div>';
+    if (k.screen === 'cladd') {
+      var x = k.b.extra || { lines: [], addons: [], styles: [], ext: 0 }, has = function (kind, id) { return x.lines.some(function (l) { return l.kind === kind && (!id || l.id === id); }); },
+        extN = x.lines.filter(function (l) { return l.kind === 'ext' && l.atClose; }).length, tot = x.lines.reduce(function (a, l) { return a + l.amount; }, 0);
+      return '<div class="kcol"><span class="eyebrow">' + t('พนักงานกด', 'Staff') + ' · ' + esc(k.b.name) + '</span><h2>' + t('มีเก็บเงินเพิ่มไหม?', 'Anything extra to charge?') + '</h2><p class="hint">' + t('ระหว่างทำ ลูกค้าเพิ่มเวลาหรือเพิ่มอะไรไหม แตะให้ครบก่อนยื่นแท็บเล็ต · แตะซ้ำเพื่อเอาออก', 'Did the guest add time or anything during the visit? Tap it before handing over the tablet. Tap again to remove.') + '</p>' +
+        '<div class="ticket"><b>⏱ ' + t('ต่อเวลา 30 นาที', 'Extra 30 min') + ' · ' + baht(x.ext) + '</b><div class="extrow"><button class="btn ghost" data-cladd-ext="-1"' + (extN ? '' : ' disabled') + '>−</button><span class="extn">' + extN + '</span><button class="btn" data-cladd-ext="1">+</button></div></div>' +
+        (x.addons.length ? '<div class="ticket"><b>➕ ' + t('ของเพิ่ม', 'Add-ons') + '</b><div class="chips cl-grid">' + x.addons.map(function (a) { return '<button class="opt cl-add" data-cladd-addon="' + esc(a.id) + '" aria-pressed="' + has('addon', a.id) + '"><span class="t">' + esc(t(a.th, a.en)) + '</span><span class="s">+' + baht(a.price) + '</span></button>'; }).join('') + '</div></div>' : '') +
+        (x.styles.length ? '<div class="ticket"><b>💇 ' + t('ไดร์ทรงพิเศษ Dyson', 'Dyson styling') + '</b><div class="chips cl-grid">' + x.styles.map(function (a) { return '<button class="opt cl-add" data-cladd-style="' + esc(a.id) + '" aria-pressed="' + has('style', a.id) + '"><span class="t">' + esc(t(a.th, a.en)) + '</span><span class="s">+' + baht(a.price) + '</span></button>'; }).join('') + '</div></div>' : '') +
+        '<div class="ticket">' + (x.lines.length ? x.lines.map(function (l) { return kv(t(l.th, l.en), baht(l.amount)); }).join('') + kv(t('เก็บเพิ่มรวม', 'Extra to pay'), baht(tot), 'total') : '<span class="hint">' + t('ยังไม่มียอดเพิ่ม', 'Nothing extra') + '</span>') + '</div>' +
+        (tot > 0 ? '<button class="btn block kb" data-cladd-pay' + (k.busy ? ' disabled' : '') + '>💳 ' + t('เก็บเงินเพิ่ม ', 'Take payment ') + baht(tot) + t(' · รูดบัตร', ' · card') + '</button>' : '<button class="btn block kb" data-cladd-go' + (k.busy ? ' disabled' : '') + '>' + t('ไม่มีเพิ่ม · ยื่นให้ลูกค้าทำแบบประเมิน', 'Nothing extra · hand the tablet to the guest') + '</button>') + '<button class="btn ghost" data-k="close">' + t('กลับ', 'Back') + '</button></div>';
+    }
+    if (k.screen === 'survey') {
+      var sv = k.sv, b3 = k.b, three = function (key, opts) { return '<div class="sv3">' + opts.map(function (o) { return '<button data-sv' + key + '="' + o[0] + '" aria-pressed="' + (sv[key] === o[0]) + '"><span class="sv-e">' + o[1] + '</span>' + o[2] + '</button>'; }).join('') + '</div>'; };
+      return '<div class="kcol survey"><span class="eyebrow">' + esc(b3.name) + '</span><h2>' + t('วันนี้เป็นอย่างไรบ้างคะ', 'How was your visit today?') + '</h2>' +
+        '<div class="ticket"><b>' + t('ความพึงพอใจโดยรวม', 'Overall') + '</b><div class="stars big">' + [1, 2, 3, 4, 5].map(function (n) { return '<button data-svstar="' + n + '" aria-pressed="' + (sv.stars >= n) + '" aria-label="' + n + '">★</button>'; }).join('') + '</div></div>' +
+        '<div class="ticket"><b>' + t('น้ำหนักมือ', 'Massage pressure') + '</b>' + three('press', [['soft', '🪶', t('เบาไป', 'Too soft')], ['ok', '👌', t('พอดี', 'Just right')], ['hard', '💪', t('แรงไป', 'Too strong')]]) + '</div>' +
+        (b3.hair ? '<div class="ticket"><b>' + t('สระ เป่า และทรงผม', 'Wash, blow-dry & hair') + '</b>' + three('hair', [['good', '😍', t('ชอบมาก', 'Loved it')], ['ok', '🙂', t('โอเค', 'OK')], ['bad', '😕', t('ไม่ชอบ', 'Not happy')]]) + '</div>' : '') +
+        '<label class="f">' + t('อยากบอกอะไรเราไหม (ไม่บังคับ)', 'Anything you\'d like to tell us? (optional)') + '<textarea id="sv-cmt">' + esc(sv.cmt || '') + '</textarea></label>' +
+        '<button class="btn block kb" data-svgo' + (sv.stars && !k.busy ? '' : ' disabled') + '>' + (sv.stars ? t('ส่ง', 'Send') : t('แตะดาวก่อนนะคะ', 'Tap the stars first')) + '</button></div>';
+    }
+    if (k.screen === 'svthanks') return '<div class="khome"><h1>' + t('ขอบคุณมากค่ะ', 'Thank you so much') + ' 🙏</h1><p style="font-size:19px">' + t('ถ้าชอบบริการวันนี้ ให้ทิปพนักงานได้โดยตรงนะคะ', 'If you enjoyed it, you can tip our staff directly kha') + '</p><p class="hint">' + t('แล้วพบกันใหม่ค่ะ', 'See you again soon kha') + '</p>' +
+      '<button class="btn kb" data-k="home">' + t('กลับหน้าแรก', 'Home') + '</button></div>';
     if (k.screen === 'shop') return shopHtml(k);
     if (k.screen === 'shopdone') return '<div class="khome"><h1>' + t('ขายเรียบร้อย', 'Sale complete') + '</h1><p class="hint">' + t('ตัดสต็อกให้แล้ว ขอบคุณค่ะ', 'Stock updated. Thank you') + '</p><button class="btn kb" data-k="shop">' + t('ขายรายการต่อไป', 'Next sale') + '</button><button class="btn ghost" data-k="home">' + t('กลับหน้าแรก', 'Home') + '</button></div>';
     if (k.screen === 'thanks') return '<div class="khome"><h1>' + t('ขอบคุณค่ะ', 'Thank you') + '</h1><p class="hint">' + t('แล้วพบกันใหม่', 'See you soon') + '</p><button class="btn kb" data-k="home">' + t('กลับหน้าแรก', 'Home') + '</button></div>';
@@ -1398,7 +1502,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
         '<button class="btn kb ghost" data-paycounter="' + esc(pr.orderId) + '">' + t('จ่ายที่เคาน์เตอร์ (บัตร / เงินสด)', 'Pay at the counter (card / cash)') + '</button>' +
         '<button class="btn ghost" data-paycancelk="' + esc(pr.orderId) + '">' + t('ยกเลิก', 'Cancel') + '</button></div>'; }
     if (k.screen === 'counter') return '<div class="khome"><span class="eyebrow">' + t('จ่ายที่เคาน์เตอร์', 'Pay at the counter') + '</span><h1>฿' + Number(k.amount || 0).toLocaleString('en-US') + '</h1>' +
-      '<p class="hint" style="font-size:20px">' + (k.shop ? t('รูดบัตรที่เครื่อง แล้วพนักงานกดยืนยันด้านล่าง', 'Take the card on the machine, then confirm below') : t('รูดบัตรกับพนักงานที่เคาน์เตอร์<br>จ่ายแล้วหน้าจอนี้จะขึ้นเลขคิวให้เอง', 'Please pay by card with our staff at the counter (cashless shop).<br>Your queue number appears here once paid.')) + '</p>' +
+      '<p class="hint" style="font-size:20px">' + (k.shop || S.nextSurvey ? t('รูดบัตรที่เครื่อง แล้วพนักงานกดยืนยันด้านล่าง', 'Take the card on the machine, then confirm below') + (S.nextSurvey ? '<br>' + t('จ่ายแล้วจะไปหน้าแบบประเมินให้ลูกค้า', 'Then the guest\'s survey opens') : '') : t('รูดบัตรกับพนักงานที่เคาน์เตอร์<br>จ่ายแล้วหน้าจอนี้จะขึ้นเลขคิวให้เอง', 'Please pay by card with our staff at the counter (cashless shop).<br>Your queue number appears here once paid.')) + '</p>' +
       (k.cp ? cardPayHtml(k) : '<div class="spin"></div><button class="btn kb" data-kcard="card">💳 ' + t('พนักงาน: รูดบัตรเสร็จแล้ว', 'Staff: card paid') + '</button>') +
       '<button class="btn ghost" data-paycancelk="' + esc(k.id) + '">' + t('ยกเลิก', 'Cancel') + '</button></div>';
     return '';
@@ -1606,7 +1710,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
 
   /* ---------- gift shop (staff): sell from the cart, then the usual payment; stock in / count / move / write off ---------- */
   S.cart = S.cart || {};
-  function paidDone(kind) { if (kind === 'shop') { S.cart = {}; return go('shopdone'); } go('thanks'); }
+  function paidDone(kind) { if (kind === 'shop') { S.cart = {}; return go('shopdone'); } if (S.nextSurvey) { var nb = S.nextSurvey; S.nextSurvey = null; return go('survey', { b: nb, sv: { stars: 0, press: '', hair: '', cmt: '' } }); } go('svthanks'); }
   function shopLoad(k) { k.loading = true; return stApi('sShop', {}).then(function (r) { k.loading = false; k.sh = r; if (S.k === k) render(); }).catch(function (e) { k.loading = false; k.sh = null; toast(errT(e)); if (S.k === k) go('home'); }); }
   function shopSave(k) { var q = $('k-stq'), n = $('k-stn'), p = $('k-stpin'); if (q) k.stq = q.value; if (n) k.stn = n.value; if (p) k.stpin = p.value; }
   function shopHtml(k) {
@@ -1965,6 +2069,20 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
       k.err = !pt ? t('เลือกคลินิก', 'Choose the clinic') : !f.name ? t('ใส่ชื่อลูกค้า', 'Enter the guest name') : digits.length < 9 ? t('ใส่เบอร์โทรลูกค้าให้ครบ', 'Enter the guest\'s full phone number') : !k.photo ? t('ถ่ายรูปหลักฐานก่อน', 'Take the photo first') : '';
       if (k.err) return render();
       return go('walkin', { useT: true, tickets: [{ prog: pt.prog }], prog: pt.prog, partner: { partner: pt.id, name: f.name, phone: f.phone, intl: /^\+/.test(f.phone) && !/^\+66/.test(f.phone), photo: k.photo, proof: k.proof || 'line' } }); }
+    if (d.cl) { var cb = find(k.list || [], d.cl); if (!cb) return; return go('cladd', { b: cb }); }
+    if ((d.claddExt || d.claddAddon || d.claddStyle) && !k.busy) { k.busy = true;
+      return api('sCloseAdd', { id: k.b.id, ext: d.claddExt ? +d.claddExt : 0, addon: d.claddAddon || '', style: d.claddStyle || '' }).then(function (r) { k.busy = false; k.b.extra = r.extra; k.b.due = r.due; render(); }).catch(function (x) { k.busy = false; toast(errT(x)); render(); }); }
+    if (el.hasAttribute('data-cladd-pay') && !k.busy) { k.busy = true; render(); var pb = k.b;
+      return api('checkout', { id: pb.id, tip: 0, stars: 0, pre: true, returnUrl: returnUrl() }).then(function (r) { k.busy = false; S.nextSurvey = pb; if (r.orderId) return goPay(r, t('ยอดเพิ่ม', 'Extra')); go('survey', { b: pb, sv: { stars: 0, press: '', hair: '', cmt: '' } }); }).catch(function (x) { k.busy = false; toast(errT(x)); render(); }); }
+    if (el.hasAttribute('data-cladd-go')) return go('survey', { b: k.b, sv: { stars: 0, press: '', hair: '', cmt: '' } });
+    if (d.svstar || d.svpress || d.svhair) { var cm = $('sv-cmt'); if (cm) k.sv.cmt = cm.value; if (d.svstar) k.sv.stars = +d.svstar; if (d.svpress) k.sv.press = d.svpress; if (d.svhair) k.sv.hair = d.svhair; return render(); }
+    if (el.hasAttribute('data-svgo')) {
+      var cm2 = $('sv-cmt'); if (cm2) k.sv.cmt = cm2.value; if (!k.sv.stars || k.busy) return; k.busy = true; render();
+      return api('kSurvey', { id: k.b.id, stars: k.sv.stars, press: k.sv.press, hair: k.sv.hair, cmt: k.sv.cmt }).then(function (r) {
+        if (r.due > 0) return api('checkout', { id: k.b.id, tip: 0, stars: k.sv.stars, cmt: k.sv.cmt, returnUrl: returnUrl() }).then(function (r2) { if (r2.url || r2.orderId) return goPay(r2, t('ยอดที่เหลือ', 'Balance')); go('svthanks'); });
+        go('svthanks');
+      }).catch(function (x) { k.busy = false; toast(errT(x)); render(); });
+    }
     if (d.kout) return api('kOut').then(function (r) { var b = find(r.list, d.kout); go('checkout', { view: b.view }); });
     if (d.tip) { S.co[k.view.id].tip = +d.tip; return render(); }
     if (d.star) { var c = $('cmt'); if (c) S.co[k.view.id].cmt = c.value; S.co[k.view.id].stars = +d.star; return render(); }
