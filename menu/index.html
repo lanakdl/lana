@@ -949,7 +949,8 @@ html { scroll-behavior: smooth; scroll-padding-top: 70px; }
     return '<div class="steps">' + p.steps.map(function (s, i) { return '<span class="' + cls[i % 4] + '" style="width:' + (s[2] / tot * 100) + '%"></span>'; }).join('') + '</div>' +
       '<div class="stepl">' + p.steps.map(function (s, i) { return '<div><i class="' + cls[i % 4] + '"></i>' + esc(S.lang !== 'th' ? zh(s[1]) : s[0]) + ' · ' + s[2] + ' ' + t('นาที', 'min') + '</div>'; }).join('') + '</div>';
   }
-  function where(p) { return (p.at || []).map(function (id) { return find(S.cfg.branches, id); }).filter(function (b) { return b && b.active !== false; }).map(nm).join(' · '); }
+  var ONLY = { THAI: ['CBP'] };   /* Thai massage: CBP branch only */
+  function where(p) { var o = ONLY[String(p.id).replace(/\d+$/, '')]; return (o || p.at || []).map(function (id) { return find(S.cfg.branches, id); }).filter(function (b) { return b && b.active !== false; }).map(nm).join(' · '); }
   var PROMOS = [['promo-repair.jpg', 'คอร์สฟื้นฟูผมเสีย 799 บาท 75 นาที', 'Damaged hair repair, 799 baht, 75 min'], ['promo-10.jpg', 'คอร์สสปาและนวด 10 ครั้ง 3999 บาท', 'Spa & massage package, 10 sessions, 3999 baht']];
   var BR = { NIM: { map: 'https://maps.app.goo.gl/jsjXq8fCbYux81BJ7', park: ['จอดรถหน้าร้านได้ 10:00–16:00', 'Parking in front 10:00–16:00', '店门前可停车 10:00–16:00'], walk: ['walk-in ไม่ต้องจอง', 'Walk-in, no booking needed', '直接到店，无需预约'] },
     CBP: { map: 'https://maps.app.goo.gl/yxGbE9bjSkCYS5xt7', park: ['จอดรถได้ทั้งวัน', 'Parking all day', '全天可停车'], walk: ['จองล่วงหน้าได้', 'Bookings welcome', '可提前预约'] } };
@@ -973,7 +974,7 @@ html { scroll-behavior: smooth; scroll-padding-top: 70px; }
           '<div class="packs">' + (many ? items.map(function (x) { return '<div><span>' + esc(vl(x)) + ((x.steps || []).length ? ' · ' + totalMin(x) + ' ' + t('นาที', 'min') : '') + '</span><b class="price">' + baht(x.price) + '</b></div>'; }).join('')
             : '<div><span>' + t('ราคา', 'Price') + '</span><b class="price">' + baht(p.price) + '</b></div>') + '</div>' +
           (p.hair ? '<p class="hint">' + t('ผมยาวจ่ายเพิ่มตามความยาว เพื่อเพิ่มเวลาเป่า เวลานวดของคุณไม่ถูกตัด', 'Long hair adds a small charge for extra blow-dry time. Your massage time stays the same.') + '</p>' : '') +
-          (where(p) ? '<p class="hint">📍 ' + esc(where(p)) + '</p>' : '') + '</div>';
+          (where(p) ? '<p class="hint">📍 ' + (ONLY[String(p.id).replace(/\d+$/, '')] ? t('เฉพาะ', 'Only at ', '仅限 ') : '') + esc(where(p)) + '</p>' : '') + '</div>';
       });
     });
     var hair = (c.hair || []).filter(function (x) { return +x.price > 0; });
