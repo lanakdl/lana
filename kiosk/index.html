@@ -395,6 +395,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
   function errT(e) { var k = String(e && e.message || e), x = ERR[k]; return x ? t(x[0], x[1]) : k; }
   /* Chinese: the English text is looked up in ZH (i18n/zh.json); anything missing stays English */
   var ZH = {
+  "min blow-dry": "分钟吹干",
   "Sound & aroma therapy, dry head massage": "声音与香薰疗法、干式头部按摩",
   "Water-ring wash": "环形水流洗发",
   "Treatment & wet head massage": "护理与湿式头部按摩",
@@ -1499,7 +1500,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
     var addonBox = function (a, top) { var nd = needOf(a), by = inBy(a); return '<label class="addon' + (top ? ' top' : '') + '"><input type="checkbox" data-kaddon="' + a.id + '"' + (pe.addons.indexOf(a.id) >= 0 ? ' checked' : '') + (by ? ' disabled' : '') + '><span><span class="t">' + esc(nm(a)) + '</span>' + (top ? ' <span class="badge">' + t('แนะนำ', 'Recommended') + '</span>' : a.rec ? ' <span class="badge">' + t('ลูกค้าส่วนใหญ่เลือก', 'Most popular') + '</span>' : '') + '<br><span class="s">' + esc(S.lang !== 'th' ? zh(a.desc_en) : a.desc_th) + (nd ? ' · ' + t('รวม', 'Includes') + ' ' + esc(nm(nd)) : '') + '</span></span><span class="p">' + (by ? t('รวมในเซ็ตแล้ว', 'Included') : '+' + baht(a.price + (nd ? nd.price : 0))) + '</span></label>'; };
     var isUp = function (a) { return /^UP/.test(a.id); }, forP = S.cfg.addons.filter(function (a) { return a.for.indexOf(p.id) >= 0 && (!a.res || ((branch(S.branch) || {}).res || {})[a.res] > 0); });
     h += forP.filter(isUp).map(function (a) { return addonBox(a, true); }).join('');
-    if (p.hair) h += '<span class="hint">' + t('ผมยาวแค่ไหน', 'Hair length') + '</span><div class="hair">' + S.cfg.hair.map(function (x) { return '<button class="opt" data-khair="' + x.id + '" aria-pressed="' + (pe.hair === x.id) + '">' + hairSvg(x.id) + '<span class="t" style="font-size:13px">' + esc(nm(x)) + '</span><span class="s">' + (x.price && !p.hairFree ? '+' + baht(x.price) : t('ไม่เพิ่ม', 'no extra')) + '</span></button>'; }).join('') + '</div>';
+    if (p.hair) h += '<span class="hint">' + t('ผมยาวแค่ไหน', 'Hair length') + '</span><div class="hair">' + S.cfg.hair.map(function (x) { return '<button class="opt" data-khair="' + x.id + '" aria-pressed="' + (pe.hair === x.id) + '">' + hairSvg(x.id) + '<span class="t" style="font-size:13px">' + esc(nm(x)) + '</span><span class="s">' + (x.price && !p.hairFree ? '+' + baht(x.price) : t('ไม่เพิ่ม', 'no extra')) + (x.min ? ' · +' + x.min + ' ' + t('นาทีเป่า', 'min blow-dry') : '') + '</span></button>'; }).join('') + '</div>';
     h += forP.filter(function (a) { return !isUp(a); }).map(function (a) { return addonBox(a, false); }).join('');
     if (p.hair) h += '<span class="hint">' + t('ทรงผมตอนเป่า', 'Blow-dry style') + '</span><div class="chips">' + S.cfg.styles.map(function (x) { return chip('data-kstyle="' + x.id + '"', pe.style === x.id, esc(nm(x)) + ' <small>' + (x.price ? '+' + baht(x.price) : t('รวมแล้ว', 'included')) + '</small>'); }).join('') + '</div>';
     h += '<div class="prefs"><div class="prow"><span>' + t('น้ำหนักมือ', 'Pressure') + '</span><div class="chips">' + PRESSURE.map(function (x) { return chip('data-kpref="pressure|' + x[0] + '"', pe.pressure === x[0], S.lang !== 'th' ? zh(x[2]) : x[1]); }).join('') + '</div></div>' +
