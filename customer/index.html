@@ -392,6 +392,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
   /* ---------- helpers ---------- */
   /* Chinese: the English text is looked up in ZH (i18n/zh.json); anything missing stays English */
   var ZH = {
+  "min blow-dry": "分钟吹干",
   "Sound & aroma therapy, dry head massage": "声音与香薰疗法、干式头部按摩",
   "Water-ring wash": "环形水流洗发",
   "Treatment & wet head massage": "护理与湿式头部按摩",
@@ -1578,7 +1579,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
         /* upgrades first, in a big recommended box (defined below, hoisted as var) */
         h += '<!--UP' + i + '-->';
         if (p.hair) h += '<span class="hint">' + t('ผมยาวแค่ไหน', 'How long is the hair?') + '</span><div class="hair">' + S.cfg.hair.map(function (x) {
-          return '<button class="opt" data-hair="' + i + ':' + x.id + '" aria-pressed="' + (pe.hair === x.id) + '">' + hairSvg(x.id) + '<span class="t" style="font-size:13px">' + esc(nm(x)) + '</span><span class="s">' + (x.price && !p.hairFree ? '+' + baht(x.price) : t('ไม่เพิ่ม', 'no extra')) + '</span></button>'; }).join('') + '</div>';
+          return '<button class="opt" data-hair="' + i + ':' + x.id + '" aria-pressed="' + (pe.hair === x.id) + '">' + hairSvg(x.id) + '<span class="t" style="font-size:13px">' + esc(nm(x)) + '</span><span class="s">' + (x.price && !p.hairFree ? '+' + baht(x.price) : t('ไม่เพิ่ม', 'no extra')) + (x.min ? ' · +' + x.min + ' ' + t('นาทีเป่า', 'min blow-dry') : '') + '</span></button>'; }).join('') + '</div>';
         var addonH = function (a) {
           var top = /^UP/.test(a.id), tf = i === 0 && tierFree().indexOf(a.id) >= 0, v = tf || (i === 0 && free.indexOf(a.id) >= 0), on = pe.addons.indexOf(a.id) >= 0;
           var ndA = a.needs && addon(a.needs), nd = ndA && ndA.for.indexOf(p.id) >= 0 ? ndA : null;   /* partner ticket: foot upgrade = 60-min upgrade + foot (+400) */
