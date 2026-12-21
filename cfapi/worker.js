@@ -2019,7 +2019,12 @@ function cRule(k) { return k && k.rule === 'quiet' && (LANA.PARTNERS || []).some
 
 var LN_C = { LEAD: 30, HOLD_MIN: 20, PAY_MIN: 15, MAX_UPCOMING: 2, DAYS: 8, STEP: 30 };
 
+var LN_COUNTER = false;   /* request from the shop tablet: guests pay on the card machine at the counter, no Beam link */
 function custApi(req, store, now) {
+  LN_COUNTER = !!req.kiosk;
+  try { return custApi0(req, store, now); } finally { LN_COUNTER = false; }
+}
+function custApi0(req, store, now) {
   var a = req.action;
   if (a !== 'config' && a !== 'hello') lnDuty(store, now);
   if (a === 'config') return cConfig(store);
@@ -2652,8 +2657,8 @@ function cClaim(me, req, store, now) {
 /* ---------- orders and Beam ---------- */
 function cNewOrder(store, now, o, returnUrl) {
   o.id = 'O' + lnId(9); o.status = 'pending'; o.createdAt = cStamp(now); o.paidAt = '';
-  var link = store.beamCreate(o, returnUrl, now);
-  o.beamId = link.id; o.beamUrl = link.url;
+  if (LN_COUNTER) { o.beamId = ''; o.beamUrl = ''; o.counter = 'TRUE'; }
+  else { var link = store.beamCreate(o, returnUrl, now); o.beamId = link.id; o.beamUrl = link.url; }
   store.saveOrder(o); store.log('', o.bookingId || '', 'order_' + o.kind, o.id + ' ' + o.amount);
   return o;
 }
@@ -3270,13 +3275,17 @@ export class Shop {
     if (r.status !== 200) return;
     var sub = (await r.json()).sub; if (sub) this.idt.set(key, { sub: sub, exp: Date.now() + 1800e3 });
   }
-  async after(job, st) {
+  async after(job, st, req) {
     var self = this, failed = null;
     /* Beam links made after the engine ran: patch the orders, or undo the hold if Beam said no */
     for (var i = 0; i < job.beam.length; i++) {
       var x = job.beam[i], o = x.o;
       try { var link = await this.beamCreateNet(o, x.returnUrl); o.beamId = link.id; o.beamUrl = link.url; job.urls = job.urls || {}; job.urls[o.id] = link.url; }
       catch (e) {
+        if (req && req.kiosk && req.app === 'cust') {   /* tablet: Beam is down, but the card machine at the counter still works, so keep the order */
+          st.log('', o.bookingId || '', 'beam_error_counter_only', String(e.message).slice(0, 300));
+          o.beamUrl = ''; job.urls = job.urls || {}; job.urls[o.id] = ''; st.saveOrder(o); continue;
+        }
         failed = 'PAY_FAILED'; st.log('', o.bookingId || '', 'beam_error', String(e.message).slice(0, 300));
         o.status = 'cancelled'; o.beamUrl = '';
         var b = o.bookingId ? lnFind(st.bookings(), o.bookingId) : null;
@@ -3376,7 +3385,7 @@ export class Shop {
       out = req.app === 'cust' ? custApi(req, st, now) : req.app === 'owner' ? ownerApi(req, st, now) : req.app === 'station' ? stationApi(req, st, now) : staffApi(req, st, now);
     } catch (e) { err = String(e && e.message || e); }
     this.flush(job.dirty);
-    var failed = await this.after(job, st);
+    var failed = await this.after(job, st, req);
     if (job.push.length) await this.linePush(job.push, st);
     if (!err && !failed && req.app === 'station' && req.action === 'sBook' && out && out.ok) await this.bookNote(req, out, st).catch(function () {});
     if (!err && !failed && req.app === 'station' && out && out.groupNote) { await this.groupNote(req.branch, out.groupNote, st).catch(function () {}); delete out.groupNote; }
