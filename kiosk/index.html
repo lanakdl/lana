@@ -1945,7 +1945,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
     var k = S.k, p = prog(k.prog), req = { prog: k.prog, person: k.person, pack: k.useT ? '1' : (k.pack || '1'), returnUrl: returnUrl() };
     if (k.partner) {
       return api('kPartner', Object.assign({}, k.partner, { person: k.person, returnUrl: returnUrl() })).then(function (r) {
-        if (r.url) return goPay(r, nm(p));
+        if (r.orderId || r.url) return goPay(r, nm(p));
         go('queue', { q: r.q, vkey: r.vkey, bid: r.bookingId, view: r.booking || undefined, label: nm(p) + ' · ' + t('เริ่ม ', 'starts ') + hm(r.start) });
       }).catch(function (e) { var m = String(e.message);
         if (['CLAIMED', 'BAD_PHONE', 'NEED_NAME', 'NEED_PHOTO', 'PARTNER_TIME'].indexOf(m) >= 0) return go('partner', { pt: k.partner.partner, proof: k.partner.proof, photo: k.partner.photo, pf: { name: k.partner.name, phone: k.partner.phone }, err: errT(e) });
@@ -1966,7 +1966,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
     api('kStart', req).then(function (r) {
       k.fullErr = false;
       if (r.match) { k.match = r.match; k.who = { phone: k.phoneRaw, email: k.email }; k.err = ''; return render(); }
-      if (r.url) return goPay(r, nm(p));
+      if (r.orderId || r.url) return goPay(r, nm(p));
       go('queue', { q: r.q, vkey: r.vkey, bid: r.bookingId, view: r.booking || undefined, label: nm(p) + ' · ' + t('เริ่ม ', 'starts ') + hm(r.start) });
     }).catch(function (e) { var m = String(e.message); k.fullErr = m === 'FULL' || m === 'TOO_LATE'; k.err = errT(e); render(); });
   }
@@ -2088,7 +2088,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
     if (d.star) { var c = $('cmt'); if (c) S.co[k.view.id].cmt = c.value; S.co[k.view.id].stars = +d.star; return render(); }
     if (d.kcheckout !== undefined) {
       var co = S.co[k.view.id], cm = $('cmt'); if (cm) co.cmt = cm.value;
-      return api('checkout', { id: k.view.id, tip: co.tip, stars: co.stars, cmt: co.cmt, returnUrl: returnUrl() }).then(function (r) { if (r.url) return goPay(r, t('ยอดค้างและทิป', 'Balance and tip')); go('thanks'); }).catch(function (x) { toast(errT(x)); });
+      return api('checkout', { id: k.view.id, tip: co.tip, stars: co.stars, cmt: co.cmt, returnUrl: returnUrl() }).then(function (r) { if (r.orderId || r.url) return goPay(r, t('ยอดค้างและทิป', 'Balance and tip')); go('thanks'); }).catch(function (x) { toast(errT(x)); });
     }
   });
   document.addEventListener('change', function (e) {
