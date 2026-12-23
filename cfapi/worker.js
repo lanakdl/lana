@@ -194,6 +194,8 @@ function lnNormPhone(raw, intl) {
   if (d.charAt(0) === '0') d = d.slice(1);
   return '+66' + d;
 }
+/* a staff member's branch: one id (NIM), a list (NIM,CBP) or ALL = works at every branch */
+function lnAt(staff, branchId) { var v = String((staff && staff.branch) || '').toUpperCase().trim(); return v === 'ALL' || v.split(/[\s,|]+/).indexOf(String(branchId || '').toUpperCase()) >= 0; }
 function lnCanDo(staff, progId) { var s = String(staff.skills || 'ALL').toUpperCase(); return s === 'ALL' || s.split(',').map(function (x) { return x.trim(); }).indexOf(progId) >= 0; }
 
 /* seats one person's visit needs, in order, with hair / style / add-on minutes added */
@@ -251,7 +253,7 @@ function lnOccupied(bookings, exceptId, nowMin) {
 var LN_GROUP = { thai: 'mass', chair: 'mass', oil: 'mass', wash: 'hair', dry: 'hair' };
 function lnRole(s) { var r = String(s.role || '').trim().toLowerCase(); return /นวด|mass/.test(r) ? 'mass' : /ผม|hair/.test(r) ? 'hair' : 'both'; }
 function lnCrewCaps(branch, staff) {
-  var on = (staff || []).filter(function (s) { return s.branch === branch.id && String(s.active).toUpperCase() !== 'FALSE'; });
+  var on = (staff || []).filter(function (s) { return lnAt(s, branch.id) && String(s.active).toUpperCase() !== 'FALSE'; });
   var cap = { mass: 0, hair: 0, all: on.length };
   on.forEach(function (s) { var r = lnRole(s); if (r !== 'hair') cap.mass++; if (r !== 'mass') cap.hair++; });
   if (+branch.massStaff > 0) cap.mass = +branch.massStaff;
@@ -273,7 +275,7 @@ function lnDuty(store, now) {
   var sf = store.staff(), sh = store.shifts().filter(function (r) { return r.date === now.date && !r.out; });
   store.branches().forEach(function (br) {
     br._duty = null; if (now.min < LANA.OPEN + 45) return;
-    var on = sf.filter(function (s) { return s.branch === br.id && sh.some(function (r) { return r.staffId === s.id; }); }); if (!on.length) return;
+    var on = sf.filter(function (s) { return lnAt(s, br.id) && sh.some(function (r) { return r.staffId === s.id && (!r.branch || r.branch === br.id); }); }); if (!on.length) return;
     var d = { date: now.date, mass: 0, hair: 0, all: on.length }; on.forEach(function (s) { var r = lnRole(s); if (r !== 'hair') d.mass++; if (r !== 'mass') d.hair++; });
     br._duty = d;
   });
@@ -681,6 +683,11 @@ function staffApi(req, store, now) {
   if (!sid) throw new Error('LOGIN');
   var me = lnFind(store.staff(), sid);
   if (!me || String(me.active).toUpperCase() !== 'TRUE') throw new Error('LOGIN');
+  if (!lnFind(store.branches(), me.branch)) {   /* ALL / a list: today's branch = where they clocked in */
+    var sh0 = store.shifts().filter(function (r) { return r.staffId === me.id && r.date === now.date; }).pop();
+    var hb = sh0 && sh0.branch || (store.branches().filter(function (b) { return lnAt(me, b.id) && String(b.active).toUpperCase() !== 'FALSE'; })[0] || {}).id;
+    me = Object.assign({}, me, { branch: hb || me.branch });
+  }
   if (a === 'feed') return apiFeed(me, store, now);
   if (a === 'clock') return store.lock(function () { return apiClock(me, req, store, now); });
   if (a === 'accept') return store.lock(function () { return apiAccept(me, req, store, now); });
@@ -954,7 +961,7 @@ function apiPayReport(me, store, now) {
   });
   lnSales(store, '0000', '9999').forEach(function (x) { if (x.sid !== me.id) return; out.push({ date: x.date, q: '', prog: x.what, lines: [{ label: x.what, amount: x.amount }], total: x.amount, held: false, status: 'done' }); days[x.date] = (days[x.date] || 0) + x.amount; });
   store.shifts().forEach(function (r) { if (r.staffId === me.id && !(r.date in fees)) { fees[r.date] = 0; days[r.date] = days[r.date] || 0; } });
-  if (me.type === 'HR') store.shifts().forEach(function (r) { if (r.staffId !== me.id) return; var w = lnWage(me, r, now), m = lnWageMin(r, now); if (!w) return; days[r.date] = (days[r.date] || 0) + w; out.push({ date: r.date, q: '', prog: 'ค่าแรงรายชั่วโมง', lines: [{ label: Math.floor(m / 60) + ' ชม. ' + (m % 60) + ' นาที × ' + (+me.hourly || 50) + ' บาท/ชม.', amount: w }], total: w, held: false, status: 'done' }); });
+  if (me.type === 'HR') store.shifts().forEach(function (r) { if (r.staffId !== me.id) return; var w = lnWage(me, r, now), m = lnWageMin(r, now, me); if (!w) return; days[r.date] = (days[r.date] || 0) + w; out.push({ date: r.date, q: '', prog: 'ค่าแรงรายชั่วโมง', lines: [{ label: Math.floor(m / 60) + ' ชม. ' + (m % 60) + ' นาที × ' + (+me.hourly || 50) + ' บาท/ชม.', amount: w }], total: w, held: false, status: 'done' }); });
   /* past days: top-up is final; today: shown as "so far" */
   Object.keys(fees).forEach(function (d) {
     var tu = lnTopUp(store, me, d, fees[d]);
@@ -983,11 +990,11 @@ function lnOtMin(r) {   /* from the normal end of day to the asked end, cut at t
 }
 /* hourly staff (type HR, column hourly = baht per hour): paid for time clocked in up to the normal end of day (later time is overtime), plus the 10% share like full-time */
 function lnIsShare(s) { return !!s && (s.type === 'FT' || s.type === 'HR'); }
-function lnWageMin(r, now) {
-  var a = lnHMtoMin(r.in), cap = lnHMtoMin(LANA.OT.from), z = r.out && r.outNote !== 'ระบบออกงานให้อัตโนมัติ' ? lnHMtoMin(r.out) : (now && r.date === now.date && !r.out ? now.min : cap);
+function lnWageMin(r, now, s) {   /* hourly staff: from clock-in to clock-out (up to 30 min after closing), counted to the minute */
+  var a = lnHMtoMin(r.in), cap = s && s.type === 'HR' ? Math.max(lnHMtoMin(LANA.OT.from), LANA.CLOSE + 30) : lnHMtoMin(LANA.OT.from), z = r.out && r.outNote !== 'ระบบออกงานให้อัตโนมัติ' ? lnHMtoMin(r.out) : (now && r.date === now.date && !r.out ? now.min : cap);
   return Math.max(0, Math.min(z, cap) - a);
 }
-function lnWage(s, r, now) { return s && s.type === 'HR' ? Math.round(lnWageMin(r, now) * (+s.hourly || 50) / 60) : 0; }
+function lnWage(s, r, now) { return s && s.type === 'HR' ? Math.round(lnWageMin(r, now, s) * (+s.hourly || 50) / 60) : 0; }
 function lnHMtoMin(s) { var p = String(s || '').split(':'); return (+p[0] || 0) * 60 + (+p[1] || 0); }
 function apiOT(me, req, store, now) {
   var sh = store.shifts().filter(function (r) { return r.staffId === me.id && r.date === now.date; }).pop();
@@ -1041,7 +1048,7 @@ function staffTick(store, now) {
       var start = b.handoff ? now.min : b.people[0].alloc[0].start;
       if (start - now.min > 15) return; /* booked guest who checked in very early: wait until 15 min before */
       var free = staff.filter(function (s) {
-        return String(s.active).toUpperCase() === 'TRUE' && s.branch === b.branch && onShift[s.id] && !busy[s.id] && s.lineUserId &&
+        return String(s.active).toUpperCase() === 'TRUE' && lnAt(s, b.branch) && onShift[s.id] && !busy[s.id] && s.lineUserId &&
           b.people.every(function (pe) { return lnCanDo(s, pe.prog); });
       }).sort(function (x, y) { return (jobs[x.id] || 0) - (jobs[y.id] || 0); });
       var sent = b.notified || [], fresh = free.filter(function (s) { return sent.indexOf(s.id) < 0; });
@@ -1106,12 +1113,12 @@ function lnReports(store) {
   });
   /* daily guarantee for part-timers who clocked in (also on days with no job) */
   store.shifts().forEach(function (r) { var s = lnFind(staff, r.staffId), k = r.date + '|' + r.staffId; if (!s || s.type === 'FT') return;
-    if (!pay[k]) pay[k] = { date: r.date, branch: s.branch, staffId: s.id, name: s.name, type: s.type === 'HR' ? 'รายชั่วโมง' : 'พาร์ทไทม์', jobs: 0, fee: 0, tips: 0, held: 0, early: 0, waiting: 0 };
-    var w = lnWage(s, r); if (w) { pay[k].wage = (pay[k].wage || 0) + w; pay[k].fee += w; D(r.date, s.branch).payroll += w; } });
+    if (!pay[k]) pay[k] = { date: r.date, branch: r.branch || s.branch, staffId: s.id, name: s.name, type: s.type === 'HR' ? 'รายชั่วโมง' : 'พาร์ทไทม์', jobs: 0, fee: 0, tips: 0, held: 0, early: 0, waiting: 0 };
+    var w = lnWage(s, r); if (w) { pay[k].wage = (pay[k].wage || 0) + w; pay[k].fee += w; D(r.date, r.branch || s.branch).payroll += w; } });
   lnSales(store, '0000', '9999').forEach(function (x) {   /* 5% to the staff member who sold a course */
     var s = lnFind(staff, x.sid); if (!s) return; var k = x.date + '|' + s.id;
-    var P = pay[k] = pay[k] || { date: x.date, branch: s.branch, staffId: s.id, name: s.name, type: s.type === 'FT' ? 'ประจำ' : s.type === 'HR' ? 'รายชั่วโมง' : 'พาร์ทไทม์', jobs: 0, fee: 0, tips: 0, held: 0, early: 0, waiting: 0 };
-    P.sell = (P.sell || 0) + x.amount; P.fee += x.amount; D(x.date, s.branch).payroll += x.amount;
+    var P = pay[k] = pay[k] || { date: x.date, branch: x.branch || s.branch, staffId: s.id, name: s.name, type: s.type === 'FT' ? 'ประจำ' : s.type === 'HR' ? 'รายชั่วโมง' : 'พาร์ทไทม์', jobs: 0, fee: 0, tips: 0, held: 0, early: 0, waiting: 0 };
+    P.sell = (P.sell || 0) + x.amount; P.fee += x.amount; D(x.date, x.branch || s.branch).payroll += x.amount;
   });
   Object.keys(pay).forEach(function (k) { var P = pay[k], s = lnFind(staff, P.staffId), tu = lnTopUp(store, s, P.date, P.fee - (P.sell || 0));
     P.topup = tu; if (tu) { P.fee += tu; D(P.date, P.branch).payroll += tu; } });
@@ -1184,7 +1191,7 @@ function ownerApi(req, store, now) {
       tsh.otStatus = req.ok ? 'ok' : 'no'; tsh.otBy = 'owner'; store.updateShift(tsh); store.log('owner', '', 'ot_' + tsh.otStatus, tk);
     }
     var of = String(req.from || now.date.slice(0, 7) + '-01'), ot = String(req.to || now.date), rate = lnOtRate();
-    var list = store.shifts().filter(function (r) { var s = lnFind(staff, r.staffId); return r.otUntil && r.date >= of && r.date <= ot && s && inBr(s.branch); }).map(function (r) {
+    var list = store.shifts().filter(function (r) { var s = lnFind(staff, r.staffId); return r.otUntil && r.date >= of && r.date <= ot && s && (br === 'ALL' || lnAt(s, br)); }).map(function (r) {
       var s = lnFind(staff, r.staffId), m = lnOtMin(r), p = String(r.otPhoto || '');
       return { k: r.staffId + '|' + r.date + '|' + r.in, name: s.name, branch: s.branch, date: r.date, inAt: r.in, out: r.out || '', auto: r.outNote === 'ระบบออกงานให้อัตโนมัติ', until: r.otUntil, note: r.otNote || '', status: r.otStatus || 'pending', min: m, pay: Math.round(m * rate),
         photo: /^https?:/i.test(p) ? p : p && store.photoUrl ? store.photoUrl(p) : '' };
@@ -1223,7 +1230,7 @@ function ownerApi(req, store, now) {
     var guests = 0; tot.byPartner = {}; bks.forEach(function (b) { if (inBr(b.branch) && b.date === date && (b.status === 'finished' || b.status === 'done')) { guests += b.people.length; if (b.partner) { var pn = (lnFind(LANA.PARTNERS || [], b.partner) || {}).name_th || b.partner; tot.byPartner[pn] = (tot.byPartner[pn] || 0) + 1; } } });
     var dayPay = pay.filter(function (p) { return p.date === date; }).map(function (p) { return { name: p.name, jobs: p.jobs, fee: Math.round(p.fee), tips: p.tips, total: Math.round(p.fee + p.tips) }; });
     tot.payroll = dayPay.reduce(function (t, p) { return t + p.total; }, 0);
-    var att = store.shifts().filter(function (r) { var s = lnFind(staff, r.staffId); return r.date === date && s && inBr(s.branch); }).map(function (r) {
+    var att = store.shifts().filter(function (r) { var s = lnFind(staff, r.staffId); return r.date === date && s && (br === 'ALL' || lnAt(s, br)); }).map(function (r) {
       var s = lnFind(staff, r.staffId), a = toMinHM(r.in), z = r.out ? toMinHM(r.out) : (date === now.date ? now.min : 0);
       return { name: s.name, branch: s.branch, inAt: r.in, outAt: r.out || '', open: !r.out, auto: !!r.outNote, photo: String(r.photo || ''), via: r.inDistance === 'station' ? 'ipad' : 'app', hours: z > a ? Math.round((z - a) / 6) / 10 : 0 };
     }).sort(function (x, y) { return x.inAt < y.inAt ? -1 : 1; });
@@ -1268,7 +1275,7 @@ function ownerApi(req, store, now) {
       });
     });
     lnSales(store, from, to).forEach(function (x) {   /* 5% to the staff member who sold a course */
-      var s = lnFind(staff, x.sid); if (!s || !inBr(s.branch)) return;
+      var s = lnFind(staff, x.sid); if (!s || !(br === 'ALL' || lnAt(s, br))) return;
       var P = people[s.id] = people[s.id] || { id: s.id, name: s.name, type: s.type === 'FT' ? 'ประจำ' : s.type === 'HR' ? 'รายชั่วโมง' : 'พาร์ทไทม์', jobs: 0, fee: 0, tips: 0, held: 0 };
       P.fee += x.amount; P.sell = (P.sell || 0) + x.amount;
       list.push({ date: x.date, time: '', q: '', what: x.what, steps: '', shared: 1, name: s.name, sid: s.id, fee: x.amount, tip: 0, held: false, waiting: false, early: false, lines: [{ label: x.what, amount: x.amount }], sale: true });
@@ -1277,7 +1284,7 @@ function ownerApi(req, store, now) {
     var dayFee = {};
     list.forEach(function (x) { if (!x.held && !x.sale) { var k = x.date + '|' + x.sid; dayFee[k] = (dayFee[k] || 0) + x.fee; } });
     store.shifts().forEach(function (r) {
-      var s = lnFind(staff, r.staffId); if (!s || lnIsShare(s) || !inBr(s.branch) || r.date < from || r.date > to || r.date >= now.date) return;
+      var s = lnFind(staff, r.staffId); if (!s || lnIsShare(s) || !(br === 'ALL' || lnAt(s, br)) || r.date < from || r.date > to || r.date >= now.date) return;
       var k = r.date + '|' + s.id; if (dayFee[k] === -1) return;
       var tu = lnTopUp(store, s, r.date, dayFee[k] || 0); dayFee[k] = -1; if (!tu) return;
       var P = people[s.id] = people[s.id] || { id: s.id, name: s.name, type: 'พาร์ทไทม์', jobs: 0, fee: 0, tips: 0, held: 0 };
@@ -1285,8 +1292,8 @@ function ownerApi(req, store, now) {
       list.push({ date: r.date, time: '22:00', q: '', what: 'ประกันค่ามือขั้นต่ำ ' + LANA.DAILY_MIN + ' (ร้านเติมให้ครบ)', steps: '', shared: 1, name: s.name, sid: s.id, fee: tu, tip: 0, held: false, waiting: false, early: false, topup: true, lines: [] });
     });
     store.shifts().forEach(function (r) {   /* hourly staff: time clocked in */
-      var s = lnFind(staff, r.staffId); if (!s || s.type !== 'HR' || !inBr(s.branch) || r.date < from || r.date > to) return;
-      var w = lnWage(s, r, now), m = lnWageMin(r, now); if (!w) return;
+      var s = lnFind(staff, r.staffId); if (!s || s.type !== 'HR' || !(br === 'ALL' || lnAt(s, br)) || r.date < from || r.date > to) return;
+      var w = lnWage(s, r, now), m = lnWageMin(r, now, s); if (!w) return;
       var P = people[s.id] = people[s.id] || { id: s.id, name: s.name, type: 'รายชั่วโมง', jobs: 0, fee: 0, tips: 0, held: 0 };
       P.fee += w; P.wage = (P.wage || 0) + w;
       list.push({ date: r.date, time: r.in, q: '', what: 'ค่าแรงรายชั่วโมง ' + Math.floor(m / 60) + ' ชม. ' + (m % 60) + ' นาที × ' + (+s.hourly || 50), steps: '', shared: 1, name: s.name, sid: s.id, fee: w, tip: 0, held: false, waiting: false, early: false, lines: [] });
@@ -1431,7 +1438,7 @@ function stationApi0(req, store, now) {
       return { orderId: so.id, url: so.beamUrl, amount: total };
     }
     if (a === 'sStock') {   /* receive, count, move between branches: staff name + PIN */
-      var sp = lnFind(store.staff(), req.staffId); if (!sp || sp.branch !== br.id) throw new Error('BAD_STAFF');
+      var sp = lnFind(store.staff(), req.staffId); if (!sp || !lnAt(sp, br.id)) throw new Error('BAD_STAFF');
       if (!String(sp.pin || '').trim() || String(req.pin || '').trim() !== String(sp.pin).trim()) throw new Error('BAD_PIN');
       var prd = lnFind(LANA.PRODUCTS || [], req.product); if (!prd) throw new Error('NOT_FOUND');
       var qn = Math.round(+req.qty), note = String(req.note || '').slice(0, 100), have = lnStockOf(store, br.id)[prd.id] || 0;
@@ -1628,7 +1635,7 @@ function stationApi0(req, store, now) {
         po = { id: 'O' + lnId(9), memberId: db0.memberId || '', kind: 'checkout', amount: due0, status: 'pending', prog: '', count: 1, bookingId: db0.id, beamId: '', beamUrl: '', items: JSON.stringify(db0.due || []), label: 'Lana balance', createdAt: cStamp(now), paidAt: '' };
       } else po = lnFind(store.orders(), req.id);
       if (!po) throw new Error('NOT_FOUND');
-      var payer = lnFind(store.staff(), req.staffId); if (!payer || payer.branch !== br.id) throw new Error('BAD_STAFF');
+      var payer = lnFind(store.staff(), req.staffId); if (!payer || !lnAt(payer, br.id)) throw new Error('BAD_STAFF');
       if (!String(payer.pin || '').trim() || String(req.pin || '').trim() !== String(payer.pin).trim()) throw new Error('BAD_PIN');
       if (po.status === 'paid') throw new Error('ALREADY_PAID');
       if (po.status !== 'pending' && po.status !== 'expired' && po.status !== 'cancelled') throw new Error('NOT_NOW');
@@ -1811,7 +1818,7 @@ function lnStationTick(store, now) {
 }
 function stAccept(b, br, req, store, now) {
   var s = lnFind(store.staff(), req.staffId);
-  if (!s || s.branch !== br.id || String(s.active).toUpperCase() === 'FALSE') throw new Error('BAD_STAFF');
+  if (!s || !lnAt(s, br.id) || String(s.active).toUpperCase() === 'FALSE') throw new Error('BAD_STAFF');
   /* must clock in first (own PIN + photo), so a job cannot clock in someone who is not here */
   if (!store.shifts().some(function (r) { return r.staffId === s.id && r.date === now.date && !r.out; })) throw new Error('CLOCK_IN_FIRST');
   var all = store.bookings();
@@ -1826,7 +1833,7 @@ function stAccept(b, br, req, store, now) {
   if (b.status !== 'checkedin') throw new Error('TAKEN');
   /* a couple / group: each guest may have their own therapist (crew[i] = staff for guest i, blank = the one accepting) */
   var staffOK = function (id) { if (!id || id === s.id) return s;
-    var x = lnFind(store.staff(), id); if (!x || x.branch !== br.id || String(x.active).toUpperCase() === 'FALSE') throw new Error('BAD_STAFF');
+    var x = lnFind(store.staff(), id); if (!x || !lnAt(x, br.id) || String(x.active).toUpperCase() === 'FALSE') throw new Error('BAD_STAFF');
     if (!store.shifts().some(function (r) { return r.staffId === x.id && r.date === now.date && !r.out; })) throw new Error('CLOCK_IN_FIRST'); return x; };
   /* plan[guest][step] = who does each step (foot massage / wash / dry), picked when the job starts; later steps begin with that person */
   var plan = Array.isArray(req.plan) ? b.people.map(function (pe, i) { var row = Array.isArray(req.plan[i]) ? req.plan[i] : [];
@@ -1900,7 +1907,7 @@ function stShop(br, store, now) {
   var bal = lnStockOf(store, br.id), staff = store.staff();
   return { products: (LANA.PRODUCTS || []).filter(function (p) { return lnOnSale(p); }).map(function (p) { return { id: p.id, name_th: p.name_th, name_en: p.name_en || p.name_th, price: +p.price, cat: p.cat || '', img: p.img || '', stock: bal[p.id] || 0, low: +p.low || 0 }; }),
     branches: store.branches().filter(function (b) { return lnTrue(b.active) && b.id !== br.id; }).map(function (b) { return { id: b.id, name: b.name_th || b.id }; }),
-    staff: staff.filter(function (s) { return s.branch === br.id && String(s.active).toUpperCase() !== 'FALSE' && String(s.pin || '').trim(); }).map(function (s) { return { id: s.id, name: s.name }; }),
+    staff: staff.filter(function (s) { return lnAt(s, br.id) && String(s.active).toUpperCase() !== 'FALSE' && String(s.pin || '').trim(); }).map(function (s) { return { id: s.id, name: s.name }; }),
     log: (store.stock ? store.stock() : []).filter(function (r) { return r.branch === br.id; }).slice(-30).reverse().map(function (r) { var p = lnFind(LANA.PRODUCTS || [], r.product) || {}, s = lnFind(staff, r.by) || {};
       return { date: r.date, time: r.time, name: p.name_th || r.product, qty: +r.qty, kind: r.kind, by: s.name || '', note: r.note || '' }; }) };
 }
@@ -1954,7 +1961,7 @@ function stSeatNow(br, b, occ, now) {
 function stBoard(br, store, now) {
   var all = store.bookings().filter(function (b) { return b.branch === br.id && b.date === now.date; }), staff = store.staff();
   var nm = function (id) { return (lnFind(staff, id) || {}).name || ''; };
-  var people = staff.filter(function (s) { return s.branch === br.id && String(s.active).toUpperCase() !== 'FALSE'; }).map(function (s) {
+  var people = staff.filter(function (s) { return lnAt(s, br.id) && String(s.active).toUpperCase() !== 'FALSE'; }).map(function (s) {
     var cur = all.filter(function (b) { return b.status === 'inservice' && b.staffId === s.id; }).map(function (b) { return b.q || b.code; });
     var done = all.filter(function (b) { return (b.status === 'finished' || b.status === 'done') && lnInCrew(b, s.id); }).length;
     var sh = store.shifts().filter(function (r) { return r.staffId === s.id && r.date === now.date; }), on = sh.some(function (r) { return !r.out; });
@@ -2912,7 +2919,7 @@ function cKiosk(a, req, store, now) {
     var lastBy = {}; store.bookings().forEach(function (b) { if (b.branch !== br.id || b.date !== now.date || !(+b.svcStart > 0)) return;
       var ids = b.crew && b.crew.length ? b.crew.map(function (c) { return c.id; }) : [b.staffId]; (b.live || []).forEach(function (r) { if (r.staffId && ids.indexOf(r.staffId) < 0) ids.push(r.staffId); });
       ids.forEach(function (id) { if (id && (!(id in lastBy) || +b.svcStart > lastBy[id])) lastBy[id] = +b.svcStart; }); });
-    return { staff: store.staff().filter(function (s) { return s.branch === br.id && String(s.active).toUpperCase() !== 'FALSE'; }).map(function (s) { return { id: s.id, name: s.name, on: onIds.indexOf(s.id) >= 0, pin: !!String(s.pin || '').trim(), lastMin: s.id in lastBy ? lastBy[s.id] : -1, last: s.id in lastBy ? lnHM(lastBy[s.id]) : '', busy: store.bookings().filter(function (b) { return b.branch === br.id && b.date === now.date && b.status === 'inservice' && b.staffId === s.id; }).map(function (b) { return b.q || b.code; }) }; })
+    return { staff: store.staff().filter(function (s) { return lnAt(s, br.id) && String(s.active).toUpperCase() !== 'FALSE'; }).map(function (s) { return { id: s.id, name: s.name, on: onIds.indexOf(s.id) >= 0, pin: !!String(s.pin || '').trim(), lastMin: s.id in lastBy ? lastBy[s.id] : -1, last: s.id in lastBy ? lnHM(lastBy[s.id]) : '', busy: store.bookings().filter(function (b) { return b.branch === br.id && b.date === now.date && b.status === 'inservice' && b.staffId === s.id; }).map(function (b) { return b.q || b.code; }) }; })
       .sort(function (x, y) { return (y.on ? 1 : 0) - (x.on ? 1 : 0); }) }; }
   if (a === 'kOut') return { list: store.bookings().filter(function (b) { return b.branch === br.id && b.date === now.date && b.status === 'finished'; }).map(function (b) { return { id: b.id, q: b.q || b.code, name: b.people[0].name, due: lnSum(b.due || []), view: cView(b, store, now, false) }; }) };
   /* close every job: today's guests at this branch, staff tap one, the guest fills a short survey (then pays what is left) */
