@@ -1460,6 +1460,15 @@ function stationApi0(req, store, now) {
     if (a === 'sPrinted') { var pb = lnFind(store.bookings(), req.id); if (pb && pb.branch === br.id) { pb.printDone = Math.max(+pb.printDone || 0, +req.n || 0); store.saveBooking(pb); } return { ok: true }; }
     /* booking taken by phone / Facebook page: seats are held, the guest pays at the counter tablet when they arrive */
     /* one-off fix 18 Dec 2026 (CBP): a guest paid 4,990 for head spa x11 by mistake; it should be neck & shoulder 60 min x12 + 2 free head spa (partner ticket) */
+    if (a === 'sFix1223') {   /* one-off: Ning (S5) worked the evening shift at Nimman on 21 and 22 Dec but had not clocked in */
+      var added = [];
+      ['2026-12-21', '2026-12-22'].forEach(function (d) {
+        if (store.shifts().some(function (r) { return r.staffId === 'S5' && r.date === d; })) return;
+        store.addShift({ staffId: 'S5', date: d, branch: 'NIM', in: '16:30', out: '21:00', inDistance: 'manual', inAccuracy: '', photo: 'ลงย้อนหลังตามที่คุณหมอแจ้ง' });
+        store.log('S5', '', 'shift_backfill', 'NIM ' + d + ' 16:30-21:00'); added.push(d);
+      });
+      return { ok: true, added: added };
+    }
     if (a === 'sFix1218') {
       var fo = store.orders().filter(function (o) { return o.kind === 'buy' && o.status === 'paid' && +o.amount === 4990 && o.prog === 'HEAD60' && +o.count === 11 && String(o.paidAt || o.createdAt || '').slice(0, 10) === '2026-12-18'; });
       if (fo.length !== 1) return { found: fo.length, orders: fo.map(function (o) { return { id: o.id, paidAt: o.paidAt, memberId: o.memberId }; }) };
