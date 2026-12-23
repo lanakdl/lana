@@ -1463,7 +1463,8 @@ function stationApi0(req, store, now) {
     if (a === 'sFix1223') {   /* one-off: Ning (S5) worked the evening shift at Nimman on 21 and 22 Dec but had not clocked in */
       var added = [];
       ['2026-12-21', '2026-12-22'].forEach(function (d) {
-        if (store.shifts().some(function (r) { return r.staffId === 'S5' && r.date === d; })) return;
+        var ex = store.shifts().filter(function (r) { return r.staffId === 'S5' && r.date === d; })[0];
+        if (ex) { if (ex.outNote === 'ระบบออกงานให้อัตโนมัติ') { ex.out = '21:00'; ex.outNote = 'เวลาออกตามที่คุณหมอแจ้ง'; store.updateShift(ex); store.log('S5', '', 'shift_fix_out', d + ' out 21:00'); added.push(d + ' out'); } return; }
         store.addShift({ staffId: 'S5', date: d, branch: 'NIM', in: '16:30', out: '21:00', inDistance: 'manual', inAccuracy: '', photo: 'ลงย้อนหลังตามที่คุณหมอแจ้ง' });
         store.log('S5', '', 'shift_backfill', 'NIM ' + d + ' 16:30-21:00'); added.push(d);
       });
