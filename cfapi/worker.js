@@ -731,6 +731,13 @@ function apiClock(me, req, store, now) {
   if (!req.on && open) return apiFeed(me, store, now);   /* no clock-out by hand: the system clocks everyone out at 22:00, so staff can still take late payments */
   /* clock-in only at your own branch, checked by GPS (within radiusM of the branch pin) */
   var dist = '';
+  if (req.on) {   /* staff who work at several branches: clock in at the one they are standing at (closest by GPS) */
+    var cands = store.branches().filter(function (b) { return lnAt(me, b.id) && String(b.active).toUpperCase() !== 'FALSE' && b.lat !== '' && b.lat != null; });
+    if (cands.length > 1 && req.lat != null && req.lat !== '') { cands.sort(function (x, y) { return lnDistance(+req.lat, +req.lng, +x.lat, +x.lng) - lnDistance(+req.lat, +req.lng, +y.lat, +y.lng); }); me = Object.assign({}, me, { branch: cands[0].id }); }
+    if (open && open.branch && open.branch !== me.branch) {   /* moved to another branch today: close the shift there, open one here */
+      open.out = lnHM(now.min); open.outNote = 'ย้ายไปสาขา ' + me.branch; store.updateShift(open); store.log(me.id, '', 'clock_move', open.branch + ' -> ' + me.branch); open = null;
+    }
+  }
   if (req.on && !open) {
     var br = lnFind(store.branches(), me.branch);
     if (br && br.lat !== '' && br.lat != null && br.lng !== '' && br.lng != null) {
@@ -788,7 +795,7 @@ function apiFeed(me, store, now) {
   var pr = apiPayReport(me, store, now), todayJobs = pr.jobs.filter(function (j) { return j.date === now.date; });
   return {
     jobsInApp: !!LN_PUSH.jobsInApp, todayPay: pr.today, todayJobs: todayJobs, dailyMin: pr.dailyMin, topUpToday: pr.topUpToday,
-    now: now, me: apiStaffPublic(me), onShift: !!shift, shiftIn: shift ? shift.in : '',
+    now: now, me: apiStaffPublic(me), onShift: !!shift, shiftIn: shift ? shift.in : '', shiftBranch: shift ? shift.branch || '' : '',
     ot: (function () { var t = store.shifts().filter(function (r) { return r.staffId === me.id && r.date === now.date; }).pop(); return t && t.otUntil ? { until: t.otUntil, status: t.otStatus || 'pending', min: lnOtMin(t), pay: Math.round(lnOtMin(t) * lnOtRate()) } : null; })(), otFrom: LANA.OT.from,
     waiting: shift && !mine ? waiting.map(function (b) { return apiJobView(b, store, now, false); }) : [],
     waitingCount: waiting.length,
@@ -1706,10 +1713,13 @@ function stationApi0(req, store, now) {
       return { paidBy: po.method, q: pbk ? pbk.q || '' : '', status: pbk ? pbk.status : '', board: stBoard(br, store, now) };
     }
     if (a === 'sClock') {   /* clock in/out at the station tablet (for staff without the LINE app, e.g. part-timers called in) */
-      var who = lnFind(store.staff(), req.staffId); if (!who || who.branch !== br.id) throw new Error('BAD_STAFF');
+      var who = lnFind(store.staff(), req.staffId); if (!who || !lnAt(who, br.id)) throw new Error('BAD_STAFF');
       /* own PIN (Staff sheet) so nobody clocks in for a friend; a photo from the tablet camera is kept for the owner to check */
       if (!String(who.pin || '').trim() || String(req.pin || '').trim() !== String(who.pin).trim()) { store.log(who.id, '', 'clock_bad_pin', 'station'); throw new Error('BAD_PIN'); }
       var open = store.shifts().filter(function (r) { return r.staffId === who.id && r.date === now.date && !r.out; })[0];
+      if (req.on && open && open.branch && open.branch !== br.id) {   /* came over from the other branch: close the shift there, open one here */
+        open.out = lnHM(now.min); open.outNote = 'ย้ายไปสาขา ' + br.id; store.updateShift(open); store.log(who.id, '', 'clock_move', open.branch + ' -> ' + br.id); open = null;
+      }
       if (!req.on && open) return stBoard(br, store, now);   /* clock-out happens by itself at 22:00 */
       var photo = '';
       if (req.on && !open && !/^data:image\/jpeg;base64,/.test(String(req.photo || ''))) throw new Error('NEED_PHOTO');
