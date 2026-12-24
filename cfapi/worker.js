@@ -686,7 +686,7 @@ function staffApi(req, store, now) {
   if (!lnFind(store.branches(), me.branch)) {   /* ALL / a list: today's branch = where they clocked in */
     var sh0 = store.shifts().filter(function (r) { return r.staffId === me.id && r.date === now.date; }).pop();
     var hb = sh0 && sh0.branch || (store.branches().filter(function (b) { return lnAt(me, b.id) && String(b.active).toUpperCase() !== 'FALSE'; })[0] || {}).id;
-    me = Object.assign({}, me, { branch: hb || me.branch });
+    me = Object.assign({}, me, { branch: hb || me.branch, homeBranch: me.branch });
   }
   if (a === 'feed') return apiFeed(me, store, now);
   if (a === 'clock') return store.lock(function () { return apiClock(me, req, store, now); });
@@ -732,7 +732,7 @@ function apiClock(me, req, store, now) {
   /* clock-in only at your own branch, checked by GPS (within radiusM of the branch pin) */
   var dist = '';
   if (req.on) {   /* staff who work at several branches: clock in at the one they are standing at (closest by GPS) */
-    var cands = store.branches().filter(function (b) { return lnAt(me, b.id) && String(b.active).toUpperCase() !== 'FALSE' && b.lat !== '' && b.lat != null; });
+    var cands = store.branches().filter(function (b) { return lnAt({ branch: me.homeBranch || me.branch }, b.id) && String(b.active).toUpperCase() !== 'FALSE' && b.lat !== '' && b.lat != null; });
     if (cands.length > 1 && req.lat != null && req.lat !== '') { cands.sort(function (x, y) { return lnDistance(+req.lat, +req.lng, +x.lat, +x.lng) - lnDistance(+req.lat, +req.lng, +y.lat, +y.lng); }); me = Object.assign({}, me, { branch: cands[0].id }); }
     if (open && open.branch && open.branch !== me.branch) {   /* moved to another branch today: close the shift there, open one here */
       open.out = lnHM(now.min); open.outNote = 'ย้ายไปสาขา ' + me.branch; store.updateShift(open); store.log(me.id, '', 'clock_move', open.branch + ' -> ' + me.branch); open = null;
