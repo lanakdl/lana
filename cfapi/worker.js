@@ -1460,6 +1460,14 @@ function stationApi0(req, store, now) {
     if (a === 'sPrinted') { var pb = lnFind(store.bookings(), req.id); if (pb && pb.branch === br.id) { pb.printDone = Math.max(+pb.printDone || 0, +req.n || 0); store.saveBooking(pb); } return { ok: true }; }
     /* booking taken by phone / Facebook page: seats are held, the guest pays at the counter tablet when they arrive */
     /* one-off fix 18 Dec 2026 (CBP): a guest paid 4,990 for head spa x11 by mistake; it should be neck & shoulder 60 min x12 + 2 free head spa (partner ticket) */
+    if (a === 'sFix1224b') {   /* one-off: 22 Dec, Jun, Dyson curls + long hair 189 (paper log, no time written) */
+      if (store.bookings().some(function (x) { return x.backfill === '1224b'; })) return { ok: true, done: [] };
+      var nb2 = { id: lnId(8), code: 'LN' + lnId(5), q: '', branch: 'NIM', date: '2026-12-22', status: 'done', staffId: 'S1', svcStart: 820, finishedAt: 850, ext: 0, earlyReq: false, paidDue: true, tip: 0, flagged: false, kiosk: true, backfill: '1224b',
+        people: [{ name: 'ลงย้อนหลังจากสมุด', prog: 'DRYCURL', hair: 'short', style: 'normal', addons: [], value: 189, alloc: [{ branch: 'NIM', date: '2026-12-22', res: 'dry', unit: 0, start: 820, end: 850 }] }], due: [], live: [] };
+      store.saveBooking(nb2);
+      store.saveOrder({ id: 'O' + lnId(9), kind: 'walkin', amount: 189, bookingId: nb2.id, branch: 'NIM', prog: 'DRYCURL', count: 1, items: [], status: 'paid', createdAt: '2026-12-22 13:40', paidAt: '2026-12-22 14:10', method: 'card', paidBy: 'S1', counter: 'TRUE', beamId: '', beamUrl: '' });
+      store.log('S1', nb2.id, 'backfill_visit', '2026-12-22 DRYCURL 189'); return { ok: true, done: ['2026-12-22 DRYCURL 189'] };
+    }
     if (a === 'sFix1224') {   /* one-off: paper-log visits at Nimman 19-23 Dec that never reached the system (pay page bug / staff not on this branch) */
       var BF = [
         ['2026-12-19', '16:15', '17:29', 'S1', 'HEAD60', 'mid', [], 539, 0],
