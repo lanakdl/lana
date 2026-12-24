@@ -2852,7 +2852,7 @@ function makeVisit(store, now, branchId, progId, name, person) {
   }
   function renderWork() {
     var f = S.feed, h = '<div class="top"><div class="who"><b>' + esc(f.me.name) + '</b><span>' + (f.me.type === 'FT' ? 'ฟูลไทม์' : f.me.type === 'HR' ? 'รายชั่วโมง' : 'พาร์ทไทม์') + ' · ' + esc(lnFind(LANA.BRANCHES, f.me.branch).name_th) + '</span></div>' +
-      '<button class="shift' + (f.onShift ? ' on' : '') + '" id="shift">' + (f.onShift ? 'เข้างานแล้ว ' + f.shiftIn : 'เข้างาน') + '</button></div>';
+      '<button class="shift' + (f.onShift ? ' on' : '') + '" id="shift">' + (f.onShift ? 'เข้างานแล้ว ' + f.shiftIn + (f.shiftBranch && lnFind(LANA.BRANCHES, f.shiftBranch) ? ' · ' + lnFind(LANA.BRANCHES, f.shiftBranch).name_th : '') : 'เข้างาน') + '</button></div>';
     if (!f.jobsInApp) {   /* station mode: the app is for clock in/out and today's pay; jobs are taken at the station tablet */
       h += '<div class="hero"><span class="eyebrow">ค่ามือวันนี้</span><div class="big">' + baht(f.todayPay || 0) + '</div><p class="hint">ทำไปแล้ว ' + (f.todayJobs || []).length + ' งาน · ทิปและค่าต่อเวลานับเมื่อลูกค้าจ่ายแล้ว</p>' + (f.dailyMin && f.onShift ? '<p class="hint">ประกันวันละ ' + baht(f.dailyMin) + (f.topUpToday ? ' · ถ้าจบวันยังไม่ถึง ร้านเติมให้อีก ' + baht(f.topUpToday) : ' · วันนี้เกินแล้ว') + '</p>' : '') + '</div>';
       if (!f.onShift) h += '<div class="card"><h2>ยังไม่ได้เข้างาน</h2><p class="hint">ถึงร้านแล้วกด "เข้างาน" ระบบเช็กตำแหน่ง GPS ว่าอยู่ที่ร้าน (เปิดตำแหน่งในมือถือไว้) · รับงานที่แท็บเล็ตรับงานในร้าน</p><button class="btn block olive" id="shift2">เข้างาน</button></div>';
@@ -3050,7 +3050,13 @@ function makeVisit(store, now, branchId, progId, name, person) {
     if (b.id === 'l-back') { S.stage = 'phone'; S.keys = ''; return render(); }
     if (d.tab) { S.tab = d.tab; if (d.tab === 'pay') S.pay = null; return render(); }
     if (b.id === 'shift' || b.id === 'shift2') {
-      if (S.feed.onShift) { toast('ไม่ต้องกดออกงาน ระบบออกให้เองตอน 22:00 · เก็บเงินลูกค้าได้จนถึงตอนนั้น'); return; }
+      if (S.feed.onShift) {   /* already in: tapping again checks GPS, and moves the shift if they are now at the other branch */
+        var was = S.feed.shiftBranch;
+        return getSpot().then(function (pos) { S.pos = pos; return api({ action: 'clock', on: true, lat: pos.lat, lng: pos.lng, acc: pos.acc }); }).then(function (f) {
+          S.feed = f; S.skew = Date.now(); render();
+          var bn = lnFind(LANA.BRANCHES, f.shiftBranch); toast(f.shiftBranch && f.shiftBranch !== was ? 'ย้ายมา' + (bn ? bn.name_th : f.shiftBranch) + 'แล้ว รองานได้เลย' : 'เข้างานแล้วตั้งแต่ ' + f.shiftIn + ' · ไม่ต้องกดออกงาน ระบบออกให้เองตอน 22:00');
+        }).catch(function (e) { toast(errText(e)); });
+      }
       if (false) return api({ action: 'clock', on: false }).then(function (f) { S.feed = f; S.skew = Date.now(); render(); toast('ออกงานแล้ว · วันนี้ ' + f.summary.jobs + ' งาน · ค่ามือ ' + baht(f.summary.pay)); }).catch(function (e) { toast(errText(e)); });
       return getSpot().then(function (pos) { S.pos = pos; return act({ action: 'clock', on: true, lat: pos.lat, lng: pos.lng, acc: pos.acc }, 'เข้างานแล้ว รองานได้เลย'); }).catch(function (e) { toast(errText(e)); });
     }
