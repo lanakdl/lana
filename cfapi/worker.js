@@ -1460,6 +1460,42 @@ function stationApi0(req, store, now) {
     if (a === 'sPrinted') { var pb = lnFind(store.bookings(), req.id); if (pb && pb.branch === br.id) { pb.printDone = Math.max(+pb.printDone || 0, +req.n || 0); store.saveBooking(pb); } return { ok: true }; }
     /* booking taken by phone / Facebook page: seats are held, the guest pays at the counter tablet when they arrive */
     /* one-off fix 18 Dec 2026 (CBP): a guest paid 4,990 for head spa x11 by mistake; it should be neck & shoulder 60 min x12 + 2 free head spa (partner ticket) */
+    if (a === 'sFix1224') {   /* one-off: paper-log visits at Nimman 19-23 Dec that never reached the system (pay page bug / staff not on this branch) */
+      var BF = [
+        ['2026-12-19', '16:15', '17:29', 'S1', 'HEAD60', 'mid', [], 539, 0],
+        ['2026-12-20', '13:40', '14:08', 'S1', 'EXPRESS', 'blade', [], 219, 0],
+        ['2026-12-20', '16:25', '17:50', 'S5', 'PART45', 'mid', [], 40, 1],
+        ['2026-12-20', '19:55', '20:40', 'S5', 'EXPRESS', 'blade', [], 219, 0],
+        ['2026-12-21', '16:41', '17:36', 'S1', 'HEAD60', 'blade', ['SCRUB'], 619, 0],
+        ['2026-12-21', '18:35', '19:14', 'S1', 'EXPRESS', 'blade', [], 219, 0],
+        ['2026-12-21', '18:35', '19:15', 'S5', 'EXPRESS', 'blade', [], 219, 0],
+        ['2026-12-21', '19:15', '19:59', 'S5', 'EXPRESS', 'blade', [], 219, 0],
+        ['2026-12-23', '13:00', '13:45', 'S4', 'PART45', 'mid', [], 40, 1],
+        ['2026-12-23', '15:15', '15:45', 'S3', 'EXPRESS', 'mid', [], 239, 0],
+        ['2026-12-23', '16:00', '17:00', 'S3', 'HEAD60', 'short', ['SCRUB'], 599, 0],
+        ['2026-12-23', '18:00', '19:00', 'S3', 'HEAD60', 'short', [], 499, 0],
+        ['2026-12-23', '19:20', '20:50', 'S3', 'SNECK90H', 'blade', ['SCRUB'], 819, 0],
+        ['2026-12-23', '19:20', '20:50', 'S4', 'SNECK90H', 'mid', ['SCRUB'], 839, 0]];
+      var done = [], all = store.bookings();
+      BF.forEach(function (r, i) {
+        var key = '1224-' + i; if (all.some(function (x) { return x.backfill === key; })) return;
+        var st = lnHMtoMin(r[1]), en = lnHMtoMin(r[2]);
+        var nb = { id: lnId(8), code: 'LN' + lnId(5), q: '', branch: 'NIM', date: r[0], status: 'done', staffId: r[3], svcStart: st, finishedAt: en, ext: 0, earlyReq: false, paidDue: true, tip: 0, flagged: false, kiosk: true, backfill: key,
+          people: [{ name: 'ลงย้อนหลังจากสมุด', prog: r[4], hair: r[5], style: 'normal', addons: r[6], partner: r[8] ? true : undefined, alloc: [{ branch: 'NIM', date: r[0], res: 'wash', unit: 0, start: st, end: en }] }], due: [], live: [] };
+        store.saveBooking(nb);
+        var stamp = r[0] + ' ' + r[2];
+        store.saveOrder({ id: 'O' + lnId(9), kind: 'walkin', amount: r[7], bookingId: nb.id, branch: 'NIM', prog: r[4], count: 1, items: [], status: 'paid', createdAt: r[0] + ' ' + r[1], paidAt: stamp, method: 'card', paidBy: r[3], counter: 'TRUE', beamId: '', beamUrl: '' });
+        store.log(r[3], nb.id, 'backfill_visit', r[0] + ' ' + r[1] + ' ' + r[4] + ' ' + r[7]); done.push(r[0] + ' ' + r[1] + ' ' + r[4]);
+      });
+      /* 20 Dec, Noa x2: the second guest was Ning's, not Jun's */
+      var noa = all.filter(function (x) { return x.branch === 'NIM' && x.date === '2026-12-20' && +x.svcStart === 1035 && x.people.length === 2 && x.staffId === 'S1'; })[0];
+      if (noa) {
+        var p2 = noa.people.pop(); store.saveBooking(noa);
+        store.saveBooking({ id: lnId(8), code: 'LN' + lnId(5), q: '', branch: 'NIM', date: noa.date, status: 'done', staffId: 'S5', svcStart: 1070, finishedAt: 1125, ext: 0, earlyReq: false, paidDue: true, tip: 0, flagged: false, kiosk: noa.kiosk, backfill: '1224-noa', people: [p2], due: [], live: [] });
+        store.log('S5', noa.id, 'backfill_split', 'Noa +1 -> S5'); done.push('Noa split');
+      }
+      return { ok: true, done: done };
+    }
     if (a === 'sFix1223') {   /* one-off: Ning (S5) worked the evening shift at Nimman on 21 and 22 Dec but had not clocked in */
       var added = [];
       ['2026-12-21', '2026-12-22'].forEach(function (d) {
