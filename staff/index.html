@@ -2703,7 +2703,7 @@ function makeVisit(store, now, branchId, progId, name, person) {
   var ERR = { BAD_LOGIN: 'เบอร์หรือ PIN ไม่ถูกต้อง', BAD_ID_TOKEN: 'ยืนยันตัวตน LINE ไม่ได้ ลองเปิดใหม่', NOT_LINKED: 'LINE นี้ยังไม่ได้ผูกกับพนักงาน', LOGIN: 'กรุณาเข้าสู่ระบบใหม่', NOT_ON_SHIFT: 'กด "เข้างาน" ก่อนรับงาน', HAS_JOB: 'ทำงานที่รับไว้ให้จบก่อน',
     TAKEN: 'มีคนรับงานนี้ไปแล้ว', NOT_SKILLED: 'งานนี้ไม่อยู่ในโปรแกรมที่คุณทำได้', BAD_BED: 'QR นี้ไม่ใช่ของสาขานี้ หรือไม่มีเตียงเบอร์นี้', WRONG_BED_TYPE: 'เตียงไม่ตรงกับงาน ดูประเภทเตียงอีกครั้ง',
     BED_BUSY: 'ที่นี่ยังมีลูกค้าอยู่ ลองสแกนตัวอื่นที่ว่าง', CLOSING: 'เกินเวลาปิดร้าน 21:00', NO_ROOM: 'ต่อเวลาไม่ได้ ที่นั่งมีคิวต่อ', TOO_EARLY: 'ยังไม่ครบเวลา กดจบไม่ได้',
-    NOT_YOURS: 'งานนี้ไม่ใช่ของคุณแล้ว', OTHER_BRANCH: 'รับงานได้เฉพาะสาขาของคุณ', SCAN_DESK: 'สแกน QR ที่เคาน์เตอร์สาขาของคุณเพื่อเข้างาน', NEED_GPS: 'เปิดตำแหน่ง (GPS) ให้แอปก่อน ถึงจะเข้างานได้', NOT_FOUND: 'ไม่พบงานนี้', NOT_YET: 'ไม่มีขั้นต่อไปแล้ว', NO_NEXT_STEP: 'ขั้นนี้เป็นขั้นสุดท้ายแล้ว กดจบงานได้เลย', NEXT_STEP: 'ยังมีขั้นต่อไป · กด "เสร็จขั้นนี้" แล้วสแกน QR ที่ต่อไปก่อน', NET: 'เชื่อมต่อไม่ได้ ลองใหม่' };
+    NOT_YOURS: 'งานนี้ไม่ใช่ของคุณแล้ว', OTHER_BRANCH: 'รับงานได้เฉพาะสาขาของคุณ', SCAN_DESK: 'สแกน QR ที่เคาน์เตอร์สาขาของคุณเพื่อเข้างาน', NEED_GPS: 'มือถือไม่ส่งตำแหน่งมา · เปิด GPS และอนุญาตให้ LINE ใช้ตำแหน่ง แล้วกดอีกครั้ง', NOT_FOUND: 'ไม่พบงานนี้', NOT_YET: 'ไม่มีขั้นต่อไปแล้ว', NO_NEXT_STEP: 'ขั้นนี้เป็นขั้นสุดท้ายแล้ว กดจบงานได้เลย', NEXT_STEP: 'ยังมีขั้นต่อไป · กด "เสร็จขั้นนี้" แล้วสแกน QR ที่ต่อไปก่อน', NET: 'เชื่อมต่อไม่ได้ ลองใหม่' };
   function errText(e) { var k = String(e && e.message || e); if (k.indexOf('TOO_FAR:') === 0) { var m = +k.split(':')[1]; return 'คุณอยู่ห่างร้าน ' + (m >= 1000 ? (m / 1000).toFixed(1) + ' กม.' : m + ' ม.') + ' ต้องอยู่ในระยะ 1 กม. ถึงจะเข้างานได้'; } return ERR[k] || k; }
   try { S.token = localStorage.getItem('lana-staff-token') || ''; } catch (e) {}
 
@@ -3003,8 +3003,13 @@ function makeVisit(store, now, branchId, progId, name, person) {
     }
     return new Promise(function (res, rej) {
       if (!navigator.geolocation) return rej(new Error('NEED_GPS'));
-      navigator.geolocation.getCurrentPosition(function (p) { res({ lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy) }); },
-        function () { rej(new Error('NEED_GPS')); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+      var ok = function (p) { res({ lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy) }); };
+      var why = function (er) { return er && er.code === 1 ? 'denied' : er && er.code === 3 ? 'timeout' : 'unavailable'; };
+      /* fine GPS first; if the phone can't get it, try once more with a rougher fix (wifi / recent position) */
+      navigator.geolocation.getCurrentPosition(ok, function (e1) {
+        if (e1 && e1.code === 1) return res({ lat: '', lng: '', gpsErr: 'denied' });
+        navigator.geolocation.getCurrentPosition(ok, function (e2) { res({ lat: '', lng: '', gpsErr: why(e2) }); }, { enableHighAccuracy: false, timeout: 20000, maximumAge: 300000 });
+      }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
     });
   }
   function startCam(onCode, onFail) {
@@ -3052,13 +3057,13 @@ function makeVisit(store, now, branchId, progId, name, person) {
     if (b.id === 'shift' || b.id === 'shift2') {
       if (S.feed.onShift) {   /* already in: tapping again checks GPS, and moves the shift if they are now at the other branch */
         var was = S.feed.shiftBranch;
-        return getSpot().then(function (pos) { S.pos = pos; return api({ action: 'clock', on: true, lat: pos.lat, lng: pos.lng, acc: pos.acc }); }).then(function (f) {
+        return getSpot().then(function (pos) { S.pos = pos; return api({ action: 'clock', on: true, lat: pos.lat, lng: pos.lng, acc: pos.acc, gpsErr: pos.gpsErr }); }).then(function (f) {
           S.feed = f; S.skew = Date.now(); render();
           var bn = lnFind(LANA.BRANCHES, f.shiftBranch); toast(f.shiftBranch && f.shiftBranch !== was ? 'ย้ายมา' + (bn ? bn.name_th : f.shiftBranch) + 'แล้ว รองานได้เลย' : 'เข้างานแล้วตั้งแต่ ' + f.shiftIn + ' · ไม่ต้องกดออกงาน ระบบออกให้เองตอน 22:00');
         }).catch(function (e) { toast(errText(e)); });
       }
       if (false) return api({ action: 'clock', on: false }).then(function (f) { S.feed = f; S.skew = Date.now(); render(); toast('ออกงานแล้ว · วันนี้ ' + f.summary.jobs + ' งาน · ค่ามือ ' + baht(f.summary.pay)); }).catch(function (e) { toast(errText(e)); });
-      return getSpot().then(function (pos) { S.pos = pos; return act({ action: 'clock', on: true, lat: pos.lat, lng: pos.lng, acc: pos.acc }, 'เข้างานแล้ว รองานได้เลย'); }).catch(function (e) { toast(errText(e)); });
+      return getSpot().then(function (pos) { S.pos = pos; return act({ action: 'clock', on: true, lat: pos.lat, lng: pos.lng, acc: pos.acc, gpsErr: pos.gpsErr }, 'เข้างานแล้ว รองานได้เลย'); }).catch(function (e) { toast(errText(e)); });
     }
     if (d.desk) { closeSheet(); return act({ action: 'clock', on: true, desk: d.desk, lat: S.pos && S.pos.lat, lng: S.pos && S.pos.lng, acc: S.pos && S.pos.acc }, 'เข้างานแล้ว รองานได้เลย'); }
     if (d.spot) { closeSheet(); var sp = { shop: [0, 0], near: [0.004, 0.003], far: [0.03, 0.02] }[d.spot], bb = lnFind(LANA.BRANCHES, S.feed.me.branch); S.pos = { lat: bb.lat + sp[0], lng: bb.lng + sp[1], acc: 25 }; return act({ action: 'clock', on: true, lat: S.pos.lat, lng: S.pos.lng, acc: S.pos.acc }, 'เข้างานแล้ว รองานได้เลย'); }
