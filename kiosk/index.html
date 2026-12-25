@@ -1809,13 +1809,13 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
     var plan = k.plan, ids = [], nameOf = function (id) { return ((k.accList || []).filter(function (s) { return s.id === id; })[0] || {}).name || ''; };
     plan.forEach(function (r) { r.forEach(function (id) { if (ids.indexOf(id) < 0) ids.push(id); }); });
     k.accBusy = true; k.accErr = ''; k.accSeat = false; render();
-    return stApi('sAccept', { id: k.bid, staffId: plan[0][0], crew: plan.map(function (r) { return r[0]; }), plan: plan, force: !!force, lite: true }).then(function () { k.accBusy = false; k.acc = ids.map(nameOf).join(' + '); render(); })
+    return stApi('sAccept', { id: k.bid, staffId: plan[0][0], crew: plan.map(function (r) { return r[0]; }), plan: plan, force: true, lite: true }).then(function () { k.accBusy = false; k.acc = ids.map(nameOf).join(' + '); render(); })
       .catch(function (e) { k.accBusy = false; k.accSeat = String(e.message) === 'SEAT_BUSY'; k.accErr = errT(e); render(); });
   }
   function kAccept(k, force) {
     var picks = k.accPick, nameOf = function (id) { return ((k.accList || []).filter(function (s) { return s.id === id; })[0] || {}).name || ''; };
     k.accBusy = true; k.accErr = ''; k.accSeat = false; render();
-    return stApi('sAccept', { id: k.bid, staffId: picks[0], crew: picks.length > 1 ? picks : undefined, force: !!force, lite: true }).then(function () { k.accBusy = false; k.acc = picks.filter(function (x, i) { return picks.indexOf(x) === i; }).map(nameOf).join(' + '); render(); })
+    return stApi('sAccept', { id: k.bid, staffId: picks[0], crew: picks.length > 1 ? picks : undefined, force: true, lite: true }).then(function () { k.accBusy = false; k.acc = picks.filter(function (x, i) { return picks.indexOf(x) === i; }).map(nameOf).join(' + '); render(); })
       .catch(function (e) { k.accBusy = false; k.accForcePick = picks; k.accPick = []; k.accSeat = String(e.message) === 'SEAT_BUSY'; k.accErr = errT(e); render(); });
   }
   /* partner clinic guest: staff take the name, phone and a photo of the proof (the LINE coupon page, or the clinic bill). No membership, no code. */
@@ -1962,7 +1962,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
       if (((k.pack || '1') !== '1' || k.flex) && !k.phoneRaw && !k.email) { k.err = t('ซื้อคอร์สต้องใส่เบอร์หรืออีเมล เพื่อเก็บตั๋วที่เหลือ', 'Courses need a phone or email to keep the remaining sessions'); return render(); }
       Object.assign(req, { name: k.name, phone: k.phoneRaw, email: k.email, consent: k.consent, memberChoice: k.choice || undefined });
     }
-    if (k.forceNext) { req.force = true; k.forceNext = false; }
+    req.force = true; k.forceNext = false;   /* staff at the counter: always take the guest, no 'fully booked' stop */
     api('kStart', req).then(function (r) {
       k.fullErr = false;
       if (r.match) { k.match = r.match; k.who = { phone: k.phoneRaw, email: k.email }; k.err = ''; return render(); }
