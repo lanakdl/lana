@@ -339,7 +339,8 @@ html, body { overflow: hidden; }
   function appView() {
     var ios = '<h3>📱 iPhone / iPad</h3>' + (isIOS && standalone ? '<button class="big" id="pushgo">🔔 เปิดแจ้งเตือนในเครื่องนี้</button>' :
       '<ol><li>เปิดหน้านี้ใน <b>Safari</b></li><li>กดปุ่ม <b>แชร์</b> (สี่เหลี่ยมมีลูกศรขึ้น) → <b>เพิ่มไปยังหน้าจอโฮม</b></li><li>เปิดแอป <b>Lana Inbox</b> จากไอคอนบนหน้าจอโฮม แล้วใส่รหัสครั้งเดียว</li><li>กด <b>🔔 เปิดแจ้งเตือน</b> แล้วกด <b>อนุญาต</b></li></ol><p class="hint">ต้องเป็น iOS 16.4 ขึ้นไป</p>');
-    var android = '<h3>🤖 Android</h3><a class="big" href="https://github.com/lanakdl/lana/releases/download/chat-app/lana-chat.apk">⬇️ ดาวน์โหลดแอป Lana Inbox (APK)</a>' +
+    var android = '<h3>🤖 Android</h3>' + (/Android/.test(navigator.userAgent) ? (S.push === 'on' ? '<p class="hint">เครื่องนี้เปิดแจ้งเตือนแล้ว</p>' : '<button class="big" id="pushgo">🔔 เปิดแจ้งเตือนในเครื่องนี้</button>') : '') +
+      '<ol><li>เปิดหน้านี้ใน <b>Chrome</b></li><li>กดเมนู ⋮ → <b>ติดตั้งแอป</b> หรือ <b>เพิ่มลงในหน้าจอหลัก</b></li><li>เปิดแอป Lana Inbox จากไอคอน ใส่รหัสครั้งเดียว แล้วกด <b>🔔 เปิดแจ้งเตือน</b> → <b>อนุญาต</b></li></ol><p class="hint">เด้งเตือนเมื่อมีลูกค้าทัก และเตือนทุกชั่วโมงถ้ายังมีแชทที่ไม่ได้อ่าน แม้ปิดแอปอยู่ · แอป APK กำลังทำ</p>';
       '<ol><li>กดดาวน์โหลด แล้วเปิดไฟล์ lana-chat.apk</li><li>ถ้าเครื่องถาม ให้กด <b>อนุญาตติดตั้งจากแหล่งนี้</b> แล้วกดติดตั้ง</li><li>เปิดแอป ใส่รหัสครั้งเดียว และกดอนุญาตแจ้งเตือน</li></ol><p class="hint">แอปจะเด้งเตือนเมื่อมีลูกค้าทัก และเตือนทุกชั่วโมงถ้ายังมีแชทที่ไม่ได้อ่าน แม้ปิดแอปอยู่</p>';
     var pc = !isIOS && !/Android/.test(navigator.userAgent) ? '<h3>💻 คอมพิวเตอร์</h3>' + (S.push === 'on' ? '<p class="hint">เครื่องนี้เปิดแจ้งเตือนแล้ว</p>' : '<button class="big" id="pushgo">🔔 เปิดแจ้งเตือนในเครื่องนี้</button>') : '';
     var first = /Android/.test(navigator.userAgent) ? android + ios : ios + android;
