@@ -332,6 +332,9 @@ async function api(req, env, url) {
   if (p === '/api/send') {
     const k = await contact(env, String(body.c || '')), text = String(body.text || '').trim().slice(0, 2000);
     if (!k || !text) return json({ ok: false, error: 'BAD_FORM' });
+    /* the same text to the same chat within 60 s is a double tap: don't send it twice */
+    const dup = await env.DB.prepare("SELECT id FROM msgs WHERE c = ? AND dir = 'out' AND text = ? AND at > ? LIMIT 1").bind(k.id, text, Date.now() - 60000).first().catch(() => null);
+    if (dup) return json({ ok: true, dup: true });
     try {
       const r = k.channel === 'line' ? await lineSend(env, k, text) : await metaSend(env, k, text);
       await saveOut(env, k.id, text, String(body.by || '').slice(0, 30), r.ext);
