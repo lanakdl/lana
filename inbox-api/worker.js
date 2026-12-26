@@ -166,14 +166,31 @@ async function metaHook(req, env, ctx) {
       }
       const who = e.sender.id, att = (m.attachments || [])[0], kind = m.text ? 'text' : att ? (att.type === 'image' ? 'image' : att.type || 'file') : 'text';
       await saveIn(env, ch + ':' + who, ch, { kind, text: m.text || '', media: att && att.payload && att.payload.url || '', at: e.timestamp || Date.now(), ext: ch + ':' + m.mid },
-        async () => {
-          const f = ch === 'ig' ? 'name,username,profile_pic' : 'first_name,last_name,profile_pic';
-          const r = await fetch(GRAPH + '/' + who + '?fields=' + f + '&access_token=' + encodeURIComponent(env.META_PAGE_TOKEN || '')); const p = await r.json();
-          return { name: ch === 'ig' ? (p.name || p.username) : [p.first_name, p.last_name].filter(Boolean).join(' ') || p.name, pic: p.profile_pic };
-        });
+        () => metaProfile(env, ch, who));
+      /* a chat saved before we could read the guest's name (only digits): try again now */
+      const kk = await contact(env, ch + ':' + who);
+      if (kk && /^\d+$/.test(String(kk.name || ''))) { const p = await metaProfile(env, ch, who).catch(() => ({})); if (p.name) await env.DB.prepare('UPDATE contacts SET name = ?, pic = CASE WHEN ? != \'\' THEN ? ELSE pic END WHERE id = ?').bind(p.name, p.pic || '', p.pic || '', kk.id).run(); }
     }
   })());
   return new Response('EVENT_RECEIVED');
+}
+/* the guest's name: the profile call first; if Meta won't give it (needs extra approval), the name on the conversation itself */
+async function metaProfile(env, ch, who) {
+  const tok = encodeURIComponent(env.META_PAGE_TOKEN || ''), out = { name: '', pic: '', err: '' };
+  try {
+    const f = ch === 'ig' ? 'name,username,profile_pic' : 'first_name,last_name,profile_pic';
+    const p = await (await fetch(GRAPH + '/' + who + '?fields=' + f + '&access_token=' + tok)).json();
+    out.name = ch === 'ig' ? (p.name || p.username || '') : ([p.first_name, p.last_name].filter(Boolean).join(' ') || p.name || ''); out.pic = p.profile_pic || '';
+    if (p.error) out.err = 'profile: ' + String(p.error.message || '').slice(0, 90);
+  } catch (e) { out.err = 'profile: ' + e.message; }
+  if (!out.name) try {
+    const c = await (await fetch(GRAPH + '/me/conversations?user_id=' + encodeURIComponent(who) + (ch === 'ig' ? '&platform=instagram' : '') + '&fields=participants&access_token=' + tok)).json();
+    const ps = (((c.data || [])[0] || {}).participants || {}).data || [];
+    const g = ps.filter(x => String(x.id) === String(who))[0] || ps.filter(x => x.name || x.username)[0];
+    if (g) out.name = g.name || g.username || '';
+    if (c.error) out.err += ' | conv: ' + String(c.error.message || '').slice(0, 90);
+  } catch (e) { out.err += ' | conv: ' + e.message; }
+  return out;
 }
 async function metaSend(env, k, text, img) {
   /* Meta lets a business answer freely for 24 h after the guest's last message */
@@ -280,6 +297,18 @@ async function api(req, env, url) {
       await saveOut(env, k.id, '🎟️ คูปอง: ' + (title || id), String(body.by || '').slice(0, 30), r.ext, 'text', '');
       return json({ ok: true, paid: !!r.paid });
     } catch (e) { return json({ ok: false, error: e.message }); }
+  }
+  if (p === '/api/meta-names') {   /* fill in Facebook / IG names that were saved as digits; also tells whether Meta answers */
+    const rs = (await env.DB.prepare("SELECT id, channel, name FROM contacts WHERE channel IN ('fb','ig') ORDER BY last_at DESC LIMIT 60").all()).results || [];
+    const out = [];
+    for (const k of rs) {
+      if (!/^\d+$/.test(String(k.name || ''))) continue;
+      const pr = await metaProfile(env, k.channel, k.id.split(':')[1]);
+      if (pr.name) await env.DB.prepare('UPDATE contacts SET name = ?, pic = CASE WHEN ? != \'\' THEN ? ELSE pic END WHERE id = ?').bind(pr.name, pr.pic || '', pr.pic || '', k.id).run();
+      out.push({ c: k.channel + ':' + k.name, got: pr.name ? 'yes' : 'no', err: pr.err });
+    }
+    if (out.some(x => x.got === 'yes')) await bump(env);
+    return json({ ok: true, fixed: out.filter(x => x.got === 'yes').length, tried: out.length, list: out.slice(0, 15) });
   }
   if (p === '/api/wa-check') {   /* is the WhatsApp account still sending its messages to this app? body.fix re-subscribes it */
     if (!env.WA_TOKEN) return json({ ok: false, error: 'NO_WA' });
