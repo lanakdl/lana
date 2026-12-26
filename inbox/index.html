@@ -258,7 +258,7 @@ html, body { overflow: hidden; }
       '<div class="quick">' + [['q-today', 'คิวว่างวันนี้'], ['q-tmr', 'คิวว่างพรุ่งนี้'], ['menu', 'เมนูราคา']].map(function (q) { return '<button data-qr="' + q[0] + '">' + q[1] + '</button>'; }).join('') +
         S.replies.map(function (r) { return '<button class="mine" data-rp="' + r.id + '">' + esc(r.title) + '</button>'; }).join('') + (!demo && t.channel === 'line' ? '<button class="mine" data-cpopen>🎟️ ส่งคูปอง</button>' : '') + (demo ? '' : '<button class="edit" data-rpm>✎ ข้อความสำเร็จรูป</button>') + '</div>' +
       (S.img ? '<div class="imgbar"><img src="' + S.img.url + '" alt="รูปที่จะส่ง"><span class="sp">ส่งรูปนี้ให้ลูกค้า?</span><button data-imgx>ยกเลิก</button><button class="go" data-imgsend' + (left != null && left <= 0 ? ' disabled' : '') + '>ส่งรูป</button></div>' : '<div></div>') +
-      '<div class="compose">' + (demo ? '' : '<label class="pic" title="ส่งรูป" aria-label="ส่งรูป">📷<input id="imgin" type="file" accept="image/*" hidden></label>') + '<textarea id="txt" rows="1" placeholder="พิมพ์ข้อความ… (แก้ได้ก่อนส่ง · วางรูปได้)"></textarea><button class="send" id="send"' + (left != null && left <= 0 ? ' disabled' : '') + '>ส่ง</button></div>';
+      '<div class="compose">' + (demo ? '' : '<label class="pic" title="ส่งรูป" aria-label="ส่งรูป">📷<input id="imgin" type="file" accept="image/*" hidden></label>') + '<textarea id="txt" rows="1" placeholder="พิมพ์ข้อความ… (แก้ได้ก่อนส่ง · วางรูปได้)"></textarea><button class="send" id="send"' + ((left != null && left <= 0) || S.sending ? ' disabled' : '') + '>' + (S.sending ? 'กำลังส่ง…' : 'ส่ง') + '</button></div>';
   }
   function mediaUrl(m) { if (/^https?:/.test(m)) return m; if (demo) return ''; return S.url.replace(/\/+$/, '') + '/api/media?m=' + encodeURIComponent(m) + '&k=' + encodeURIComponent(S.key); }
   function grow(t) { t.style.height = 'auto'; t.style.height = Math.min(160, t.scrollHeight + 2) + 'px'; }
@@ -537,11 +537,12 @@ html, body { overflow: hidden; }
     if (el.id === 'send') return send();
   });
   function send() {
-    var t = $('txt'), text = t.value.trim(), c = S.cur; if (!text || !c) return;
-    var b = $('send'); b.disabled = true;
-    call('/api/send', { c: c, text: text, by: S.by }).then(function (r) {
-      t.value = ''; grow(t); b.disabled = false; if (r.paid) toast('ส่งแล้ว (LINE นับเป็นข้อความ push)'); loadMsgs(false); loadThreads();
-    }).catch(function (e) { b.disabled = false; toast(errT(e)); });
+    var t = $('txt'), text = t.value.trim(), c = S.cur; if (!text || !c || S.sending) return;   /* one tap = one message, even if the line is slow */
+    S.sending = true; t.value = ''; grow(t); render();
+    var done = function () { S.sending = false; render(); };
+    call('/api/send', { c: c, text: text, by: S.by, nonce: Date.now() + '-' + Math.random().toString(36).slice(2, 8) }).then(function (r) {
+      done(); if (r.paid) toast('ส่งแล้ว (LINE นับเป็นข้อความ push)'); loadMsgs(false); loadThreads();
+    }).catch(function (e) { done(); var x = $('txt'); if (x && !x.value.trim()) { x.value = text; grow(x); } toast(errT(e)); });
   }
   document.addEventListener('input', function (e) { if (e.target.id === 'q') { S.q = e.target.value; render(); } if (e.target.id === 'txt') grow(e.target);
     if (S.bk && e.target.id === 'bk-name') { S.bk.name = e.target.value; syncGo(); } if (S.bk && e.target.id === 'bk-note') S.bk.note = e.target.value;
