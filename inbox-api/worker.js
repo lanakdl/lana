@@ -28,7 +28,8 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS msgs_c ON msgs (c, id)`,
   `CREATE TABLE IF NOT EXISTS replies (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, text TEXT, ord INTEGER DEFAULT 0)`,
   `CREATE TABLE IF NOT EXISTS files (id TEXT PRIMARY KEY, mime TEXT, data BLOB, at INTEGER)`,
-  `CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)`
+  `CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)`,
+  `CREATE TABLE IF NOT EXISTS push_subs (endpoint TEXT PRIMARY KEY, sub TEXT, by TEXT, at INTEGER)`
 ];
 let ready = false;   /* new tables appear by themselves after an update, no need to open /setup again */
 async function ensure(env) { if (!ready) { await setup(env); ready = true; } }
@@ -73,6 +74,52 @@ async function metaJSON(env, k) { const r = await env.DB.prepare('SELECT v FROM 
 
 /* ---------- store ---------- */
 async function contact(env, id) { return env.DB.prepare('SELECT * FROM contacts WHERE id = ?').bind(id).first(); }
+/* ---------- phone alerts (Web Push: iPhone added to Home Screen, Android Chrome, computers) ----------
+   The push carries no text: the phone wakes up, asks /api/alert what is new (with the staff key it keeps), and shows it.
+   The signing key (VAPID) is made here once and kept in D1, so no secret has to be typed anywhere. */
+let PUSH_CTX = null;
+const b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+async function vapid(env) {
+  let v = await metaJSON(env, 'vapid');
+  if (!v) {
+    const k = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+    v = { priv: await crypto.subtle.exportKey('jwk', k.privateKey), pub: b64u(await crypto.subtle.exportKey('raw', k.publicKey)) };
+    await env.DB.prepare("INSERT OR IGNORE INTO meta (k, v) VALUES ('vapid', ?)").bind(JSON.stringify(v)).run();
+    v = await metaJSON(env, 'vapid');
+  }
+  return v;
+}
+async function pushOne(env, v, key, sub) {
+  const aud = new URL(sub.endpoint).origin, enc = o => b64u(new TextEncoder().encode(JSON.stringify(o)));
+  const head = enc({ typ: 'JWT', alg: 'ES256' }) + '.' + enc({ aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: 'mailto:kandarlinclinic@gmail.com' });
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, new TextEncoder().encode(head));
+  const r = await fetch(sub.endpoint, { method: 'POST', headers: { Authorization: 'vapid t=' + head + '.' + b64u(sig) + ', k=' + v.pub, TTL: '3600', Urgency: 'high', 'Content-Length': '0' } });
+  if (r.status === 404 || r.status === 410) await env.DB.prepare('DELETE FROM push_subs WHERE endpoint = ?').bind(sub.endpoint).run();
+  return r.status;
+}
+async function pushAll(env, kind) {
+  const subs = (await env.DB.prepare('SELECT sub FROM push_subs').all()).results || [];
+  await env.DB.prepare("INSERT OR REPLACE INTO meta (k, v) VALUES ('alert', ?)").bind(JSON.stringify({ kind, at: Date.now() })).run();
+  if (!subs.length) return 0;
+  const v = await vapid(env), key = await crypto.subtle.importKey('jwk', v.priv, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const out = await Promise.all(subs.map(x => { try { return pushOne(env, v, key, JSON.parse(x.sub)).catch(() => 0); } catch (e) { return 0; } }));
+  return out.filter(s => s >= 200 && s < 300).length;
+}
+function alertNew(env) {   /* a customer wrote: wake the phones (at most once every 10 s, so a burst of messages is one alert) */
+  const job = (async () => {
+    const last = await metaJSON(env, 'alert');
+    if (last && last.kind === 'new' && Date.now() - last.at < 10000) return;
+    await pushAll(env, 'new');
+  })().catch(() => {});
+  if (PUSH_CTX) PUSH_CTX.waitUntil(job);
+  return job;
+}
+async function hourlyNag(env) {   /* every hour 09:00–21:59 Thai time: chats nobody has opened yet */
+  const h = new Date(Date.now() + 7 * 3600e3).getUTCHours();
+  if (h < 9 || h > 21) return;
+  const r = await env.DB.prepare('SELECT COUNT(CASE WHEN unread > 0 THEN 1 END) AS t FROM contacts').first();
+  if (r && r.t > 0) await pushAll(env, 'remind');
+}
 async function saveIn(env, c, ch, m, profile) {
   /* returns false when this message was already stored (webhook retries) */
   if (m.ext && await env.DB.prepare('SELECT id FROM msgs WHERE ext = ?').bind(m.ext).first()) return false;
@@ -93,6 +140,7 @@ async function saveIn(env, c, ch, m, profile) {
   /* the platform handed this message over late (WhatsApp once took 3 days): note it so the owner's LINE alert says so */
   const lateMin = Math.round((Date.now() - (+m.at || Date.now())) / 60000);
   if (lateMin > 60) await env.DB.prepare("INSERT OR REPLACE INTO meta (k, v) VALUES ('late', ?)").bind(JSON.stringify({ at: Date.now(), ch, min: lateMin })).run();
+  if (lateMin < 30) alertNew(env);   /* old messages handed over late don't ring the phones */
   return true;
 }
 function preview(m) { return m.kind === 'text' ? String(m.text || '').slice(0, 80) : m.kind === 'image' ? '📷 รูปภาพ' : m.kind === 'sticker' ? '😊 สติกเกอร์' : '📎 ' + m.kind; }
@@ -242,6 +290,20 @@ async function api(req, env, url) {
     const r = await env.DB.prepare('SELECT COALESCE(SUM(unread), 0) AS n, COUNT(CASE WHEN unread > 0 THEN 1 END) AS t FROM contacts' + (review ? ' WHERE ' + REVIEW_SQL : '')).first();
     return json({ ok: true, unread: r.n, threads: r.t, v });
   }
+  if (p === '/api/alert') {   /* what the phone shows when a push (or the Android app's check) wakes it */
+    const last = (await metaJSON(env, 'alert')) || {};
+    const c = await env.DB.prepare('SELECT COUNT(CASE WHEN unread > 0 THEN 1 END) AS t FROM contacts' + (review ? ' WHERE ' + REVIEW_SQL : '')).first();
+    const top = await env.DB.prepare('SELECT id, channel, name, last_text, last_in_at FROM contacts WHERE unread > 0' + (review ? ' AND ' + REVIEW_SQL : '') + ' ORDER BY last_in_at DESC LIMIT 1').first();
+    return json({ ok: true, kind: last.kind || 'new', at: last.at || 0, threads: c.t, top: top || null });
+  }
+  if (p === '/api/push-key') return json({ ok: true, key: (await vapid(env)).pub });
+  if (p === '/api/push-sub') {
+    const sub = body.sub || {};
+    if (!/^https:\/\//.test(String(sub.endpoint || ''))) return json({ ok: false, error: 'BAD_SUB' });
+    await env.DB.prepare('INSERT OR REPLACE INTO push_subs (endpoint, sub, by, at) VALUES (?, ?, ?, ?)').bind(sub.endpoint, JSON.stringify(sub), String(body.by || '').slice(0, 40), Date.now()).run();
+    return json({ ok: true });
+  }
+  if (p === '/api/push-test') return json({ ok: true, sent: await pushAll(env, 'test') });
   if (p === '/api/replies') {   /* saved replies, shared by every device */
     if (req.method === 'POST') {
       if (Array.isArray(body.seed)) {   /* first-time defaults from the app, only once */
@@ -354,6 +416,7 @@ async function api(req, env, url) {
 
 export default {
   async fetch(req, env, ctx) {
+    PUSH_CTX = ctx;
     const url = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
     /* the shop's own address lana.kandarlin789.com: / = link page, /inbox = staff Inbox, /privacy = privacy policy */
@@ -381,5 +444,5 @@ export default {
       return json({ ok: true, msg: 'Lana Inbox is running', channels: { line: !!env.LINE_TOKEN, facebook_instagram: !!env.META_PAGE_TOKEN, whatsapp: !!env.WA_TOKEN } });
     } catch (e) { return json({ ok: false, error: String(e.message || e) }, 500); }
   },
-  async scheduled(ev, env, ctx) { ctx.waitUntil(ensure(env).then(() => waHealth(env)).catch(() => {})); }
+  async scheduled(ev, env, ctx) { ctx.waitUntil(ensure(env).then(() => Promise.all([waHealth(env).catch(() => {}), hourlyNag(env).catch(() => {})])).catch(() => {})); }
 };
