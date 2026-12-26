@@ -47,6 +47,10 @@ html, body { overflow: hidden; }
 .bar .brand { font-family: var(--f-display); font-size: 22px; }
 .bar .brand small { font-family: var(--f-body); font-size: 13px; opacity: .75; margin-left: 6px; }
 .bar .sp { flex: 1; }
+.bar .barlink { color: var(--paper); text-decoration: none; border: 1px solid color-mix(in srgb, var(--paper) 35%, transparent); border-radius: 99px; padding: 6px 12px; font-size: 13px; white-space: nowrap; }
+.appov ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 14.5px; }
+.appov .big { display: block; text-align: center; background: var(--ink); color: var(--paper); border-radius: 12px; padding: 12px; font-weight: 600; text-decoration: none; border: 0; width: 100%; font-size: 15px; }
+.appov h3 { font-size: 15.5px; margin: 4px 0 0; }
 .bar button { background: transparent; border: 1px solid color-mix(in srgb, var(--paper) 35%, transparent); color: var(--paper); border-radius: 99px; padding: 6px 12px; font-size: 13px; }
 .bar .tot { background: var(--warn); border-radius: 99px; padding: 1px 9px; font-size: 13px; font-weight: 600; }
 .main { display: grid; grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); min-height: 0; min-width: 0; }
@@ -215,7 +219,8 @@ html, body { overflow: hidden; }
     var keepScroll = $('msgs') ? $('msgs').scrollHeight - $('msgs').scrollTop - $('msgs').clientHeight < 40 : true, draft = $('txt') ? $('txt').value : (S.draft || ''), focused = document.activeElement && document.activeElement.id;
     var h = '<div class="ib">' +
       '<div class="bar"><span class="brand">Lana<small>Inbox</small></span>' + (S.unread ? '<span class="tot">' + S.unread + '</span>' : '') + '<span class="sp"></span>' +
-      (('Notification' in window) && Notification.permission !== 'granted' ? '<button id="bell">เปิดแจ้งเตือน</button>' : '') + (demo ? '' : '<button id="gear">ตั้งค่า</button>') + '</div>' +
+      '<a class="barlink" href="../station/?tab=sched">📅 ตารางนัด</a>' + (window.LanaApp ? '' : '<button id="appbtn">📲 แอป</button>') +
+      (S.push === 'off' || S.push === 'ios' ? '<button id="bell">🔔 เปิดแจ้งเตือน</button>' : '') + (demo ? '' : '<button id="gear">ตั้งค่า</button>') + '</div>' +
       '<div class="main' + (cur ? ' open' : '') + '"><div class="list">' +
       '<div>' + (demo ? '<div class="demo-note">ตัวอย่าง (ข้อมูลจำลอง) · จะมีแชทใหม่เด้งเข้ามาเรื่อยๆ</div>' : '') + '<div class="filters">' + [['all', 'ทั้งหมด'], ['unread', 'ยังไม่อ่าน'], ['line', 'LINE'], ['fb', 'Facebook'], ['ig', 'Instagram'], ['wa', 'WhatsApp']].map(function (f) {
         var n = f[0] === 'all' ? 0 : f[0] === 'unread' ? S.threads.filter(function (t) { return t.unread; }).length : S.threads.filter(function (t) { return t.channel === f[0] && t.unread; }).length;
@@ -228,6 +233,7 @@ html, body { overflow: hidden; }
         : '<div class="empty">' + (S.threads.length ? 'ไม่มีแชทตรงกับที่เลือก' : 'ยังไม่มีแชท<br>พอลูกค้าทักมาที่ LINE / Facebook / IG จะขึ้นที่นี่') + '</div>') + '</div></div>' +
       '<div class="chat">' + (cur ? chatView(cur) : '<div></div><div></div><div class="empty">เลือกแชทด้านซ้าย</div><div></div><div></div>') + '</div></div></div>';
     if (S.rpm) h += repliesView();
+    if (S.appov) h += appView();
     if (S.bk) h += bookView();
     if (S.cp) h += couponView();
     if (S.kset) h += ksetView();
@@ -302,6 +308,42 @@ html, body { overflow: hidden; }
     if (t && document.hidden && ('Notification' in window) && Notification.permission === 'granted') {
       try { var n = new Notification((CH[t.channel] || ['แชท'])[0] + ' · ' + (t.name || 'ลูกค้า'), { body: t.last_text || '', tag: t.id, icon: 'icon-192.png' }); n.onclick = function () { window.focus(); open(t.id); n.close(); }; } catch (e) {}
     }
+  }
+  /* ---------- phone alerts: Web Push (iPhone from the Home Screen, Android Chrome, computers) / the Android app ---------- */
+  var isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var standalone = !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches));
+  function b64u8(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); var r = atob(s + '==='.slice((s.length + 3) % 4)), a = new Uint8Array(r.length); for (var i = 0; i < r.length; i++) a[i] = r.charCodeAt(i); return a; }
+  function saveCred() { try { if (S.url && S.key && window.caches) caches.open('lana-cred').then(function (c) { return c.put('./cred', new Response(JSON.stringify({ url: S.url, key: S.key }))); }); } catch (e) {} }
+  function pushCheck() {
+    if (demo || !(S.url && S.key)) return;
+    if (window.LanaApp) { S.push = 'app'; try { window.LanaApp.creds(S.url, S.key, S.by || ''); } catch (e) {} render(); return; }
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) { S.push = isIOS ? 'ios' : 'no'; render(); return; }
+    saveCred();
+    navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) {
+      S.push = sub && Notification.permission === 'granted' ? 'on' : 'off'; render();
+      if (sub) call('/api/push-sub', { sub: sub.toJSON(), by: S.by }).catch(function () {});   /* keep this phone on the list */
+    }).catch(function () { S.push = 'off'; render(); });
+  }
+  function enablePush() {
+    if (S.push === 'ios') { S.appov = true; render(); return; }
+    Notification.requestPermission().then(function (perm) {
+      if (perm !== 'granted') throw new Error('PERM');
+      return Promise.all([navigator.serviceWorker.ready, call('/api/push-key')]);
+    }).then(function (x) {
+      var reg = x[0], key = x[1].key;
+      return reg.pushManager.getSubscription().then(function (old) { return old || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u8(key) }); });
+    }).then(function (sub) { saveCred(); return call('/api/push-sub', { sub: sub.toJSON(), by: S.by }); })
+      .then(function () { S.push = 'on'; S.appov = false; render(); toast('เปิดแจ้งเตือนแล้ว · มีลูกค้าทักจะเด้งที่เครื่องนี้'); return call('/api/push-test', {}); })
+      .catch(function (e) { toast(e && e.message === 'PERM' ? 'เครื่องนี้ยังไม่อนุญาตแจ้งเตือน · เปิดในการตั้งค่าของเครื่อง แล้วลองใหม่' : 'เปิดแจ้งเตือนไม่ได้ ลองใหม่อีกครั้ง'); });
+  }
+  function appView() {
+    var ios = '<h3>📱 iPhone / iPad</h3>' + (isIOS && standalone ? '<button class="big" id="pushgo">🔔 เปิดแจ้งเตือนในเครื่องนี้</button>' :
+      '<ol><li>เปิดหน้านี้ใน <b>Safari</b></li><li>กดปุ่ม <b>แชร์</b> (สี่เหลี่ยมมีลูกศรขึ้น) → <b>เพิ่มไปยังหน้าจอโฮม</b></li><li>เปิดแอป <b>Lana Inbox</b> จากไอคอนบนหน้าจอโฮม แล้วใส่รหัสครั้งเดียว</li><li>กด <b>🔔 เปิดแจ้งเตือน</b> แล้วกด <b>อนุญาต</b></li></ol><p class="hint">ต้องเป็น iOS 16.4 ขึ้นไป</p>');
+    var android = '<h3>🤖 Android</h3><a class="big" href="https://github.com/lanakdl/lana/releases/download/chat-app/lana-chat.apk">⬇️ ดาวน์โหลดแอป Lana Inbox (APK)</a>' +
+      '<ol><li>กดดาวน์โหลด แล้วเปิดไฟล์ lana-chat.apk</li><li>ถ้าเครื่องถาม ให้กด <b>อนุญาตติดตั้งจากแหล่งนี้</b> แล้วกดติดตั้ง</li><li>เปิดแอป ใส่รหัสครั้งเดียว และกดอนุญาตแจ้งเตือน</li></ol><p class="hint">แอปจะเด้งเตือนเมื่อมีลูกค้าทัก และเตือนทุกชั่วโมงถ้ายังมีแชทที่ไม่ได้อ่าน แม้ปิดแอปอยู่</p>';
+    var pc = !isIOS && !/Android/.test(navigator.userAgent) ? '<h3>💻 คอมพิวเตอร์</h3>' + (S.push === 'on' ? '<p class="hint">เครื่องนี้เปิดแจ้งเตือนแล้ว</p>' : '<button class="big" id="pushgo">🔔 เปิดแจ้งเตือนในเครื่องนี้</button>') : '';
+    var first = /Android/.test(navigator.userAgent) ? android + ios : ios + android;
+    return '<div class="ov" data-ovbg><div class="ovbox appov" role="dialog" aria-label="ติดตั้งแอป"><h2>ติดตั้งแอปและแจ้งเตือน<span class="sp"></span><button data-appclose aria-label="ปิด">×</button></h2>' + first + pc + '</div></div>';
   }
   function open(id) { if (S.cur !== id) S.img = null; S.cur = id; S.jump = true; if (!S.msgs[id]) S.msgs[id] = null; render(); loadMsgs(true); }
 
@@ -498,7 +540,9 @@ html, body { overflow: hidden; }
     }
     if (el.id === 'gear' && RV) return;
     if (el.id === 'gear') { S.key = ''; S.err = ''; return render(); }
-    if (el.id === 'bell') { try { Notification.requestPermission().then(function () { render(); }); } catch (x) {} return; }
+    if (el.id === 'bell' || el.id === 'pushgo') { try { enablePush(); } catch (x) {} return; }
+    if (el.id === 'appbtn') { S.appov = true; render(); return; }
+    if (d.appclose !== undefined) { S.appov = false; render(); return; }
     if (d.f) { S.filter = d.f; return render(); }
     if (d.c) return open(d.c);
     if (d.back !== undefined) { S.cur = null; S.img = null; return render(); }
@@ -556,13 +600,15 @@ html, body { overflow: hidden; }
     var it = [].slice.call(e.clipboardData.items || []).filter(function (x) { return x.kind === 'file' && /^image\//.test(x.type); })[0];
     if (it) { e.preventDefault(); pickImage(it.getAsFile()); }
   });
-  document.addEventListener('click', function (e) { if (e.target.hasAttribute && e.target.hasAttribute('data-ovbg')) { S.rpm = false; S.rpf = null; S.bk = null; S.cp = null; S.kset = null; render(); } });
+  document.addEventListener('click', function (e) { if (e.target.hasAttribute && e.target.hasAttribute('data-ovbg')) { S.rpm = false; S.rpf = null; S.bk = null; S.cp = null; S.kset = null; S.appov = false; render(); } });
   document.addEventListener('keydown', function (e) { if (e.target.id === 'txt' && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } });
   document.addEventListener('visibilitychange', function () { if (!document.hidden && S.cur) loadMsgs(false); });
 
   if (!demo && 'serviceWorker' in navigator) { try { navigator.serviceWorker.register('sw.js'); } catch (e) {} }
   render();
   if (demo || (S.url && S.key)) { loadThreads(); loadReplies(); }
+  pushCheck();
+  try { var oc = (location.search.match(/[?&]c=([^&]+)/) || [])[1]; if (oc && (S.url && S.key)) { history.replaceState(null, '', location.pathname); open(decodeURIComponent(oc)); } } catch (e) {}
   /* every 6 s on screen, every 18 s in the background (still enough for the new-message alert); each check costs one row when nothing changed */
   var tick = 0; setInterval(function () { tick++; if ((demo || (S.url && S.key)) && (!document.hidden || tick % 3 === 0)) loadThreads(); }, 6000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden && (demo || (S.url && S.key))) loadThreads(); });
