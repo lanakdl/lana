@@ -635,6 +635,19 @@ html, body { overscroll-behavior: none; touch-action: manipulation; max-width: 1
       else if (/Android/.test(ua) && !isChrome) location.href = 'intent://lanakdl.github.io/lana/inbox/#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(CHROME_DL) + ';end';
     }
   } catch (e) {}
+  /* phones: swipe right inside a chat to go back to the chat list */
+  (function () {
+    var x0 = null, y0 = 0, t0 = 0;
+    document.addEventListener('touchstart', function (e) {
+      var inChat = S.cur && e.target.closest && e.target.closest('.chat') && !e.target.closest('textarea, .quick, .chead, .ov') && window.innerWidth <= 760;
+      x0 = inChat ? e.touches[0].clientX : null; y0 = e.touches[0].clientY; t0 = Date.now();
+    }, { passive: true });
+    document.addEventListener('touchend', function (e) {
+      if (x0 == null) return;
+      var p = e.changedTouches[0] || {}, dx = p.clientX - x0, dy = Math.abs(p.clientY - y0); x0 = null;
+      if (dx > 70 && dy < dx * 0.6 && Date.now() - t0 < 800) { S.cur = null; S.img = null; render(); }
+    }, { passive: true });
+  })();
   /* pull down at the top of the chat list (or a chat) to reload, like a normal app */
   (function () {
     var y0 = null, box = null, tip = document.createElement('div');
