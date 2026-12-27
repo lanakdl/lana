@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Lana Inbox</title>
 <meta name="theme-color" content="#3c2219">
 <link rel="manifest" href="manifest.webmanifest">
@@ -138,6 +138,20 @@ html, body { overflow: hidden; }
 .setup .err { color: var(--warn); }
 .toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: 10px 16px; border-radius: 12px; font-size: 14px; max-width: 90vw; z-index: 50; }
 .demo-note { padding: 6px 12px; background: var(--sand); font-size: 12.5px; text-align: center; }
+/* phones: the screen must not slide sideways or zoom when typing */
+.ib { position: fixed; inset: 0; width: 100%; }
+.threads, .msgs { overflow-x: hidden; overscroll-behavior: contain; }
+.th { grid-template-columns: 46px minmax(0, 1fr) auto; }
+.th > * { min-width: 0; }
+.th > :nth-child(2) { overflow: hidden; }
+.ib, .list, .chat { grid-template-columns: minmax(0, 1fr); }
+.bar { min-width: 0; overflow-x: auto; gap: 6px; }
+.bar > * { flex: 0 0 auto; }
+@media (max-width: 480px) { .bar .bl { display: none; } .bar button, .bar .barlink { padding: 6px 10px; } }
+.list > *, .chat > * { min-width: 0; max-width: 100%; }
+.th { overflow: hidden; }
+html, body { overscroll-behavior: none; touch-action: manipulation; max-width: 100%; }
+@media (hover: none) { input, select, textarea { font-size: 16px; } }
 @media (max-width: 760px) {
   .main { grid-template-columns: minmax(0, 1fr); }
   .main.open .list { display: none; } .main:not(.open) .chat { display: none; }
@@ -219,8 +233,8 @@ html, body { overflow: hidden; }
     var keepScroll = $('msgs') ? $('msgs').scrollHeight - $('msgs').scrollTop - $('msgs').clientHeight < 40 : true, draft = $('txt') ? $('txt').value : (S.draft || ''), focused = document.activeElement && document.activeElement.id;
     var h = '<div class="ib">' +
       '<div class="bar"><span class="brand">Lana<small>Inbox</small></span>' + (S.unread ? '<span class="tot">' + S.unread + '</span>' : '') + '<span class="sp"></span>' +
-      '<a class="barlink" href="../station/?tab=sched">📅 ตารางนัด</a>' + (window.LanaApp ? '' : '<button id="appbtn">📲 แอป</button>') +
-      (S.push === 'off' || S.push === 'ios' ? '<button id="bell">🔔 เปิดแจ้งเตือน</button>' : '') + (demo ? '' : '<button id="gear">ตั้งค่า</button>') + '</div>' +
+      '<a class="barlink" href="../station/?tab=sched">📅<span class="bl"> ตารางนัด</span></a>' + (window.LanaApp ? '' : '<button id="appbtn">📲<span class="bl"> แอป</span></button>') +
+      (S.push === 'off' || S.push === 'ios' ? '<button id="bell">🔔<span class="bl"> เปิดแจ้งเตือน</span></button>' : '') + (demo ? '' : '<button id="gear">ตั้งค่า</button>') + '</div>' +
       '<div class="main' + (cur ? ' open' : '') + '"><div class="list">' +
       '<div>' + (demo ? '<div class="demo-note">ตัวอย่าง (ข้อมูลจำลอง) · จะมีแชทใหม่เด้งเข้ามาเรื่อยๆ</div>' : '') + '<div class="filters">' + [['all', 'ทั้งหมด'], ['unread', 'ยังไม่อ่าน'], ['line', 'LINE'], ['fb', 'Facebook'], ['ig', 'Instagram'], ['wa', 'WhatsApp']].map(function (f) {
         var n = f[0] === 'all' ? 0 : f[0] === 'unread' ? S.threads.filter(function (t) { return t.unread; }).length : S.threads.filter(function (t) { return t.channel === f[0] && t.unread; }).length;
