@@ -3593,6 +3593,7 @@ export class Shop {
   }
   /* the owners' LINE (lanastaff OA): "N customer chats wait unread" — only when there are any */
   async chatAlert(st) {
+    return;   /* off: the chat app now rings staff phones itself (new chat + every hour), LINE messages cost quota */
     var token = this.secrets.LINE_STAFF_TOKEN; if (!token) return;
     var to = this.chatAlertList(st); if (!to.length) return;
     var c = await (await fetch(LN_INBOX + '/count')).json(); if (!c || !(c.threads > 0)) return;
