@@ -3576,6 +3576,7 @@ export class Shop {
   /* the Inbox's warnings to the owners' LINE, each only once: WhatsApp stopped sending its messages here (problem
      not fixed by itself), WhatsApp had dropped and was re-connected, or a message arrived hours after it was sent */
   async inboxWarn(st) {
+    return;   /* off at the owner's request: no LINE messages from the Inbox at all (saves LINE quota) */
     var token = this.secrets.LINE_STAFF_TOKEN; if (!token) return;
     var to = this.chatAlertList(st); if (!to.length) return;
     var c = await (await fetch(LN_INBOX + '/count')).json(), w = c && c.warn; if (!w) return;
