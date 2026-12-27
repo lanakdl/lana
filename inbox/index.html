@@ -152,6 +152,7 @@ html, body { overflow: hidden; }
 .th { overflow: hidden; }
 html, body { overscroll-behavior: none; touch-action: manipulation; max-width: 100%; }
 @media (hover: none) { input, select, textarea { font-size: 16px; } }
+input[type=checkbox], input[type=radio] { width: auto; flex: 0 0 auto; }
 @media (max-width: 760px) {
   .main { grid-template-columns: minmax(0, 1fr); }
   .main.open .list { display: none; } .main:not(.open) .chat { display: none; }
@@ -651,7 +652,7 @@ html, body { overscroll-behavior: none; touch-action: manipulation; max-width: 1
   /* pull down at the top of the chat list (or a chat) to reload, like a normal app */
   (function () {
     var y0 = null, box = null, tip = document.createElement('div');
-    tip.style.cssText = 'position:fixed;left:50%;top:64px;transform:translate(-50%,-60px);background:var(--ink);color:var(--paper);border-radius:99px;padding:6px 14px;font-size:13px;z-index:60;transition:transform .15s;pointer-events:none';
+    tip.style.cssText = 'position:fixed;left:50%;top:64px;transform:translate(-50%,-60px);background:var(--ink);color:var(--paper);border-radius:99px;padding:6px 14px;font-size:13px;z-index:60;transition:transform .15s,opacity .15s;pointer-events:none;opacity:0';
     tip.textContent = '↓ ดึงลงเพื่อรีเฟรช'; document.body.appendChild(tip);
     document.addEventListener('touchstart', function (e) {
       box = e.target.closest && e.target.closest('.threads, .msgs');
@@ -660,15 +661,15 @@ html, body { overscroll-behavior: none; touch-action: manipulation; max-width: 1
     document.addEventListener('touchmove', function (e) {
       if (y0 == null) return;
       var d = e.touches[0].clientY - y0;
-      if (d <= 0 || box.scrollTop > 0) { tip.style.transform = 'translate(-50%,-60px)'; return; }
+      if (d <= 0 || box.scrollTop > 0) { tip.style.transform = 'translate(-50%,-60px)'; tip.style.opacity = '0'; return; }
       tip.textContent = d > 80 ? '↻ ปล่อยเพื่อรีเฟรช' : '↓ ดึงลงเพื่อรีเฟรช';
-      tip.style.transform = 'translate(-50%,' + Math.min(d / 2, 40) + 'px)';
+      tip.style.transform = 'translate(-50%,' + Math.min(d / 2, 40) + 'px)'; tip.style.opacity = '1';
     }, { passive: true });
     document.addEventListener('touchend', function (e) {
       if (y0 == null) return;
       var d = (e.changedTouches[0] || {}).clientY - y0; y0 = null;
       if (d > 80) { tip.textContent = 'กำลังรีเฟรช…'; location.reload(); }
-      else tip.style.transform = 'translate(-50%,-60px)';
+      else tip.style.transform = 'translate(-50%,-60px)'; tip.style.opacity = '0';
     }, { passive: true });
   })();
   pushCheck();
