@@ -105,6 +105,11 @@ html, body { overflow: hidden; }
 .quick button.edit { border-style: dashed; color: var(--ink-2); }
 .ov { position: fixed; inset: 0; z-index: 40; background: rgba(20, 12, 8, .45); display: grid; place-items: center; padding: 16px; }
 .ovbox { width: min(560px, 100%); max-height: calc(100dvh - 32px); overflow-y: auto; background: var(--card); border-radius: 16px; padding: 16px; display: grid; gap: 12px; }
+/* pop-ups must not slide sideways on phones (a long menu name used to make them wider than the screen) */
+.ovbox { grid-template-columns: minmax(0, 1fr); overflow-x: hidden; overscroll-behavior: contain; touch-action: pan-y; }
+.ovbox > *, .ovbox label > * { min-width: 0; max-width: 100%; }
+.ovbox select, .ovbox input:not([type=checkbox]):not([type=radio]), .ovbox textarea { width: 100%; min-width: 0; text-overflow: ellipsis; }
+.ovbox .chips { min-width: 0; }
 .ovbox h2 { font-size: 18px; display: flex; align-items: center; gap: 8px; }
 .ovbox h2 .sp { flex: 1; }
 .ovbox h2 button { border: 0; background: transparent; font-size: 22px; line-height: 1; padding: 0 4px; }
