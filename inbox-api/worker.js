@@ -191,9 +191,13 @@ async function metaHook(req, env, ctx) {
   ctx.waitUntil((async () => {
     if (o.object === 'whatsapp_business_account') {
       for (const en of o.entry || []) for (const ch of en.changes || []) {
-        const v = ch.value || {}, names = {}; (v.contacts || []).forEach(x => { names[x.wa_id] = x.profile && x.profile.name; });
+        /* customers who set a WhatsApp username hide their phone number: then only their business-scoped ID (user_id, e.g. "TH.123…") comes */
+        const v = ch.value || {}, names = {}, uids = {}; (v.contacts || []).forEach(x => { const nm = (x.profile && (x.profile.name || x.profile.username)) || x.username; if (x.wa_id) names[x.wa_id] = nm; if (x.user_id) { names[x.user_id] = nm; if (x.wa_id) uids[x.wa_id] = x.user_id; } });
         for (const m of v.messages || []) {
           const kind = m.type === 'text' ? 'text' : m.type;
+          const who = m.from || m.from_user_id || m.user_id || ((v.contacts || [])[0] || {}).user_id || ((v.contacts || [])[0] || {}).wa_id;
+          if (!who) continue;
+          m.from = who;
           await saveIn(env, 'wa:' + m.from, 'wa', { kind, text: m.text ? m.text.body : (m[m.type] && m[m.type].caption) || '', media: m[m.type] && m[m.type].id ? 'wa:' + m[m.type].id : '', at: (+m.timestamp || Date.now() / 1000) * 1000, ext: 'wa:' + m.id }, async () => ({ name: names[m.from] || '+' + m.from }));
         }
       }
@@ -245,8 +249,8 @@ async function metaSend(env, k, text, img) {
   if (Date.now() - (+k.last_in_at || 0) > DAY) throw new Error('WINDOW_24H');
   const id = k.id.split(':')[1];
   if (k.channel === 'wa') {
-    const r = await fetch(GRAPH + '/' + env.WA_PHONE_ID + '/messages', { method: 'POST', headers: { Authorization: 'Bearer ' + env.WA_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify(img ? { messaging_product: 'whatsapp', to: id, type: 'image', image: { link: img } } : { messaging_product: 'whatsapp', to: id, type: 'text', text: { body: text } }) });
-    if (!r.ok) throw new Error('SEND_FAILED'); const j = await r.json(); return { ext: 'wa:' + ((j.messages || [])[0] || {}).id };
+    const r = await fetch(GRAPH + '/' + env.WA_PHONE_ID + '/messages', { method: 'POST', headers: { Authorization: 'Bearer ' + env.WA_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ messaging_product: 'whatsapp' }, /^\d+$/.test(id) ? { to: id } : { recipient: id }, img ? { type: 'image', image: { link: img } } : { type: 'text', text: { body: text } })) });   /* digits = phone number; "TH.123…" = username customer (send to "recipient") */
+    if (!r.ok) { let d = ''; try { d = ((await r.json()).error || {}).message || ''; } catch (e) {} throw new Error('META_SEND ' + d.slice(0, 80)); } const j = await r.json(); return { ext: 'wa:' + ((j.messages || [])[0] || {}).id };
   }
   const r = await fetch(GRAPH + '/me/messages?access_token=' + encodeURIComponent(env.META_PAGE_TOKEN || ''), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ recipient: { id }, messaging_type: 'RESPONSE', message: img ? { attachment: { type: 'image', payload: { url: img, is_reusable: true } } } : { text } }) });
   if (!r.ok) throw new Error('SEND_FAILED'); const j = await r.json(); return { ext: k.channel + ':' + j.message_id };
