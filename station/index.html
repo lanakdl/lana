@@ -480,6 +480,8 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
   var demo = !APP.API_URL, $ = function (id) { return document.getElementById(id); };
   var S = { key: '', branch: '', tab: 'queue', b: null, sheet: null, err: '', busy: false, skew: 0, bk: { date: '', prog: '', n: 1, time: null, who: null, useT: false, name: '', phone: '', note: '', info: null, loading: false } };
   try { S.key = localStorage.getItem('lana-kiosk-key') || ''; S.branch = localStorage.getItem('lana-kiosk-branch') || ''; S.tab = localStorage.getItem('lana-station-tab') || 'queue'; } catch (e) {}
+  /* opened from the chat app: may look at another branch's schedule (this visit only, the tablet's own branch is not changed) */
+  try { S.from = /[?&]from=inbox/.test(location.search); var bq = (location.search.match(/[?&]br=([A-Za-z]{2,5})/) || [])[1]; if (S.from) { S.home = S.branch; if (bq) S.branch = bq.toUpperCase(); } } catch (e) {}
   try { var tq = (location.search.match(/[?&]tab=(queue|beds|book|sched)/) || [])[1]; if (tq) { S.tab = tq; history.replaceState(null, '', location.pathname); } } catch (e) {}   /* opened from the kiosk's small buttons */
   var DS = null, DNOW = null;
   if (demo) {
@@ -727,7 +729,8 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
     var c = S.sc = S.sc || {}, r = c.data;
     if (!r || r.date !== (c.date || S.b.now.date)) { if (!c.loading) loadSched(); return '<div class="sempty">กำลังโหลด…</div>'; }
     var rows = (r.close - r.open) / 15, H = rows * ROWH, isToday = r.date === r.today;
-    var h = '<div class="scday">' + r.days.map(function (d) { return '<button class="chip' + (d === r.date ? ' sel' : '') + '" data-scday="' + d + '">' + esc(dayStr(d)) + '</button>'; }).join('') + '</div>' +
+    var brs = S.from ? '<div class="scday">' + [['NIM', 'สาขานิมมาน'], ['CBP', 'สาขา CBP']].map(function (x) { return '<a class="chip' + (x[0] === S.branch ? ' sel' : '') + '" style="text-decoration:none" href="?tab=sched&from=inbox&br=' + x[0] + '">' + x[1] + '</a>'; }).join('') + '</div>' : '';
+    var h = brs + '<div class="scday">' + r.days.map(function (d) { return '<button class="chip' + (d === r.date ? ' sel' : '') + '" data-scday="' + d + '">' + esc(dayStr(d)) + '</button>'; }).join('') + '</div>' +
       '<div class="sclegend"><span class="lg booked">จองไว้</span><span class="lg hold">รอจ่ายเงิน</span><span class="lg here">มาแล้ว / กำลังทำ</span><span class="lg finished">เสร็จแล้ว</span><span class="tip">แตะชื่อ เพื่อเลื่อนเวลา หรือยกเลิก · ไม่มาเกิน ' + r.noShow + ' นาที ระบบปล่อยเตียงเอง</span></div>';
     var cols = r.cols, tmpl = '64px repeat(' + cols.length + ', minmax(104px, 1fr))';
     h += '<div class="scwrap"><div class="scgrid" style="grid-template-columns:' + tmpl + '">' +
