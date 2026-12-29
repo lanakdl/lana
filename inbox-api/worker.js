@@ -249,8 +249,9 @@ async function metaSend(env, k, text, img) {
   if (Date.now() - (+k.last_in_at || 0) > DAY) throw new Error('WINDOW_24H');
   const id = k.id.split(':')[1];
   if (k.channel === 'wa') {
+    if (!id || id === 'undefined') throw new Error('WA_NO_ID');   /* chat saved before usernames were handled: no address to reply to */
     const r = await fetch(GRAPH + '/' + env.WA_PHONE_ID + '/messages', { method: 'POST', headers: { Authorization: 'Bearer ' + env.WA_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ messaging_product: 'whatsapp' }, /^\d+$/.test(id) ? { to: id } : { recipient: id }, img ? { type: 'image', image: { link: img } } : { type: 'text', text: { body: text } })) });   /* digits = phone number; "TH.123…" = username customer (send to "recipient") */
-    if (!r.ok) { let d = ''; try { d = ((await r.json()).error || {}).message || ''; } catch (e) {} throw new Error('META_SEND ' + d.slice(0, 80)); } const j = await r.json(); return { ext: 'wa:' + ((j.messages || [])[0] || {}).id };
+    if (!r.ok) { let d = ''; try { d = ((await r.json()).error || {}).message || ''; } catch (e) {} throw new Error('WA_SEND ' + d.slice(0, 80)); } const j = await r.json(); return { ext: 'wa:' + ((j.messages || [])[0] || {}).id };
   }
   const r = await fetch(GRAPH + '/me/messages?access_token=' + encodeURIComponent(env.META_PAGE_TOKEN || ''), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ recipient: { id }, messaging_type: 'RESPONSE', message: img ? { attachment: { type: 'image', payload: { url: img, is_reusable: true } } } : { text } }) });
   if (!r.ok) throw new Error('SEND_FAILED'); const j = await r.json(); return { ext: k.channel + ':' + j.message_id };
