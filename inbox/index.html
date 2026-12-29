@@ -239,7 +239,7 @@ input[type=checkbox], input[type=radio] { width: auto; flex: 0 0 auto; }
     var keepScroll = $('msgs') ? $('msgs').scrollHeight - $('msgs').scrollTop - $('msgs').clientHeight < 40 : true, draft = $('txt') ? $('txt').value : (S.draft || ''), focused = document.activeElement && document.activeElement.id;
     var h = '<div class="ib">' +
       '<div class="bar"><span class="brand">Lana<small>Inbox</small></span>' + (S.unread ? '<span class="tot">' + S.unread + '</span>' : '') + '<span class="sp"></span>' +
-      '<a class="barlink" href="../station/?tab=sched">📅<span class="bl"> ตารางนัด</span></a>' + (window.LanaApp ? '' : '<button id="appbtn">📲<span class="bl"> แอป</span></button>') +
+      '<a class="barlink" href="../station/?tab=sched&from=inbox">📅<span class="bl"> ตารางนัด</span></a>' + (window.LanaApp ? '' : '<button id="appbtn">📲<span class="bl"> แอป</span></button>') +
       (S.push === 'off' || S.push === 'ios' ? '<button id="bell">🔔<span class="bl"> เปิดแจ้งเตือน</span></button>' : '') + (demo ? '' : '<button id="gear">ตั้งค่า</button>') + '</div>' +
       '<div class="main' + (cur ? ' open' : '') + '"><div class="list">' +
       '<div>' + (demo ? '<div class="demo-note">ตัวอย่าง (ข้อมูลจำลอง) · จะมีแชทใหม่เด้งเข้ามาเรื่อยๆ</div>' : '') + '<div class="filters">' + [['all', 'ทั้งหมด'], ['unread', 'ยังไม่อ่าน'], ['line', 'LINE'], ['fb', 'Facebook'], ['ig', 'Instagram'], ['wa', 'WhatsApp']].map(function (f) {
