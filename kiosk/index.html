@@ -369,13 +369,14 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
 .kseg button.sel { background: var(--ink, #3b2219); color: var(--paper, #fff); }
 .ksc { max-height: 56vh; overflow: auto; border: 1px solid var(--line, #d9c9b0); border-radius: 14px; margin-bottom: 12px; background: #fffdf8; }
 .kscg { display: grid; position: relative; min-width: max-content; }
-.kscg .kh { position: sticky; top: 0; z-index: 2; background: #f3eadb; font-size: 12.5px; font-weight: 600; padding: 8px 4px; text-align: center; height: 34px; border-bottom: 1px solid #e6d8c2; }
+.kscg .kh { position: sticky; top: 0; z-index: 2; background: #f3eadb; font-size: 12.5px; font-weight: 600; padding: 0 4px; line-height: 40px; text-align: center; height: 40px; box-sizing: border-box; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-bottom: 1px solid #e6d8c2; }
 .ktimes { position: relative; border-right: 1px solid #eee3d2; }
-.ktimes span { position: absolute; right: 6px; font-size: 12px; opacity: .65; transform: translateY(-2px); }
-.kcolb { position: relative; border-right: 1px solid #f0e6d6; background: repeating-linear-gradient(#fffdf8 0 37px, #efe5d5 37px 38px); }
+.ktimes span { position: absolute; right: 6px; font-size: 12px; line-height: 16px; opacity: .65; padding-top: 3px; }
+.kcolb { position: relative; border-right: 1px solid #f0e6d6; }
 .kblk { position: absolute; left: 3px; right: 3px; border-radius: 8px; border: 0; padding: 4px 6px; text-align: left; font: inherit; font-size: 12.5px; overflow: hidden; display: flex; flex-direction: column; gap: 1px; }
 .kblk.can { background: var(--ink, #3b2219); color: var(--paper, #fff); box-shadow: 0 2px 6px rgba(0,0,0,.15); }
 .kblk.off { background: #e7dccb; color: #7a6a58; }
+.kblk b, .kblk span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.25; }
 .kblk span { font-size: 11.5px; opacity: .85; }
 .know { position: absolute; left: 52px; right: 0; height: 2px; background: #b5502f; pointer-events: none; }
 .karr { display: grid; gap: 10px; margin: 10px 0 16px; max-height: 58vh; overflow-y: auto; }
@@ -1446,14 +1447,14 @@ var C = window.LANA_CONFIG || {}; var APP = { API_URL: C.API_URL || 'MISSING_API
           return '<button class="kbig small" data-karr="' + esc(x.id) + '"><b>' + hm(x.start) + ' · ' + esc(x.name) + (x.n > 1 ? ' (' + x.n + ')' : '') + '</b><span>' + esc(x.code) + ' · ' + esc(S.lang === 'th' ? x.prog : (x.prog_en || x.prog)) + (x.late ? ' · ' + t('เลยเวลานัด', 'past your time') : '') + '</span></button>'; }).join('') + '</div>'
         : '<p class="hint">' + t('วันนี้ยังไม่มีนัด', 'No bookings today') + '</p>') + foot;
       /* schedule view: one column per bed / chair, today's appointments as blocks; booked ones can be tapped */
-      var r = k.sc, H = 38, from = Math.max(r.open, Math.floor((r.now - 60) / 30) * 30), to = r.close, rows = (to - from) / 30;
+      var r = k.sc, H = 56, from = Math.max(r.open, Math.floor((r.now - 60) / 30) * 30), to = r.close, rows = (to - from) / 30;
       var tm = '<div class="ksc"><div class="kscg" style="grid-template-columns:52px repeat(' + r.cols.length + ',minmax(86px,1fr))"><div class="kh"></div>' + r.cols.map(function (c) { return '<div class="kh">' + esc(c.label) + '</div>'; }).join('') +
         '<div class="ktimes" style="height:' + rows * H + 'px">' + Array.apply(null, Array(rows)).map(function (_, i) { return '<span style="top:' + i * H + 'px">' + hm(from + i * 30) + '</span>'; }).join('') + '</div>' +
         r.cols.map(function (c) {
-          return '<div class="kcolb" style="height:' + rows * H + 'px">' + r.blocks.filter(function (b) { return b.res === c.res && +b.unit === +c.unit && b.to > from; }).map(function (b) {
-            var top = Math.max(0, (b.from - from) / 30 * H), ht = Math.max(30, (b.to - Math.max(b.from, from)) / 30 * H - 3), can = b.status === 'booked';
+          return '<div class="kcolb" style="height:' + rows * H + 'px;background:repeating-linear-gradient(#fffdf8 0 ' + (H - 1) + 'px, #efe5d5 ' + (H - 1) + 'px ' + H + 'px)">' + r.blocks.filter(function (b) { return b.res === c.res && +b.unit === +c.unit && b.to > from; }).map(function (b) {
+            var top = Math.max(0, (b.from - from) / 30 * H), ht = Math.max(44, (b.to - Math.max(b.from, from)) / 30 * H - 4), can = b.status === 'booked';
             return '<button class="kblk ' + (can ? 'can' : 'off') + '"' + (can ? ' data-karr="' + esc(b.id) + '"' : ' disabled') + ' style="top:' + top + 'px;height:' + ht + 'px"><b>' + esc(b.name) + '</b><span>' + hm(b.from) + (b.code ? ' · ' + esc(b.code) : '') + '</span></button>'; }).join('') + '</div>';
-        }).join('') + (r.now >= from && r.now <= to ? '<div class="know" style="top:' + (34 + (r.now - from) / 30 * H) + 'px"></div>' : '') + '</div></div>';
+        }).join('') + (r.now >= from && r.now <= to ? '<div class="know" style="top:' + (40 + (r.now - from) / 30 * H) + 'px"></div>' : '') + '</div></div>';
       return head + '<p class="hint">' + t('แตะช่องที่มีชื่อของคุณ · สีเข้ม = นัดที่ยังไม่เช็กอิน', 'Tap the block with your name · dark = not checked in yet') + '</p>' + tm + foot;
     }
     if (k.screen === 'phone') return '<div class="kcol"><h2>' + t('เบอร์โทรที่ใช้จองหรือสมัคร', 'Your phone number') + '</h2>' + idTabs() + keypad(k.val || '', k.intl ? t('รหัสประเทศ + เบอร์ เช่น 4479…', 'Country code + number, e.g. 4479…') : '08x-xxx-xxxx', true) + (k.err ? '<p class="err">' + esc(k.err) + '</p>' : '') + '</div>';
@@ -1673,7 +1674,7 @@ var C = window.LANA_CONFIG || {}; var APP = { API_URL: C.API_URL || 'MISSING_API
       h += '<div class="addon top" style="display:block"><b>' + esc(nm(fx)) + ' · ' + fd.n + t(' ครั้ง ', ' sessions ') + baht(fd.price) + '</b><br><span class="hint">' + t('วันนี้ใช้ 1 ครั้ง (', 'Today uses 1 (') + esc(nm(p0)) + t(') ที่เหลือ ', '), the other ') + (fd.n - 1) + t(' ครั้งเก็บไว้ใน LINE ของร้าน (MY LANA)', ' stay in the shop\'s LINE (MY LANA)') + '</span></div>' +
         (sellers.length ? '<label class="f">' + t('พนักงานที่แนะนำคอร์สนี้', 'Staff who recommended this pack') + '<select id="k-seller"><option value="">' + t('— ไม่มี —', '— Nobody —') + '</option>' + sellers.map(function (x) { return '<option value="' + esc(x.id) + '"' + (k.seller === x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></label>' : '');
     }
-    if (!useT && !fx && !others.length) h += '<span class="hint">' + t('ซื้อกี่ครั้ง', 'How many sessions') + '</span><div class="grid3">' + [['1', t('ครั้งเดียว', 'Today only'), p0.price], ['3', t('คอร์ส 3 ครั้ง', '3 sessions'), p0.pack3], ['5', t('คอร์ส 5 ครั้ง', '5 sessions'), p0.pack5], ['11', t('10 แถม 1', '10 + 1 free'), p0.pack11]].filter(function (x) { return x[2]; }).map(function (x) {
+    if (false) h += '<span class="hint">' + t('ซื้อกี่ครั้ง', 'How many sessions') + '</span><div class="grid3">' + [['1', t('ครั้งเดียว', 'Today only'), p0.price], ['3', t('คอร์ส 3 ครั้ง', '3 sessions'), p0.pack3], ['5', t('คอร์ส 5 ครั้ง', '5 sessions'), p0.pack5], ['11', t('10 แถม 1', '10 + 1 free'), p0.pack11]].filter(function (x) { return x[2]; }).map(function (x) {
       return '<button class="opt" data-kpack="' + x[0] + '" aria-pressed="' + ((k.pack || '1') === x[0]) + '"><span class="t">' + x[1] + '</span><span class="s">' + baht(x[2]) + '</span></button>'; }).join('') + '</div>' +
       ((k.pack || '1') !== '1' ? '<span class="hint">' + t('ใช้วันนี้ 1 ครั้ง ที่เหลือเก็บไว้ใช้ครั้งหน้า ดูได้ใน LINE ของร้าน (MY LANA) ต้องใส่เบอร์หรืออีเมล', 'One is used today; the rest are saved for next time (see MY LANA in our LINE). Phone or email needed.') + '</span>' : '');
     var tier = k.tier || null, ls = lines(p0, k.person, useT, (tier ? tier.free : []).concat(k.vouchers || []), tier ? nm(tier) : t('โค้ด', 'code'), k.pack);
