@@ -1444,7 +1444,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
     if (k.screen === 'found') {
       var f = k.found, h = '<div class="kcol"><h2>' + t('สวัสดีคุณ ', 'Hello ') + esc(f.member.name) + '</h2>' + (f.member.tier ? '<span class="badge olive">' + esc(nm(f.member.tier)) + '</span>' : ''), bk = f.booking, c = f.check;
       if (bk && bk.status === 'booked') {
-        h += '<div class="ticket">' + kv(t('นัดวันนี้', 'Today'), hm(bk.start) + ' · ' + nm(prog(bk.people[0].prog)) + ' × ' + bk.people.length) + kv(t('สาขา', 'Branch'), nm(branch(bk.branch))) + '</div>';
+        h += '<div class="ticket">' + kv(t('นัดวันนี้', 'Today'), hm(bk.start) + ' · ' + nm(prog(bk.people[0].prog)) + ' × ' + (bk.people.length + (f.mates || []).length)) + kv(t('สาขา', 'Branch'), nm(branch(bk.branch))) + '</div>';
         if (c.late) h += '<p class="err">' + t('เลยเวลานัดเกิน ' + (S.cfg.noShow || 15) + ' นาที ตั๋วกลับเข้ากระเป๋าแล้ว', 'More than ' + (S.cfg.noShow || 15) + ' min late; your ticket is back in your wallet') + '</p><button class="btn block kb" data-kci="' + bk.id + '">' + t('ตกลง', 'OK') + '</button>';
         else if (c.other) h += '<p class="err">' + t('นัดนี้อยู่อีกสาขา', 'This booking is at another branch') + '</p>' + (c.canNow ? '<button class="btn block kb" data-kci-move="' + bk.id + '">' + t('ย้ายมาที่นี่และเริ่มเลย', 'Move here & start') + '</button>' : '<p class="hint">' + t('สาขานี้ยังไม่ว่าง', 'No free seat here now') + '</p>');
         else if (c.early) h += '<p class="hint">' + t('เช็กอินได้ตั้งแต่ ', 'Check-in opens at ') + hm(c.opensAt) + '</p>' + (c.canNow ? '<button class="btn block kb" data-kci-move="' + bk.id + '">' + t('มีที่ว่าง เริ่มตอนนี้เลย', 'A seat is free, start now') + '</button>' : '');
@@ -1620,7 +1620,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
     var p0 = prog(k.prog), p = p0, pe = k.person;
     var sib = siblings(p0, list);
     /* walk-in group: one form per person (tabs), then one payment */
-    var canGroup = !useT && !fx && (k.pack || '1') === '1' && !k.phoneBooking, others = canGroup ? (k.others || []) : [];
+    var canGroup = !useT && !fx && (k.pack || '1') === '1', others = canGroup ? (k.others || []) : [];
     var pairMates = p0.pair && others.length === 1 ? list.filter(function (x) { return x.pair === p0.pair; }) : [];
     others.forEach(function (o) { var x = o.prog && prog(o.prog); if (o.prog && (!x || others.length !== 1 || !p0.pair || x.pair !== p0.pair)) o.prog = ''; });
     if (!(k.cur > 0 && k.cur <= others.length)) k.cur = 0;
@@ -1979,7 +1979,9 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
     var bk = r.booking; try { sessionStorage.setItem('lana-k-who', JSON.stringify(who || {})); } catch (e) {}
     var base = { who: who, tier: r.member.tier, vouchers: r.vouchers || [], phoneBooking: bk.id, phoneAt: bk.start, name: r.member.name };
     if (useT) { var tk = (r.held || []).concat(r.tickets || []), own = tk.some(function (x) { var xp = prog(x.prog); return x.prog === bk.people[0].prog || (xp && xp.uses && xp.uses.indexOf(bk.people[0].prog) >= 0); }); return go('walkin', Object.assign(base, { useT: true, tickets: tk, prog: own ? bk.people[0].prog : '' })); }
-    go('walkin', Object.assign(base, { memberChoice: 'buy', prog: bk.people[0].prog }));
+    /* booked for 2 or more: everyone on the booking is filled in, one form each, one payment */
+    var oth = bk.people.slice(1).concat(r.mates || []).map(function (p) { return Object.assign(newPerson(), { name: p.name || '', prog: p.prog && p.prog !== bk.people[0].prog ? p.prog : '' }); });
+    go('walkin', Object.assign(base, { memberChoice: 'buy', prog: bk.people[0].prog, others: oth, cur: 0 }));
   }
   function kpay() {
     var k = S.k, p = prog(k.prog), req = { prog: k.prog, person: k.person, pack: k.useT ? '1' : (k.pack || '1'), returnUrl: returnUrl() };
@@ -1993,7 +1995,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
     }
     if (k.phoneBooking) req.phoneBooking = k.phoneBooking;
     if (k.flex && !k.useT) { var se = $('k-seller'); if (se) k.seller = se.value; Object.assign(req, { flex: k.flex.id, pack: String(k.flex.n), seller: k.seller || '' }); }
-    saveForm(); if (!k.useT && (k.pack || '1') === '1' && !k.phoneBooking && (k.others || []).length) req.others = k.others.map(function (o) { return Object.assign({}, o, { prog: k.others.length === 1 && o.prog ? o.prog : '' }); });
+    saveForm(); if (!k.useT && (k.pack || '1') === '1' && (k.others || []).length) req.others = k.others.map(function (o) { return Object.assign({}, o, { prog: k.others.length === 1 && o.prog ? o.prog : '' }); });
     if (k.useT) Object.assign(req, k.who, { useTicket: true });
     else if (k.memberChoice) Object.assign(req, k.who, { memberChoice: 'buy' });
     else {
