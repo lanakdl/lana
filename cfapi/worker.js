@@ -2834,7 +2834,7 @@ function cRetake(store, b) {
 function cReleaseHold(store, b) {
   b.status = 'cancelled';
   var pbBack = null;
-  if (b.fromPhone) { var pb = lnFind(store.bookings(), b.fromPhone); if (pb && pb.status === 'converted') { pb.status = 'booked'; store.saveBooking(pb); pbBack = pb; } }   /* payment not made: the phone booking is back */
+  if (b.fromPhone) store.bookings().filter(function (x) { return x.status === 'converted' && x.convertedTo === b.id; }).forEach(function (x) { x.status = 'booked'; store.saveBooking(x); if (x.id === b.fromPhone) pbBack = x; });   /* payment not made: the phone booking is back */
   (b.tix || []).forEach(function (id) { var k = lnFind(store.tickets(), id); if (k && k.bookingId === b.id && k.status === 'booked') {
     var paidFor = !k.orderId || (lnFind(store.orders(), k.orderId) || {}).status === 'paid';   /* a ticket bought in this unpaid order was never paid for */
     k.status = k.src === 'kiosk' || !paidFor ? 'void' : 'active'; k.bookingId = ''; store.saveTicket(k); } });
@@ -2927,7 +2927,9 @@ function cKiosk(a, req, store, now) {
       check = { late: now.min > st + LANA.NOSHOW_MIN, other: today.branch !== br.id, early: now.min < st - 30, opensAt: st - 30,
         canNow: lnProgAt(lnFind(LANA.PROGRAMS, today.people[0].prog), br) && !!lnAllocate(br, now.date, Math.ceil(now.min / 5) * 5, chains, cRows(store, now.date, today.id)) };
     }
+    var mates = today && today.payAtShop ? stGroup(store, today).filter(function (x) { return x.id !== today.id && x.payAtShop && x.date === today.date && x.branch === today.branch; }) : [];
     return { member: { id: m.id, name: m.name, tier: cTier(store, m, now) }, booking: today ? cView(today, store, now, false) : null, check: check,
+      mates: mates.map(function (x) { return { id: x.id, name: x.people[0].name || '', prog: x.people[0].prog }; }),
       tickets: tix.map(function (k) { return { id: k.id, prog: k.prog }; }),
       vouchers: store.vouchers().filter(function (v) { return v.memberId === m.id && cVoucherOK(v, now); }).map(function (v) { return v.addon; }),
       held: today && today.payAtShop ? (today.tix || []).map(function (id) { var k = lnFind(store.tickets(), id); return k && k.status === 'booked' ? { id: k.id, prog: k.prog } : null; }).filter(Boolean) : [] };
@@ -3044,10 +3046,11 @@ function cKioskStart(req, store, now, br, preset) {   /* preset: a ticket made h
   /* a phone / page booking for today: its seats are given back here and taken again by this paid visit */
   var pb = req.phoneBooking ? lnFind(store.bookings(), req.phoneBooking) : null;
   if (req.phoneBooking && (!pb || !pb.payAtShop || pb.status !== 'booked' || pb.date !== now.date || pb.branch !== br.id)) throw new Error('BAD_FORM');
+  var pbMates = pb ? stGroup(store, pb).filter(function (x) { return x.id !== pb.id && x.payAtShop && x.date === now.date && x.branch === br.id; }) : [];
   /* walk-in group (a couple, friends): same treatment, one payment, one queue number; each picks their own hair length */
   var others = [];
   if (Array.isArray(req.others) && req.others.length) {
-    if (req.useTicket || pb || String(req.pack || '1') !== '1' || req.others.length > 3) throw new Error('BAD_FORM');
+    if (req.useTicket || String(req.pack || '1') !== '1' || req.others.length > 3) throw new Error('BAD_FORM');   /* a phone booking for 2 pays for both here */
     others = req.others.map(function (o, i) {
       /* couple promo: two people on programs that share a "pair" price may pick different ones (neck or foot + head spa) */
       var op = o && o.prog && o.prog !== prog.id ? lnFind(LANA.PROGRAMS, o.prog) : prog;
@@ -3057,12 +3060,15 @@ function cKioskStart(req, store, now, br, preset) {   /* preset: a ticket made h
   var pairDeal = others.length === 1 && lnPairFor(prog, br.id) > 0 && lnPairFor(lnFind(LANA.PROGRAMS, others[0].prog) || {}, br.id) === lnPairFor(prog, br.id);   /* 2 people: one price for both */
   var progOf = function (x) { return lnFind(LANA.PROGRAMS, x.prog) || prog; };
   var chain = lnChain(prog, pe), chains = [chain].concat(others.map(function (x) { return lnChain(progOf(x), x); })), start = Math.ceil(now.min / 5) * 5, al = null, rows = cRows(store, now.date, pb ? pb.id : null);
+  var pbUse = pbMates.slice(0, others.length), pbIds = pbUse.map(function (x) { return x.id; });
+  if (pbIds.length) rows = rows.filter(function (r) { return pbIds.indexOf(r.bid) < 0; });   /* their own promised seats are free for them */
   var longest = Math.max.apply(null, chains.map(lnChainMin));
   for (; start + longest <= LANA.CLOSE && !(al = lnAllocate(br, now.date, start, chains, rows)); start += 5);
   if (!al && pb) {
     /* booked by phone: the guest keeps the seats we promised, even if a job ran over or their hair needs a few more minutes */
-    var pst = Math.max(Math.ceil(now.min / 5) * 5, pb.people[0].alloc[0].start), old = pb.people[0].alloc, m0 = pst;
-    al = [chain.map(function (c, j) { var o = old[j] || old[old.length - 1], ks = lnKinds(c.res, br), r = { branch: br.id, date: now.date, res: ks.indexOf(o.res) >= 0 ? o.res : ks[0], unit: ks.indexOf(o.res) >= 0 ? o.unit : 1, start: m0, end: m0 + c.min }; m0 += c.min; return r; })];
+    al = chains.map(function (ch, i) {   /* each person keeps their own promised seat (a couple: two beds) */
+      var old = (i && pbUse[i - 1] ? pbUse[i - 1].people[0] : pb.people[i] || pb.people[0]).alloc, m0 = Math.max(Math.ceil(now.min / 5) * 5, old[0].start);
+      return ch.map(function (c, j) { var o = old[j] || old[old.length - 1], ks = lnKinds(c.res, br), r = { branch: br.id, date: now.date, res: ks.indexOf(o.res) >= 0 ? o.res : ks[0], unit: ks.indexOf(o.res) >= 0 ? o.unit : 1, start: m0, end: m0 + c.min }; m0 += c.min; return r; }); });
     store.log('', pb.id, 'phone_seat_kept', 'no clean slot at pay time');
   }
   if (!al && req.force) {
@@ -3139,7 +3145,7 @@ function cKioskStart(req, store, now, br, preset) {   /* preset: a ticket made h
   } else { b.status = 'checkedin'; b.q = cQueue(store, b); b.checkedAt = lnHM(now.min); }
   if (kt) kts.forEach(function (x) { store.saveTicket(x); });
   store.saveBooking(b); store.log('', b.id, 'kiosk_' + (tix ? 'ticket' : 'walkin'), br.id + ' ' + lnHM(start));
-  if (pb) { pb.status = 'converted'; pb.convertedTo = b.id; store.saveBooking(pb); }
+  if (pb) [pb].concat(pbUse).forEach(function (x) { x.status = 'converted'; x.convertedTo = b.id; store.saveBooking(x); });
   out.bookingId = b.id; out.q = b.q; out.vkey = b.vkey; out.start = start; out.booking = cView(b, store, now, false);
   return out;
 }
