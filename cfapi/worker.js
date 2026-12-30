@@ -213,10 +213,11 @@ function lnChain(prog, person) {
   var segs = lnPairs(prog.segs).map(function (p) { return { res: p.k, min: p.v }; });
   var hair = lnFind(LANA.HAIR, person.hair) || LANA.HAIR[0], style = lnFind(LANA.STYLES, person.style) || LANA.STYLES[0];
   if (String(prog.hair).toUpperCase() === 'TRUE') segs.forEach(function (s) { if (s.res === 'dry') s.min += hair.min + style.min; });
+  var first0 = segs[0];   /* "first" = the program's own first step, even after a foot step is put in front */
   (person.addons || []).forEach(function (id) {
     var a = lnFind(LANA.ADDONS, id); if (!a || !a.min) return;
     if (String(a.seat || '').charAt(0) === '+') { segs.unshift({ res: a.seat.slice(1), min: +a.min }); return; }   /* a new step first (foot massage before the head spa) */
-    var target = a.seat === 'first' ? segs[0] : segs.filter(function (s) { return s.res === a.seat; })[0];
+    var target = a.seat === 'first' ? first0 : segs.filter(function (s) { return s.res === a.seat; })[0];
     if (target) target.min += a.min;
   });
   return segs;
@@ -545,7 +546,8 @@ function lnPayShare(bk, staff) {
     var exDry = lnExtras(pe, 'dry'), R = lnRateAt(prog, bk, pe), two = R.massage && R.wash, cut = +pe.cut > 0 && +pe.cut < 1 ? +pe.cut : 1;
     if (cut < 1) R = Object.assign({}, R, { massage: R.massage * cut, wash: R.wash * cut });
     var massR = mine.filter(function (r) { return kindOf(r) === 'thai' || kindOf(r) === 'chair' || kindOf(r) === 'oil'; })[0] || firstR, washR = mine.filter(function (r) { return kindOf(r) === 'wash'; })[0] || firstR;
-    var myAddons = (pe.addons || []).filter(function (id) { var x = lnFind(LANA.ADDONS, id); return x && +x.price && owner(x.seat === 'first' ? mine[0] : rowOfRes(String(x.seat || '').replace('+', ''))) === staff.id; });
+    var plusN = (pe.addons || []).filter(function (id) { var x = lnFind(LANA.ADDONS, id); return x && String(x.seat || '').charAt(0) === '+'; }).length;   /* foot steps added in front */
+    var myAddons = (pe.addons || []).filter(function (id) { var x = lnFind(LANA.ADDONS, id); return x && +x.price && owner(x.seat === 'first' ? mine[plusN] : rowOfRes(String(x.seat || '').replace('+', ''))) === staff.id; });
     var addAmt = myAddons.reduce(function (t, id) { return t + lnXPay('addon', lnFind(LANA.ADDONS, id)); }, 0);
     /* hair pay (wash + dry): one person = all of it. Someone else dried: split by minutes, or a fixed amount for the dryer if set in the sheet */
     var mm = lnMins(prog), hairPart = function () {
@@ -648,7 +650,7 @@ function lnSteps(p) { return String(p.steps || '').split(';').filter(Boolean).ma
 function lnProgAt(p, br) { return !!br && lnTrue(br.active) && lnPairs(p.segs).every(function (s) { return lnKinds(s.k, br).some(function (k) { return (+br[k] || 0) > 0; }); }); }
 /* "for" lists program ids; HAIR = every treatment with a hair wash (including ones added later and partner tickets) */
 /* add-ons that only make sense together: on a partner ticket the foot upgrade comes with the 60-min upgrade (200 + 200 on top of the partner ticket) */
-var LN_ADDON_NEEDS = { UPFOOT: 'UP60', UPNECK: 'UP60', UPEAR: 'UP60' };
+var LN_ADDON_NEEDS = { UPFOOT: 'UP60', UPNECK: 'UP60', UPEAR: 'UP60', UPGS: 'UP60' };
 function lnAddonFix(progId, ids) {
   var out = (ids || []).slice();
   out.slice().forEach(function (id) { var nd = LN_ADDON_NEEDS[id], x = nd && lnFind(LANA.ADDONS, nd); if (x && lnAddonFor(x, progId) && out.indexOf(nd) < 0) out.push(nd); });
