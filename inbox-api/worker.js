@@ -166,16 +166,27 @@ async function lineHook(req, env, ctx) {
   })();
   return new Response('ok');
 }
-async function lineSend(env, k, text, img, msg) {
-  /* the free reply token works about a minute after the guest's message, once; after that a paid push */
-  const fresh = k.reply_token && Date.now() - (+k.reply_at || 0) < 55 * 1000;
-  const url = 'https://api.line.me/v2/bot/message/' + (fresh ? 'reply' : 'push');
+async function lineSend(env, k, text, img, msg, allowPaid) {
+  /* free: the reply token LINE gives with each guest message (good for 1 min for sure, up to ~20 min, once).
+     After that a push costs one of the monthly 300 messages, so we only push when staff choose to (allowPaid);
+     otherwise staff reply by hand in LINE OA chat, which is free */
   const messages = msg ? [msg] : img ? [{ type: 'image', originalContentUrl: img, previewImageUrl: img }] : [{ type: 'text', text }];
-  const payload = fresh ? { replyToken: k.reply_token, messages } : { to: k.id.slice(5), messages };
-  const r = await fetch(url, { method: 'POST', headers: { Authorization: 'Bearer ' + env.LINE_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-  if (fresh) await env.DB.prepare('UPDATE contacts SET reply_token = NULL WHERE id = ?').bind(k.id).run();
+  const H = { Authorization: 'Bearer ' + env.LINE_TOKEN, 'Content-Type': 'application/json' };
+  if (k.reply_token && Date.now() - (+k.reply_at || 0) < 20 * 60 * 1000) {
+    const r = await fetch('https://api.line.me/v2/bot/message/reply', { method: 'POST', headers: H, body: JSON.stringify({ replyToken: k.reply_token, messages }) });
+    await env.DB.prepare('UPDATE contacts SET reply_token = NULL WHERE id = ?').bind(k.id).run();
+    if (r.ok) return { paid: false };
+  }
+  if (!allowPaid) throw new Error('LINE_MANUAL');
+  const r = await fetch('https://api.line.me/v2/bot/message/push', { method: 'POST', headers: H, body: JSON.stringify({ to: k.id.slice(5), messages }) });
   if (!r.ok) { const t = await r.text(); throw new Error(/limit/i.test(t) ? 'LINE_QUOTA' : 'SEND_FAILED'); }
-  return { paid: !fresh };
+  return { paid: true };
+}
+/* link to this guest's chat in LINE OA Manager (chat.line.biz), where typing a reply by hand is free */
+async function lineChatUrl(env, k) {
+  let bot = await metaJSON(env, 'linebot');
+  if (!bot) { try { const b = await (await fetch('https://api.line.me/v2/bot/info', { headers: { Authorization: 'Bearer ' + env.LINE_TOKEN } })).json(); if (b.userId) { bot = { id: b.userId }; await env.DB.prepare("INSERT OR REPLACE INTO meta (k, v) VALUES ('linebot', ?)").bind(JSON.stringify(bot)).run(); } } catch (e) {} }
+  return bot && bot.id ? 'https://chat.line.biz/' + bot.id + '/chat/' + k.id.slice(5) : 'https://chat.line.biz/';
 }
 
 /* ---------- Meta: Messenger, Instagram, WhatsApp ---------- */
@@ -343,10 +354,10 @@ async function api(req, env, url) {
     await env.DB.prepare('INSERT INTO files (id, mime, data, at) VALUES (?, ?, ?, ?)').bind(id, mime, bytes, Date.now()).run();
     const link = url.origin + '/f/' + id + (mime === 'image/png' ? '.png' : '.jpg');
     try {
-      const r = k.channel === 'line' ? await lineSend(env, k, '', link) : await metaSend(env, k, '', link);
+      const r = k.channel === 'line' ? await lineSend(env, k, '', link, null, !!body.paid) : await metaSend(env, k, '', link);
       await saveOut(env, k.id, '', String(body.by || '').slice(0, 30), r.ext, 'image', link);
       return json({ ok: true, paid: !!r.paid });
-    } catch (e) { return json({ ok: false, error: e.message }); }
+    } catch (e) { return json(e.message === 'LINE_MANUAL' ? { ok: false, error: e.message, chat: await lineChatUrl(env, k) } : { ok: false, error: e.message }); }
   }
   if (p === '/api/coupons') {   /* the LINE OA's coupons (made in LINE OA Manager), to send one in a LINE chat */
     if (!env.LINE_TOKEN) return json({ ok: false, error: 'NO_LINE' });
@@ -360,10 +371,10 @@ async function api(req, env, url) {
     const k = await contact(env, String(body.c || '')), id = String(body.couponId || '').slice(0, 80), title = String(body.title || '').slice(0, 100);
     if (!k || k.channel !== 'line' || !id) return json({ ok: false, error: 'BAD_FORM' });
     try {
-      const r = await lineSend(env, k, '', '', { type: 'coupon', couponId: id });
+      const r = await lineSend(env, k, '', '', { type: 'coupon', couponId: id }, !!body.paid);
       await saveOut(env, k.id, '🎟️ คูปอง: ' + (title || id), String(body.by || '').slice(0, 30), r.ext, 'text', '');
       return json({ ok: true, paid: !!r.paid });
-    } catch (e) { return json({ ok: false, error: e.message }); }
+    } catch (e) { return json(e.message === 'LINE_MANUAL' ? { ok: false, error: e.message, chat: await lineChatUrl(env, k) } : { ok: false, error: e.message }); }
   }
   if (p === '/api/meta-names') {   /* fill in Facebook / IG names that were saved as digits; also tells whether Meta answers */
     const rs = (await env.DB.prepare("SELECT id, channel, name FROM contacts WHERE channel IN ('fb','ig') ORDER BY last_at DESC LIMIT 60").all()).results || [];
@@ -403,10 +414,10 @@ async function api(req, env, url) {
     const dup = await env.DB.prepare("SELECT id FROM msgs WHERE c = ? AND dir = 'out' AND text = ? AND at > ? LIMIT 1").bind(k.id, text, Date.now() - 60000).first().catch(() => null);
     if (dup) return json({ ok: true, dup: true });
     try {
-      const r = k.channel === 'line' ? await lineSend(env, k, text) : await metaSend(env, k, text);
+      const r = k.channel === 'line' ? await lineSend(env, k, text, '', null, !!body.paid) : await metaSend(env, k, text);
       await saveOut(env, k.id, text, String(body.by || '').slice(0, 30), r.ext);
       return json({ ok: true, paid: !!r.paid });
-    } catch (e) { return json({ ok: false, error: e.message }); }
+    } catch (e) { return json(e.message === 'LINE_MANUAL' ? { ok: false, error: e.message, chat: await lineChatUrl(env, k) } : { ok: false, error: e.message }); }
   }
   if (p === '/api/media') {   /* LINE and WhatsApp keep pictures behind the token: pass them through */
     const m = url.searchParams.get('m') || '';
