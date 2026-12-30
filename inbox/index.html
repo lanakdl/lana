@@ -200,7 +200,7 @@ input[type=checkbox], input[type=radio] { width: auto; flex: 0 0 auto; }
     if (demo) return DEMO.call(path, body);
     return fetch(S.url.replace(/\/+$/, '') + path, { method: body ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + encodeURIComponent(S.key), 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })
       .then(function (r) { return r.json(); }, function () { throw new Error('NET'); })
-      .then(function (j) { if (!j.ok) throw new Error(j.error || 'ERR'); return j; });
+      .then(function (j) { if (!j.ok) { var er = new Error(j.error || 'ERR'); er.j = j; throw er; } return j; });
   }
   /* Lana backend (Apps Script): free-slot table and menu, using the station tablet's settings on this device */
   function lana(app, action, data) {
@@ -254,6 +254,7 @@ input[type=checkbox], input[type=radio] { width: auto; flex: 0 0 auto; }
       '<div class="chat">' + (cur ? chatView(cur) : '<div></div><div></div><div class="empty">เลือกแชทด้านซ้าย</div><div></div><div></div>') + '</div></div></div>';
     if (S.rpm) h += repliesView();
     if (S.appov) h += appView();
+    if (S.lask) h += laskView();
     if (S.bk) h += bookView();
     if (S.cp) h += couponView();
     if (S.kset) h += ksetView();
@@ -370,6 +371,15 @@ input[type=checkbox], input[type=radio] { width: auto; flex: 0 0 auto; }
     var first = /Android/.test(navigator.userAgent) ? android + ios : ios + android;
     return '<div class="ov" data-ovbg><div class="ovbox appov" role="dialog" aria-label="ติดตั้งแอป"><h2>ติดตั้งแอปและแจ้งเตือน<span class="sp"></span><button data-appclose aria-label="ปิด">×</button></h2>' + first + pc + '</div></div>';
   }
+  /* LINE: the free reply window has passed. Free way = reply by hand in LINE OA chat (text copied); or send anyway (uses 1 of the monthly 300) */
+  function lineAsk(j, text, sendPaid) { S.lask = { chat: (j && j.chat) || 'https://chat.line.biz/', text: text || '', sendPaid: sendPaid }; render(); }
+  function laskView() {
+    var a = S.lask;
+    return '<div class="ov" data-ovbg><div class="ovbox" role="dialog" aria-label="ตอบใน LINE OA"><h2>เลยเวลาตอบฟรีแล้ว<span class="sp"></span><button data-laskx aria-label="ปิด">×</button></h2>' +
+      '<p class="hint">ลูกค้าทักมานานเกินไป LINE จะนับข้อความนี้เป็นโควตา (ฟรีเดือนละ 300)</p>' +
+      '<button class="big" data-laskopen>💬 ตอบฟรีใน LINE OA' + (a.text ? ' (คัดลอกข้อความให้แล้ว วางแล้วกดส่ง)' : '') + '</button>' +
+      '<button class="big" style="background:transparent;color:var(--ink);border:1px solid var(--line)" data-laskpaid>ส่งจากตรงนี้เลย (นับโควตา 1 ข้อความ)</button></div></div>';
+  }
   function open(id) { if (S.cur !== id) S.img = null; S.cur = id; S.jump = true; if (!S.msgs[id]) S.msgs[id] = null; render(); loadMsgs(true); }
 
   /* ---------- quick replies (filled into the box, edit before sending) ---------- */
@@ -427,7 +437,7 @@ input[type=checkbox], input[type=radio] { width: auto; flex: 0 0 auto; }
     k.busy = id; render();
     call('/api/sendcoupon', { c: c, couponId: id, title: cp.title, by: S.by }).then(function (r) {
       S.cp = null; render(); toast(r.paid ? 'ส่งคูปองแล้ว (LINE นับเป็นข้อความ push)' : 'ส่งคูปองแล้ว'); loadMsgs(false); loadThreads();
-    }).catch(function (e) { if (S.cp) { S.cp.busy = ''; render(); } toast(errT(e)); });
+    }).catch(function (e) { if (S.cp) { S.cp.busy = ''; } if (e.message === 'LINE_MANUAL') { S.cp = null; return lineAsk(e.j, '', function () { return call('/api/sendcoupon', { c: c, couponId: id, title: cp.title, by: S.by, paid: true }); }); } render(); toast(errT(e)); });
   }
   /* pictures: shrink on this device first (quick to send, and LINE / Meta take it fine) */
   function pickImage(file) {
@@ -453,7 +463,7 @@ input[type=checkbox], input[type=radio] { width: auto; flex: 0 0 auto; }
     var b = document.querySelector('[data-imgsend]'); if (b) { b.disabled = true; b.textContent = 'กำลังส่ง…'; }
     call('/api/sendimg', { c: c, data: img.b64, mime: img.mime, by: S.by }).then(function (r) {
       S.img = null; render(); if (r.paid) toast('ส่งแล้ว (LINE นับเป็นข้อความ push)'); loadMsgs(false); loadThreads();
-    }).catch(function (e) { if (b) { b.disabled = false; b.textContent = 'ส่งรูป'; } toast(errT(e)); });
+    }).catch(function (e) { if (b) { b.disabled = false; b.textContent = 'ส่งรูป'; } if (e.message === 'LINE_MANUAL') return lineAsk(e.j, '', function () { return call('/api/sendimg', { c: c, data: img.b64, mime: img.mime, by: S.by, paid: true }).then(function (r) { S.img = null; render(); return r; }); }); toast(errT(e)); });
   }
   /* ---------- book straight from the chat (uses this tablet's branch login, like the station) ---------- */
   function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
@@ -567,6 +577,9 @@ input[type=checkbox], input[type=radio] { width: auto; flex: 0 0 auto; }
     if (el.id === 'gear') { S.key = ''; S.err = ''; return render(); }
     if (el.id === 'bell' || el.id === 'pushgo') { try { enablePush(); } catch (x) {} return; }
     if (el.id === 'appbtn') { S.appov = true; render(); return; }
+    if (d.laskx !== undefined) { S.lask = null; render(); return; }
+    if (d.laskopen !== undefined) { var la = S.lask; try { if (la.text && navigator.clipboard) navigator.clipboard.writeText(la.text); } catch (x) {} window.open(la.chat, '_blank'); S.lask = null; render(); toast('เปิด LINE OA แล้ว · วางข้อความแล้วกดส่ง'); return; }
+    if (d.laskpaid !== undefined) { var lp = S.lask; S.lask = null; render(); lp.sendPaid().then(function () { var x = $('txt'); if (x && x.value.trim() === lp.text.trim()) { x.value = ''; grow(x); } toast('ส่งแล้ว (นับโควตา LINE)'); loadMsgs(false); loadThreads(); }).catch(function (x) { toast(errT(x)); }); return; }
     if (d.appclose !== undefined) { S.appov = false; render(); return; }
     if (d.f) { S.filter = d.f; return render(); }
     if (d.c) return open(d.c);
@@ -611,7 +624,7 @@ input[type=checkbox], input[type=radio] { width: auto; flex: 0 0 auto; }
     var done = function () { S.sending = false; render(); };
     call('/api/send', { c: c, text: text, by: S.by, nonce: Date.now() + '-' + Math.random().toString(36).slice(2, 8) }).then(function (r) {
       done(); if (r.paid) toast('ส่งแล้ว (LINE นับเป็นข้อความ push)'); loadMsgs(false); loadThreads();
-    }).catch(function (e) { done(); var x = $('txt'); if (x && !x.value.trim()) { x.value = text; grow(x); } toast(errT(e)); });
+    }).catch(function (e) { done(); var x = $('txt'); if (x && !x.value.trim()) { x.value = text; grow(x); } if (e.message === 'LINE_MANUAL') return lineAsk(e.j, text, function () { return call('/api/send', { c: c, text: text, by: S.by, paid: true }); }); toast(errT(e)); });
   }
   document.addEventListener('input', function (e) { if (e.target.id === 'q') { S.q = e.target.value; render(); } if (e.target.id === 'txt') grow(e.target);
     if (S.bk && e.target.id === 'bk-name') { S.bk.name = e.target.value; syncGo(); } if (S.bk && e.target.id === 'bk-note') S.bk.note = e.target.value;
@@ -625,7 +638,7 @@ input[type=checkbox], input[type=radio] { width: auto; flex: 0 0 auto; }
     var it = [].slice.call(e.clipboardData.items || []).filter(function (x) { return x.kind === 'file' && /^image\//.test(x.type); })[0];
     if (it) { e.preventDefault(); pickImage(it.getAsFile()); }
   });
-  document.addEventListener('click', function (e) { if (e.target.hasAttribute && e.target.hasAttribute('data-ovbg')) { S.rpm = false; S.rpf = null; S.bk = null; S.cp = null; S.kset = null; S.appov = false; render(); } });
+  document.addEventListener('click', function (e) { if (e.target.hasAttribute && e.target.hasAttribute('data-ovbg')) { S.rpm = false; S.rpf = null; S.bk = null; S.cp = null; S.kset = null; S.appov = false; S.lask = null; render(); } });
   document.addEventListener('keydown', function (e) { if (e.target.id === 'txt' && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } });
   document.addEventListener('visibilitychange', function () { if (!document.hidden && S.cur) loadMsgs(false); });
 
