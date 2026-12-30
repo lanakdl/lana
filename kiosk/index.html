@@ -1084,6 +1084,16 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
  "Starts with relaxing head massage + scalp gua sha 30 min, then a 60-minute head spa, wash and blow-dry. 90 minutes in all.": "先做放松头部按摩和头皮刮痧30分钟，再做60分钟头疗洗吹。共90分钟。",
  "Status": "状态",
  "Straight blow-dry with Dyson": "戴森直发吹干",
+  "Volume blow-dry": "蓬松吹干",
+  "Straight (flat iron)": "直发（夹板）",
+  "Curls (curling iron)": "卷发（卷发棒）",
+  "Farrah blowout": "法拉吹卷造型",
+  "Add a 30-min neck & shoulder massage": "加30分钟颈肩按摩",
+  "Add 30-min ear care: cleanse, massage & relax": "加30分钟耳部护理：清洁、按摩、放松",
+  "Free scalp scrub + keratin nano spa every visit": "每次免费头皮磨砂 + 角蛋白纳米护理",
+  "Hair extensions (any length)": "接发（任何长度）",
+  "Keratin + nano mist spa": "角蛋白 + 纳米雾护理",
+  "Hair styling": "发型造型",
  "Tablet password (KIOSK_KEY in Apps Script)": "平板密码（Apps Script里的KIOSK_KEY）",
  "Takes": "需要",
  "Tap a treatment to choose the details": "点选护理查看详情",
@@ -1516,7 +1526,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
       return '<div class="kcol"><span class="eyebrow">' + t('พนักงานกด', 'Staff') + ' · ' + esc(k.b.name) + '</span><h2>' + t('มีเก็บเงินเพิ่มไหม?', 'Anything extra to charge?') + '</h2><p class="hint">' + t('ระหว่างทำ ลูกค้าเพิ่มเวลาหรือเพิ่มอะไรไหม แตะให้ครบก่อนยื่นแท็บเล็ต · แตะซ้ำเพื่อเอาออก', 'Did the guest add time or anything during the visit? Tap it before handing over the tablet. Tap again to remove.') + '</p>' +
         '<div class="ticket"><b>⏱ ' + t('ต่อเวลา 30 นาที', 'Extra 30 min') + ' · ' + baht(x.ext) + '</b><div class="extrow"><button class="btn ghost" data-cladd-ext="-1"' + (extN ? '' : ' disabled') + '>−</button><span class="extn">' + extN + '</span><button class="btn" data-cladd-ext="1">+</button></div></div>' +
         (x.addons.length ? '<div class="ticket"><b>➕ ' + t('ของเพิ่ม', 'Add-ons') + '</b><div class="chips cl-grid">' + x.addons.map(function (a) { return '<button class="opt cl-add" data-cladd-addon="' + esc(a.id) + '" aria-pressed="' + has('addon', a.id) + '"><span class="t">' + esc(t(a.th, a.en)) + '</span><span class="s">+' + baht(a.price) + '</span></button>'; }).join('') + '</div></div>' : '') +
-        (x.styles.length ? '<div class="ticket"><b>💇 ' + t('ไดร์ทรงพิเศษ Dyson', 'Dyson styling') + '</b><div class="chips cl-grid">' + x.styles.map(function (a) { return '<button class="opt cl-add" data-cladd-style="' + esc(a.id) + '" aria-pressed="' + has('style', a.id) + '"><span class="t">' + esc(t(a.th, a.en)) + '</span><span class="s">+' + baht(a.price) + '</span></button>'; }).join('') + '</div></div>' : '') +
+        (x.styles.length ? '<div class="ticket"><b>💇 ' + t('บริการจัดแต่งทรงผม', 'Hair styling') + '</b><div class="chips cl-grid">' + x.styles.map(function (a) { return '<button class="opt cl-add" data-cladd-style="' + esc(a.id) + '" aria-pressed="' + has('style', a.id) + '"><span class="t">' + esc(t(a.th, a.en)) + '</span><span class="s">+' + baht(a.price) + '</span></button>'; }).join('') + '</div></div>' : '') +
         '<div class="ticket">' + (x.lines.length ? x.lines.map(function (l) { return kv(t(l.th, l.en), baht(l.amount)); }).join('') + kv(t('เก็บเพิ่มรวม', 'Extra to pay'), baht(tot), 'total') : '<span class="hint">' + t('ยังไม่มียอดเพิ่ม', 'Nothing extra') + '</span>') + '</div>' +
         (tot > 0 ? '<button class="btn block kb" data-cladd-pay' + (k.busy ? ' disabled' : '') + '>💳 ' + t('เก็บเงินเพิ่ม ', 'Take payment ') + baht(tot) + t(' · รูดบัตร', ' · card') + '</button>' : '<button class="btn block kb" data-cladd-go' + (k.busy ? ' disabled' : '') + '>' + t('ไม่มีเพิ่ม · ยื่นให้ลูกค้าทำแบบประเมิน', 'Nothing extra · hand the tablet to the guest') + '</button>') + '<button class="btn ghost" data-k="close">' + t('กลับ', 'Back') + '</button></div>';
     }
