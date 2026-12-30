@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Lana Check-in</title>
 <meta name="theme-color" content="#3c2219">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -10,6 +10,9 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600&family=Gilda+Display&family=Noto+Serif+Thai:wght@500;600&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <style>
+/* a touch tablet: taps never zoom the page (no double-tap or pinch zoom) */
+html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
+
 
 /* Layout: a phone showing the shop's LINE OA, with a "shop side" control panel beside it (above it on phones) */
 :root {
@@ -390,7 +393,10 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
 </div>
 
 <script src="../config.js"></script>
-<script>var C = window.LANA_CONFIG || {}; var APP = { API_URL: C.API_URL || 'MISSING_API_URL', CUST_URL: new URL('../customer/', location.href).href };</script>
+<script>
+document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, { passive: false });
+document.addEventListener('touchmove', function (e) { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
+var C = window.LANA_CONFIG || {}; var APP = { API_URL: C.API_URL || 'MISSING_API_URL', CUST_URL: new URL('../customer/', location.href).href };</script>
 <script>
 
 </script>
