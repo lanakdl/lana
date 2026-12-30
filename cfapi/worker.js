@@ -125,6 +125,12 @@ LANA.ADDONS = [
   /* 499 head spa (or partner ticket after UP60) -> the 699 set: a 30-min foot massage first, on a foot chair; the foot therapist gets 85 (half the 1-hour foot pay) */
   { id: 'UPFOOT', name_th: 'อัปเกรดเป็นเซ็ต 699: เพิ่มนวดเท้า 30 นาที', name_en: 'Upgrade to the ฿699 set: add a 30-min foot massage', price: 200, fee: 85, min: 30, seat: '+chair', for: 'HEAD60,PART45', rec: 'TRUE',
     desc_th: 'เริ่มด้วยนวดเท้า 30 นาที แล้วต่อสปาศีรษะ ได้ครบเหมือนเซ็ต 699', desc_en: 'Starts with a 30-minute foot massage, then your head spa: the full ฿699 set.' },
+  /* neck set -> all three: a 30-min foot massage first, on a foot chair (foot therapist gets 85) */
+  { id: 'UPFOOT3', name_th: 'เพิ่มนวดเท้า 30 นาที (ครบ 3 อย่าง)', name_en: 'Add a 30-min foot massage (all three)', price: 200, fee: 85, min: 30, seat: '+chair', for: 'SNECK90H,SNECK90T', rec: 'TRUE',
+    desc_th: 'เริ่มด้วยนวดเท้า 30 นาที แล้วต่อนวดคอ บ่า ไหล่ และสปาศีรษะ ได้ครบ 3 อย่าง จ่ายเพิ่มแค่ 200', desc_en: 'Starts with a 30-minute foot massage, then neck & shoulders and your head spa: all three for just ฿200 more.' },
+  /* foot set -> all three: 30 more minutes on the first seat for neck & shoulders (that therapist gets 85) */
+  { id: 'UPNECK3', name_th: 'เพิ่มนวดคอ บ่า ไหล่ 30 นาที (ครบ 3 อย่าง)', name_en: 'Add a 30-min neck & shoulder massage (all three)', price: 200, fee: 85, min: 30, seat: 'first', for: 'SFOOT90H,SFOOT90T', rec: 'TRUE',
+    desc_th: 'นวดเท้าต่อด้วยนวดคอ บ่า ไหล่ อีก 30 นาที แล้วค่อยสปาศีรษะ ได้ครบ 3 อย่าง จ่ายเพิ่มแค่ 200', desc_en: 'Foot massage, then 30 minutes on neck & shoulders, then your head spa: all three for just ฿200 more.' },
   { id: 'KERA', name_th: 'เคราติน', name_en: 'Keratin', price: 100, fee: 10, min: 0, seat: '', for: 'HAIR', rec: 'TRUE',
     desc_th: 'ช่วยฟื้นฟูบำรุงผมเสีย ผมแห้งเสีย ลดความชี้ฟู ทำให้ผมนุ่มลื่น มีน้ำหนัก เงางามขึ้นอย่างเป็นธรรมชาติ', desc_en: 'Repairs dry, damaged hair and calms frizz. Soft, smooth hair with natural weight and shine.' },
   { id: 'GLASS', name_th: 'เคลือบแก้ว', name_en: 'Glass gloss', price: 150, fee: 15, min: 0, seat: '', for: 'HAIR', rec: 'FALSE',
@@ -1648,6 +1654,15 @@ function stationApi0(req, store, now) {
     }
     /* appointment grid: beds across the top, time down the side; tap a booking to move or cancel it */
     if (a === 'sSched') return stSched(br, store, now, String(req.date || now.date));
+    /* staff tap "arrived" on the schedule: guests who already paid (LINE / tickets) go straight into the queue; unpaid ones pay at the kiosk first */
+    if (a === 'sArrive') {
+      var ab0 = lnFind(store.bookings(), String(req.id || ''));
+      if (!ab0 || ab0.branch !== br.id || ab0.date !== now.date || ab0.status !== 'booked') throw new Error('NOT_FOUND');
+      if (ab0.payAtShop) throw new Error('PAY_FIRST');
+      var ar = cDoCheckin(store, ab0, br.id, now, true);
+      if (ar.result === 'checkedin' && !ab0.vkey) { ab0.vkey = lnId(12); store.saveBooking(ab0); }
+      return { ok: true, result: ar.result, q: ar.q || ab0.q || '', sched: stSched(br, store, now, now.date) };
+    }
     /* the same free-slot table as "ขอคิววันนี้" in LINE, for the chat inbox's quick reply */
     if (a === 'sQueueText') return { text: lnQueueText(store, now, req.tomorrow ? 'พรุ่งนี้' : 'วันนี้', [br.id]) };
     if (a === 'sMoveSlots') {
@@ -2888,6 +2903,7 @@ function cReceiptHtml(o) {
 /* ---------- counter tablet (no LINE needed) ---------- */
 function cKioskAuth(req, store) { var k = store.kioskKey(); if (!k || String(req.kiosk || '') !== String(k)) throw new Error('KIOSK_KEY'); }
 function cKioskFindMember(store, req) {
+  if (req.bookingId) { var kb = lnFind(store.bookings(), String(req.bookingId)); return kb && kb.memberId ? lnFind(store.members(), kb.memberId) : null; }   /* tapped their name in today's list at the kiosk */
   var phone = req.phone ? lnNormPhone(req.phone, req.intl) : '', email = String(req.email || '').trim();
   return (phone && cMemberBy(store, 'phone', phone)) || (email && cMemberBy(store, 'email', email)) || null;
 }
@@ -2903,6 +2919,7 @@ function cKiosk(a, req, store, now) {
     var phoneB = store.bookings().filter(function (x) { return x.memberId === m.id && x.date === now.date && x.status === 'booked' && x.payAtShop; })
       .sort(function (x, y) { return x.people[0].alloc[0].start - y.people[0].alloc[0].start; })[0];
     if (phoneB && (!today || today.status !== 'booked')) today = phoneB;
+    if (req.bookingId) { var tb = lnFind(store.bookings(), String(req.bookingId)); if (tb && tb.date === now.date && tb.branch === br.id && tb.status === 'booked') today = tb; }
     var tix = store.tickets().filter(function (k) { return k.memberId === m.id && k.status === 'active' && cTicketOK(k, now.date, now.min, br && br.id); });
     var check = null;
     if (today && today.status === 'booked') {
@@ -2914,6 +2931,14 @@ function cKiosk(a, req, store, now) {
       tickets: tix.map(function (k) { return { id: k.id, prog: k.prog }; }),
       vouchers: store.vouchers().filter(function (v) { return v.memberId === m.id && cVoucherOK(v, now); }).map(function (v) { return v.addon; }),
       held: today && today.payAtShop ? (today.tix || []).map(function (id) { var k = lnFind(store.tickets(), id); return k && k.status === 'booked' ? { id: k.id, prog: k.prog } : null; }).filter(Boolean) : [] };
+  }
+  /* "I've arrived": today's appointments at this branch, so the guest taps their name instead of typing a phone number */
+  if (a === 'kToday') {
+    var mm = {}; store.members().forEach(function (x) { mm[x.id] = x; });
+    return { list: store.bookings().filter(function (x) { return x.branch === br.id && x.date === now.date && x.status === 'booked' && x.people && x.people[0] && x.people[0].alloc && x.people[0].alloc[0]; })
+      .map(function (x) { var p0 = lnFind(LANA.PROGRAMS, x.people[0].prog) || {}; return { id: x.id, code: x.code || '', name: x.people[0].name || (mm[x.memberId] || {}).name || 'ลูกค้า', start: x.people[0].alloc[0].start,
+        prog: p0.name_th || x.people[0].prog, prog_en: p0.name_en || '', n: x.people.length, paid: !x.payAtShop, late: now.min > x.people[0].alloc[0].start + LANA.NOSHOW_MIN }; })
+      .sort(function (x, y) { return x.start - y.start; }) };
   }
   if (a === 'kCheckin') {
     var b = lnFind(store.bookings(), req.id); if (!b) throw new Error('NOT_FOUND');
@@ -3131,7 +3156,7 @@ function cKioskStart(req, store, now, br, preset) {   /* preset: a ticket made h
 var CF_TABLES = ['bookings', 'members', 'tickets', 'orders', 'vouchers', 'claims', 'shifts', 'staffx', 'stock'];
 var CF_KEEP_DAYS = 60;        /* bookings older than this stay in SQLite only (owner reports read them on request) */
 var CF_ACTIVE = ['hold', 'booked', 'checkedin', 'accepted', 'inservice', 'finished'];
-var CF_DEDUP = /^(config|hello|me|slots|visit|order|feed|kFind|kBoard|kOut|kStaff|sBoard|sSched|sQueueText|sBookInfo|sBookWho|sMoveSlots|sDropInfo|sSlip|sPrintQ|seen|extend|sExtend|login|lineLogin)$/;
+var CF_DEDUP = /^(config|hello|me|slots|visit|order|feed|kFind|kToday|kBoard|kOut|kStaff|sBoard|sSched|sQueueText|sBookInfo|sBookWho|sMoveSlots|sDropInfo|sSlip|sPrintQ|seen|extend|sExtend|login|lineLogin)$/;
 var CF_PAY_KIND = { 'บริการ': 'prog', 'ผม': 'hair', 'ทรงได': 'style', 'ของเสริม': 'addon' };
 
 function cfToMin(hhmm) { var p = String(hhmm).split(':'); return (+p[0]) * 60 + (+p[1] || 0); }
