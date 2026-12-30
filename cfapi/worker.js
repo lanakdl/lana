@@ -1580,7 +1580,7 @@ function stationApi0(req, store, now) {
         var g = String(p.group || '').split('|')[0];
         return { id: p.id, name: p.name_th, group: g, cat: p.cat || (lnTrue(p.hair) ? 'hair' : 'massage'), price: ptProg[p.id] ? 0 : +p.price, partner: !!ptProg[p.id], min: lnPairs(p.segs).reduce(function (t, x) { return t + x.v; }, 0) }; });
       var partners = (LANA.PARTNERS || []).filter(function (x) { return x.prog; }).map(function (x) { return { id: x.id, name: x.name_th || x.id, prog: x.prog }; });
-      var nP = Math.max(1, Math.min(4, +req.n || 1)), times = req.prog ? cSlots({ branch: br.id, date: day, prog: req.prog, people: Array.apply(null, Array(nP)).map(function () { return { hair: 'short' }; }) }, store, now, null).times : [];
+      var nP = Math.max(1, Math.min(4, +req.n || 1)), times = req.prog ? cSlots({ branch: br.id, date: day, prog: req.prog, people: Array.apply(null, Array(nP)).map(function (_, i) { return { hair: 'short', prog: Array.isArray(req.progs) && req.progs[i] || req.prog }; }) }, store, now, null).times : [];
       return { progs: progs, partners: partners, times: times, days: LN_C.DAYS, list: stPhoneList(br, store, now) };
     }
     /* who is this phone number: name and tickets they can book with */
@@ -1607,8 +1607,12 @@ function stationApi0(req, store, now) {
       if (!mem) { mem = { id: 'M' + lnId(7), lineUserId: '', name: name, phone: ph, email: em, birthMonth: '', consentMarketing: 'FALSE', privacyAt: '', noShows: 0, source: 'phone', createdAt: cStamp(now), lastPrefs: '' }; store.saveMember(mem); }
       /* several people coming together: one booking each (each pays at the counter tablet), seats found for all at the same time */
       var n = Math.max(1, Math.min(4, +req.n || 1)), group = n > 1 ? lnId(6) : '';
-      var pes = Array.apply(null, Array(n)).map(function (_, i) { var x = cCleanPerson(pg, { hair: lnTrue(pg.hair) ? 'short' : '', note: req.note }, i, null); x.name = i ? name + ' (คนที่ ' + (i + 1) + ')' : name; return x; });
-      var chs = pes.map(function (x) { return lnChain(pg, x); }), al = lnAllocate(br, req.date, m, chs, cRows(store, req.date, null));
+      /* each person can have their own treatment (one wants the head spa, the other a foot massage) */
+      var pgs = Array.apply(null, Array(n)).map(function (_, i) { var id = Array.isArray(req.progs) && req.progs[i] || pg.id; var x = lnFind(LANA.PROGRAMS, id); if (!x || !lnOnSale(x) || !lnProgAt(x, br)) { if (id !== pg.id) throw new Error('NOT_HERE'); x = pg; } return x; });
+      var mixed = pgs.some(function (x) { return x !== pg; });
+      if (mixed && (req.useTicket || bPt)) throw new Error('BAD_FORM');
+      var pes = Array.apply(null, Array(n)).map(function (_, i) { var x = cCleanPerson(pgs[i], { hair: lnTrue(pgs[i].hair) ? 'short' : '', note: req.note }, i, null); x.name = i ? name + ' (คนที่ ' + (i + 1) + ')' : name; return x; });
+      var chs = pes.map(function (x, i) { return lnChain(pgs[i], x); }), al = lnAllocate(br, req.date, m, chs, cRows(store, req.date, null));
       if (!al) throw new Error('SLOT_TAKEN');
       var useT = req.useTicket ? cPickTickets(store, mem.id, pg.id, n, req.date, m, br && br.id) : null;   /* book with the member's tickets: held now, used when they check in */
       if (req.useTicket && !useT) throw new Error('NO_TICKET');
@@ -1629,7 +1633,7 @@ function stationApi0(req, store, now) {
           src: 'phone', payAtShop: true, phone: ph, email: mem.email || '', group: group, bookedBy: String(req.by || 'หน้าร้าน').slice(0, 30) };
         if (useT) { var tk = useT[i]; tk.status = 'booked'; tk.bookingId = nb.id; store.saveTicket(tk); nb.tix = [tk.id]; if (tk.src === 'partner') x.partner = true; if (+tk.value) x.value = +tk.value; if (+tk.cut) x.cut = +tk.cut; }
         if (ptClaim && !i) { nb.partner = bPt.id; ptClaim.bookingId = nb.id; ptClaim.ticketId = useT[0].id; ptClaim.status = 'issued'; store.saveClaim(ptClaim); }
-        store.saveBooking(nb); store.log('', nb.id, 'book_phone', br.id + ' ' + nb.date + ' ' + lnHM(m) + ' ' + pg.id + (n > 1 ? ' ' + (i + 1) + '/' + n : ''));
+        store.saveBooking(nb); store.log('', nb.id, 'book_phone', br.id + ' ' + nb.date + ' ' + lnHM(m) + ' ' + pgs[i].id + (n > 1 ? ' ' + (i + 1) + '/' + n : ''));
         return nb;
       });
       return { ok: true, booking: { id: made[0].id, code: made[0].code, date: made[0].date, start: m, n: n }, list: stPhoneList(br, store, now) };
@@ -2423,8 +2427,10 @@ function cSlots(req, store, now, me) {
     if (!lnProgAt(lnFind(LANA.PROGRAMS, resch.people[0].prog), br)) return { times: [] };
   } else {
     var prog = lnFind(LANA.PROGRAMS, req.prog); if (!prog || !lnProgAt(prog, br)) return { times: [] };
-    var people = (Array.isArray(req.people) && req.people.length ? req.people : [{}]).slice(0, 4).map(function (x, i) { return cCleanPerson(prog, x, i, me); });
-    n = people.length; chains = people.map(function (pe) { return lnChain(prog, pe); });
+    var pp = [], people = (Array.isArray(req.people) && req.people.length ? req.people : [{}]).slice(0, 4).map(function (x, i) {
+      var px = x && x.prog ? lnFind(LANA.PROGRAMS, x.prog) : null; if (!px || !lnProgAt(px, br)) px = prog; pp.push(px);   /* a group can pick different treatments */
+      return cCleanPerson(px, x, i, me); });
+    n = people.length; chains = people.map(function (pe, i) { return lnChain(pp[i], pe); });
     tixCheck = me ? function (m) { return !!cPickTickets(store, me.id, prog.id, n, req.date, m, br && br.id); } : function () { return true; };
   }
   var rows = cRows(store, req.date, resch ? resch.id : null), maxLen = Math.max.apply(null, chains.map(lnChainMin)), out = [];
