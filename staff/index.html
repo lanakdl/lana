@@ -274,6 +274,12 @@ LANA.ADDONS = [
   /* 399 head spa (or partner ticket after UP60) -> the 599 set: a 30-min foot massage first, on a foot chair; the foot therapist gets 85 (half the 1-hour foot pay) */
   { id: 'UPFOOT', name_th: 'อัปเกรดเป็นเซ็ต 599: เพิ่มนวดเท้า 30 นาที', name_en: 'Upgrade to the ฿599 set: add a 30-min foot massage', price: 200, fee: 85, min: 30, seat: '+chair', for: 'HEAD60,PART45', rec: 'TRUE',
     desc_th: 'เริ่มด้วยนวดเท้า 30 นาที แล้วต่อสปาศีรษะ ได้ครบเหมือนเซ็ต 599', desc_en: 'Starts with a 30-minute foot massage, then your head spa: the full ฿599 set.' },
+  /* neck set -> all three: a 30-min foot massage first, on a foot chair (foot therapist gets 85) */
+  { id: 'UPFOOT3', name_th: 'เพิ่มนวดเท้า 30 นาที (ครบ 3 อย่าง)', name_en: 'Add a 30-min foot massage (all three)', price: 200, fee: 85, min: 30, seat: '+chair', for: 'SNECK90H,SNECK90T', rec: 'TRUE',
+    desc_th: 'เริ่มด้วยนวดเท้า 30 นาที แล้วต่อนวดคอ บ่า ไหล่ และสปาศีรษะ ได้ครบ 3 อย่าง จ่ายเพิ่มแค่ 200', desc_en: 'Starts with a 30-minute foot massage, then neck & shoulders and your head spa: all three for just ฿200 more.' },
+  /* foot set -> all three: 30 more minutes on the first seat for neck & shoulders (that therapist gets 85) */
+  { id: 'UPNECK3', name_th: 'เพิ่มนวดคอ บ่า ไหล่ 30 นาที (ครบ 3 อย่าง)', name_en: 'Add a 30-min neck & shoulder massage (all three)', price: 200, fee: 85, min: 30, seat: 'first', for: 'SFOOT90H,SFOOT90T', rec: 'TRUE',
+    desc_th: 'นวดเท้าต่อด้วยนวดคอ บ่า ไหล่ อีก 30 นาที แล้วค่อยสปาศีรษะ ได้ครบ 3 อย่าง จ่ายเพิ่มแค่ 200', desc_en: 'Foot massage, then 30 minutes on neck & shoulders, then your head spa: all three for just ฿200 more.' },
   { id: 'KERA', name_th: 'เคราติน', name_en: 'Keratin', price: 100, fee: 10, min: 0, seat: '', for: 'HAIR', rec: 'TRUE',
     desc_th: 'ช่วยฟื้นฟูบำรุงผมเสีย ผมแห้งเสีย ลดความชี้ฟู ทำให้ผมนุ่มลื่น มีน้ำหนัก เงางามขึ้นอย่างเป็นธรรมชาติ', desc_en: 'Repairs dry, damaged hair and calms frizz. Soft, smooth hair with natural weight and shine.' },
   { id: 'GLASS', name_th: 'เคลือบแก้ว', name_en: 'Glass gloss', price: 150, fee: 15, min: 0, seat: '', for: 'HAIR', rec: 'FALSE',
