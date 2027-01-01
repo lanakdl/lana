@@ -2207,5 +2207,36 @@ var C = window.LANA_CONFIG || {}; var APP = { API_URL: C.API_URL || 'MISSING_API
 </script>
 
 
+<script>
+/* pull down at the top of the page to reload: the installed full-screen app has no browser reload button */
+(function () {
+  var y0 = null, tip = document.createElement('div');
+  tip.style.cssText = 'position:fixed;left:50%;top:10px;transform:translate(-50%,-70px);background:#3c2219;color:#fffaf1;border-radius:99px;padding:8px 16px;font:600 14px system-ui,sans-serif;z-index:9999;transition:transform .15s,opacity .15s;pointer-events:none;opacity:0';
+  tip.textContent = '↓ ดึงลงเพื่อรีเฟรช';
+  document.addEventListener('DOMContentLoaded', function () { document.body.appendChild(tip); });
+  if (document.body) document.body.appendChild(tip);
+  function top0() { return (window.scrollY || document.documentElement.scrollTop || 0) <= 0; }
+  function inScroller(el) {   /* a list or grid that scrolls on its own: only pull when it is at its top too */
+    for (; el && el !== document.body; el = el.parentElement) { var cs = getComputedStyle(el); if (/(auto|scroll)/.test(cs.overflowY) && el.scrollHeight > el.clientHeight + 2 && el.scrollTop > 0) return true; }
+    return false;
+  }
+  document.addEventListener('touchstart', function (e) {
+    y0 = e.touches.length === 1 && top0() && !inScroller(e.target) && !document.querySelector('.ov, .sheet, [role=dialog], [aria-modal=true]') ? e.touches[0].clientY : null;
+  }, { passive: true });
+  document.addEventListener('touchmove', function (e) {
+    if (y0 == null) return;
+    var d = e.touches[0].clientY - y0;
+    if (d <= 0 || !top0()) { tip.style.transform = 'translate(-50%,-70px)'; tip.style.opacity = '0'; return; }
+    tip.textContent = d > 110 ? '↻ ปล่อยเพื่อรีเฟรช' : '↓ ดึงลงเพื่อรีเฟรช';
+    tip.style.transform = 'translate(-50%,' + Math.min(d / 2.5, 44) + 'px)'; tip.style.opacity = '1';
+  }, { passive: true });
+  document.addEventListener('touchend', function (e) {
+    if (y0 == null) return;
+    var d = ((e.changedTouches[0] || {}).clientY || 0) - y0; y0 = null;
+    if (d > 110 && top0()) { tip.textContent = 'กำลังรีเฟรช…'; location.reload(); return; }
+    tip.style.transform = 'translate(-50%,-70px)'; tip.style.opacity = '0';
+  }, { passive: true });
+})();
+</script>
 </body>
 </html>
