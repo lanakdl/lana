@@ -1503,7 +1503,7 @@ var C = window.LANA_CONFIG || {}; var APP = { API_URL: C.API_URL || 'MISSING_API
       var slip = slipCard(k);
       if (k.bid && !k.acc && !k.skipAcc) { if (k.accOpen === undefined) { k.accOpen = true; k.accPick = []; }
         return '<div class="khome"><span class="eyebrow">' + t('จ่ายแล้ว · คิว ', 'Paid · queue ') + esc(k.q) + '</span><h2>' + t('เลือกพนักงานก่อนเริ่มงาน', 'Choose who does the job') + '</h2>' + acceptHtml(k) + slip +
-          nextBtn + '<button class="btn ghost" data-kskipacc>' + t('ยังไม่มีใครว่าง · ให้ลูกค้ารอคิว', 'Nobody free yet · guest waits in the queue') + '</button></div>'; }
+          nextBtn + (k.accList && !k.accList.some(function (s) { return s.on; }) ? '<button class="btn ghost" data-kskipacc>' + t('ยังไม่มีใครเข้างาน · ให้ลูกค้ารอคิวก่อน', 'Nobody clocked in yet · guest waits in the queue') + '</button>' : '') + '</div>'; }
       return '<div class="khome"><span class="eyebrow">' + t('เช็กอินแล้ว', 'Checked in') + '</span><div class="qno">' + esc(k.q) + '</div><h2>' + t('รอเรียกคิวสักครู่นะคะ', 'We will call your number shortly') + '</h2>' +
         '<p class="hint">' + esc(k.label || '') + '</p>' + slip + '<p class="hint" style="font-size:16px">' + t('นั่งรอได้เลย เดี๋ยวพนักงานเรียกคิว', 'Please take a seat, we will call your number.') + '</p><p class="hint">' + t('ทำเสร็จแล้ว พนักงานจะพากลับมาที่แท็บเล็ตนี้', 'When you finish, our staff will bring you back to this tablet.') + '</p>' +
         nextBtn + (k.bid ? acceptHtml(k) : '') + '<button class="btn kb' + (nextBtn || (k.bid && !k.acc) ? ' ghost' : '') + '" data-k="home">' + t('เสร็จ', 'Done') + '</button></div>';
