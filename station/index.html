@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600&family=Gilda+Display&family=Noto+Serif+Thai:wght@500;600&display=swap">
 <style>
 /* a touch tablet: taps never zoom the page (no double-tap or pinch zoom) */
-html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
+html, body { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; }   /* scroll only: no pinch or double-tap zoom, and no JS on every finger move (that made scrolling wait) */
 
 
 /* Layout: a phone showing the shop's LINE OA, with a "shop side" control panel beside it (above it on phones) */
@@ -481,7 +481,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
 <script src="../config.js"></script>
 <script>
 document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, { passive: false });
-document.addEventListener('touchmove', function (e) { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
+/* (pinch-zoom is blocked by touch-action in CSS: a blocking touchmove listener here made scrolling lag) */
 var C = window.LANA_CONFIG || {}; var APP = { API_URL: C.API_URL || 'MISSING_API_URL' };</script>
 <script>
 
