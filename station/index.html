@@ -1078,8 +1078,8 @@ var C = window.LANA_CONFIG || {}; var APP = { API_URL: C.API_URL || 'MISSING_API
     if (d.scday) { S.sc.date = d.scday; return loadSched(); }
     if (d.appt) { S.sheet = { kind: 'appt', id: d.appt, who: +d.who || 0 }; return render(); }
     if (d.arrive) { el.disabled = true; return api('sArrive', { id: d.arrive }).then(function (r) {
-        if (r.sched && S.sc) S.sc.data = r.sched; S.sheet = null; render(); load(true);
-        toast(r.result === 'checkedin' ? 'เข้าคิวแล้ว' + (r.q ? ' · คิว ' + r.q : '') : r.result === 'noshow' ? 'เลยนัดเกิน 15 นาที ระบบปล่อยเตียงไปแล้ว · ให้ลูกค้าเริ่มใหม่ที่ kiosk' : r.result === 'nofree' ? 'ตอนนี้ยังไม่มีเตียงว่าง · รอสักครู่แล้วกดใหม่' : 'นัดนี้เช็กอินแล้ว');
+        if (r.sched && S.sc) S.sc.data = r.sched; S.sheet = r.result === 'checkedin' ? { kind: 'pick', id: d.arrive } : null; render(); load(true);   /* no reception: pick who does it right away */
+        toast(r.result === 'checkedin' ? 'มาถึงแล้ว' + (r.q ? ' · คิว ' + r.q : '') + ' · แตะชื่อคนที่ทำ' : r.result === 'noshow' ? 'เลยนัดเกิน 15 นาที ระบบปล่อยเตียงไปแล้ว · ให้ลูกค้าเริ่มใหม่ที่ kiosk' : r.result === 'nofree' ? 'ตอนนี้ยังไม่มีเตียงว่าง · รอสักครู่แล้วกดใหม่' : 'นัดนี้เช็กอินแล้ว');
       }).catch(function (x) { el.disabled = false; toast(x.message === 'PAY_FIRST' ? 'ยังไม่จ่ายเงิน · ให้ลูกค้ากดมาถึงแล้วที่ kiosk' : errT(x)); }); }
     if (d.mvopen !== undefined) { S.sheet.move = { date: S.sc.data.date, times: null }; return loadMove(); }
     if (d.mvback !== undefined) { S.sheet.move = null; return render(); }
@@ -1116,6 +1116,7 @@ var C = window.LANA_CONFIG || {}; var APP = { API_URL: C.API_URL || 'MISSING_API
       var aid = S.sheet.id, ast = S.sheet.staff, ast2 = S.sheet.staff2 || '', aw = (S.b.waiting || []).filter(function (w) { return w.id === aid; })[0];
       S.sheet = null; S.b.waiting = (S.b.waiting || []).filter(function (w) { return w.id !== aid; }); render(); toast('รับงาน ' + (aw ? aw.q : '') + ' แล้ว · กำลังบันทึก…');
       var accReq = { id: aid, staffId: ast, crew: ast2 ? [ast, ast2] : undefined }, accOk = function (r) { S.b = r.board; S.skew = Date.now(); render(); toast('รับงานแล้ว เริ่มนับเวลา · ปริ้นใบงาน'); printSlip(r.slip, aid); };
+      accReq.force = true;   /* the one pressing is free now: their last guest is done even if nobody pressed finish */
       return api('sAccept', accReq).then(accOk)
         .catch(function (x) { load(true); if (String(x.message) !== 'SEAT_BUSY') return toast(errT(x));
           ask('ระบบยังเห็นว่าเตียงไม่ว่าง (คิวก่อนหน้ายังไม่กดจบ หรือเพิ่งเลิก) · ถ้าเตียงว่างจริง รับซ้อนได้เลย', 'เตียงว่างจริง · รับซ้อนเลย', function () {
