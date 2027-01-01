@@ -373,14 +373,14 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
 .kseg { display: inline-flex; border: 1px solid var(--line, #d9c9b0); border-radius: 99px; overflow: hidden; margin: 4px 0 10px; }
 .kseg button { border: 0; background: transparent; padding: 10px 20px; font: inherit; font-size: 16px; }
 .kseg button.sel { background: var(--ink, #3b2219); color: var(--paper, #fff); }
-.ksc { max-height: 56vh; overflow: auto; border: 1px solid var(--line, #d9c9b0); border-radius: 14px; margin-bottom: 12px; background: #fffdf8; }
+.ksc { max-height: 56vh; overflow: auto; border: 1px solid var(--line, #d9c9b0); border-radius: 14px; margin-bottom: 12px; background: #fffdf8; color: #3c2219; color-scheme: light; }   /* fixed light colors: readable when the tablet is in dark mode */
 .kscg { display: grid; position: relative; min-width: max-content; }
-.kscg .kh { position: sticky; top: 0; z-index: 2; background: #f3eadb; font-size: 12.5px; font-weight: 600; padding: 0 4px; line-height: 40px; text-align: center; height: 40px; box-sizing: border-box; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-bottom: 1px solid #e6d8c2; }
+.kscg .kh { position: sticky; top: 0; z-index: 2; background: #f3eadb; color: #3c2219; font-size: 13px; font-weight: 700; padding: 0 4px; line-height: 40px; text-align: center; height: 40px; box-sizing: border-box; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-bottom: 1px solid #e6d8c2; }
 .ktimes { position: relative; border-right: 1px solid #eee3d2; }
-.ktimes span { position: absolute; right: 6px; font-size: 12px; line-height: 16px; opacity: .65; padding-top: 3px; }
+.ktimes span { position: absolute; right: 6px; font-size: 13px; font-weight: 600; line-height: 16px; color: #6b5442; padding-top: 3px; }
 .kcolb { position: relative; border-right: 1px solid #f0e6d6; }
 .kblk { position: absolute; left: 3px; right: 3px; border-radius: 8px; border: 0; padding: 4px 6px; text-align: left; font: inherit; font-size: 12.5px; overflow: hidden; display: flex; flex-direction: column; gap: 1px; }
-.kblk.can { background: var(--ink, #3b2219); color: var(--paper, #fff); box-shadow: 0 2px 6px rgba(0,0,0,.15); }
+.kblk.can { background: #3b2219; color: #fffaf1; box-shadow: 0 2px 6px rgba(0,0,0,.15); }
 .kblk.off, .kblk.off:disabled { background: #d9cab2; color: #2f1b13; opacity: 1; border: 1px solid #c2ad8c; }   /* readable even when it cannot be tapped */
 .kblk b, .kblk span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.25; }
 .kblk span { font-size: 11.5px; opacity: .85; }
