@@ -1713,15 +1713,28 @@ function stationApi0(req, store, now) {
       var was = vb.date + ' ' + lnHM(vb.people[0].alloc[0].start), k = 0;
       vg.forEach(function (x) { x.date = vd; x.people.forEach(function (pe) { pe.alloc = val[k++]; }); x.reminded = false; store.saveBooking(x); store.log('', x.id, 'move_station', was + ' -> ' + vd + ' ' + lnHM(vt)); });
       var vm = lnFind(store.members(), vb.memberId); if ((vm && vm.email) || vb.email) { try { cConfirmMail(store, vb, vm, true); } catch (e) {} }
-      return stSched(br, store, now, vd);
+      var vout = stSched(br, store, now, vd); vout.groupNote = stBookNote('🔁 เลื่อนนัด (เดิม ' + (+was.slice(8, 10)) + '/' + (+was.slice(5, 7)) + ' ' + was.slice(11) + ' น.)', vb, vg.length > 1 ? vg.length : 0); return vout;
     }
     if (a === 'sCancelBk') {
       var xb = stOwnBooking(store, br, req.id), xd = xb.date;
-      (req.all ? stGroup(store, xb) : [xb]).forEach(function (x) {
+      var xgrp = stGroup(store, xb), xleft = req.all ? 0 : xgrp.length - 1;
+      (req.all ? xgrp : [xb]).forEach(function (x) {
         x.status = 'cancelled'; x.cancelledBy = 'station'; store.saveBooking(x); store.log('', x.id, 'cancel_station', String(req.by || '').slice(0, 30));
         (x.tix || []).forEach(function (id) { var k = lnFind(store.tickets(), id); if (k && k.status === 'booked' && k.bookingId === x.id) { k.status = 'active'; k.bookingId = ''; store.saveTicket(k); } });   /* ticket back to the wallet */
       });
-      return stSched(br, store, now, String(req.date || xd));
+      var xout = stSched(br, store, now, String(req.date || xd)); xout.groupNote = stBookNote(xleft > 0 ? '➖ ยกเลิก 1 ท่าน' : '❌ ยกเลิกนัด', xb, xleft); return xout;
+    }
+    /* a booking not yet paid: the guest wants another treatment at the same time (the seats follow the new program) */
+    if (a === 'sChangeBk') {
+      var gb = stOwnBooking(store, br, req.id), gp = lnFind(LANA.PROGRAMS, String(req.prog || ''));
+      if (!gp || !lnOnSale(gp) || !lnProgAt(gp, br)) throw new Error('NOT_HERE');
+      if (!gb.payAtShop || (gb.tix || []).length) throw new Error('PAID_ALREADY');
+      var gpe = gb.people[0], gst = gpe.alloc[0].start, oldName = (lnFind(LANA.PROGRAMS, gpe.prog) || {}).name_th || gpe.prog;
+      var npe = cCleanPerson(gp, { hair: lnTrue(gp.hair) ? 'short' : '', note: gpe.note }, 0, null); npe.name = gpe.name;
+      var gch = lnChain(gp, npe), gal = lnAllocate(br, gb.date, gst, [gch], cRows(store, gb.date, gb.id));
+      if (!gal) { var gm = gst; gal = [gch.map(function (c) { var r = { branch: br.id, date: gb.date, res: lnKinds(c.res, br)[0], unit: 1, start: gm, end: gm + c.min }; gm += c.min; return r; })]; gb.forced = true; }   /* bookings are a guide: keep the time even when the seats look full */
+      npe.chain = gch; npe.alloc = gal[0]; gb.people[0] = npe; store.saveBooking(gb); store.log('', gb.id, 'change_prog_booked', gpe.prog + ' -> ' + gp.id);
+      var gout = stSched(br, store, now, gb.date); gout.groupNote = stBookNote('🔄 เปลี่ยนโปรแกรม (เดิม ' + oldName + ')', gb, 0); return gout;
     }
     /* guest already checked in (paid / used a ticket) changes their mind before anyone starts */
     if (a === 'sDropInfo') return stDropInfo(store, stDropOne(store, br, req.id));
