@@ -405,7 +405,7 @@ body.real, body { background: var(--paper); }
 .scday .chip.sel, .mvtimes .chip.sel { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 .sclegend { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 14px; color: var(--ink-2); margin-bottom: 10px; }
 .sclegend .lg::before { content: ''; display: inline-block; width: 14px; height: 14px; border-radius: 4px; margin-right: 6px; vertical-align: -2px; }
-.lg.booked::before { background: #e9d3b4; } .lg.hold::before { border: 2px dashed #b48a5a; } .lg.here::before { background: #6b7046; } .lg.finished::before { background: #d9d2c7; }
+.lg.booked::before { background: #e2c49a; } .lg.hold::before { border: 2px dashed #9c6f3c; } .lg.here::before { background: #6b7046; } .lg.finished::before { background: #d6cec1; }
 .sclegend .tip { margin-left: auto; }
 .scwrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 18px; background: var(--card); }
 .scgrid { display: grid; position: relative; min-width: max-content; }
@@ -418,10 +418,11 @@ body.real, body { background: var(--paper); }
 .scb { position: absolute; left: 3px; right: 3px; border-radius: 10px; padding: 4px 7px; text-align: left; display: flex; flex-direction: column; gap: 1px; overflow: hidden; font: inherit; font-size: 13px; line-height: 1.25; border: 1px solid transparent; color: var(--ink); cursor: pointer; }
 .scb b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .scb span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .85; }
-.scb.booked { background: #e9d3b4; border-color: #d4b58c; }
-.scb.hold { background: #fbf3e6; border: 2px dashed #b48a5a; }
+.scb.booked { background: #e2c49a; border-color: #b98f5a; color: #2d1a12; }
+.scb.hold { background: #f6e7cf; border: 2px dashed #9c6f3c; color: #2d1a12; }
 .scb.here { background: #6b7046; color: #fff; }
-.scb.finished { background: #e7e1d8; color: #8a7d6e; }
+.scb.finished { background: #d6cec1; border-color: #bdb2a0; color: #35291f; }
+.scb span { opacity: .95 !important; }
 .scb.late { background: #f3c9b5; border-color: #a4502f; }
 .scb .lt { color: #a4502f; font-weight: 600; opacity: 1; }
 .scnow { position: absolute; left: 64px; right: 0; height: 0; border-top: 2px solid #a4502f; z-index: 2; pointer-events: none; }
