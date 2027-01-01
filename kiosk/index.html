@@ -14,10 +14,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600&family=Gilda+Display&family=Noto+Serif+Thai:wght@500;600&display=swap">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <style>
 /* a touch tablet: taps never zoom the page (no double-tap or pinch zoom) */
-html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
+html, body { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; }   /* scroll only: no pinch or double-tap zoom, and no JS on every finger move (that made scrolling wait) */
 
 
 /* Layout: a phone showing the shop's LINE OA, with a "shop side" control panel beside it (above it on phones) */
@@ -403,7 +403,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
 <script>
 try { sessionStorage.removeItem('lana-from-kiosk'); } catch (e) {}   /* back on the kiosk: the next station page decides again */
 document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, { passive: false });
-document.addEventListener('touchmove', function (e) { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
+/* (pinch-zoom is blocked by touch-action in CSS: a blocking touchmove listener here made scrolling lag) */
 var C = window.LANA_CONFIG || {}; var APP = { API_URL: C.API_URL || 'MISSING_API_URL', CUST_URL: new URL('../customer/', location.href).href };</script>
 <script>
 
@@ -2200,15 +2200,23 @@ var C = window.LANA_CONFIG || {}; var APP = { API_URL: C.API_URL || 'MISSING_API
   var idleT; function idle() { clearTimeout(idleT); idleT = setTimeout(function () { if (S.k.screen !== 'wait' && S.k.screen !== 'setup' && S.k.screen !== 'counter') { S.lang = 'th'; go('home'); } }, 90000); }
   document.addEventListener('pointerdown', idle);
 
-  api('config').then(function (cfg) {
-    /* this branch's own prices (opening promotion): one visit and the couple deal; courses keep the normal price */
-    (cfg.programs || []).forEach(function (p) { var o = p.brPrice && p.brPrice[S.branch]; if (o) { p.listPrice = p.price; p.price = o.price; p.pair = o.pair; } });
+  /* the menu is kept on the tablet: coming back from another page shows the kiosk at once, the fresh menu loads behind it */
+  function prepCfg(cfg) { (cfg.programs || []).forEach(function (p) { var o = p.brPrice && p.brPrice[S.branch]; if (o) { p.listPrice = p.price; p.price = o.price; p.pair = o.pair; } }); return cfg; }   /* this branch's own prices */
+  function startCfg(cfg) {
     S.cfg = cfg;
     if (!S.key || !branch(S.branch)) return go('setup');
     var o = Q.get('order');
     if (o) { var cancelled = Q.get('cancel'); history.replaceState(null, '', location.pathname); if (cancelled) return kCancelPay(o); var label = ''; try { label = sessionStorage.getItem('lana-k-label') || ''; } catch (e) {} return waitOrder(o, label); }
     go('home');
-  }).catch(function (e) { $('tbody').innerHTML = '<div class="khome"><p class="err">' + esc(errT(e)) + '</p><button class="btn" onclick="location.reload()">' + t('ลองใหม่', 'Try again') + '</button></div>'; });
+  }
+  var cachedCfg = null; if (!demo && !Q.get('order')) { try { cachedCfg = JSON.parse(localStorage.getItem('lana-k-cfg') || 'null'); } catch (e) {} }
+  if (cachedCfg && cachedCfg.programs) startCfg(prepCfg(cachedCfg));
+  api('config').then(function (cfg) {
+    if (!demo) { try { localStorage.setItem('lana-k-cfg', JSON.stringify(cfg)); } catch (e) {} }
+    cfg = prepCfg(cfg);
+    if (cachedCfg && S.cfg) { S.cfg = cfg; if (S.k && S.k.screen === 'home') render(); return; }   /* already showing: swap in the fresh menu quietly */
+    startCfg(cfg);
+  }).catch(function (e) { if (cachedCfg && S.cfg) return; $('tbody').innerHTML = '<div class="khome"><p class="err">' + esc(errT(e)) + '</p><button class="btn" onclick="location.reload()">' + t('ลองใหม่', 'Try again') + '</button></div>'; });
   window.__KIOSK = { state: function () { return S; }, go: go };
 })();
 </script>
