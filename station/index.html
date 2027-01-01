@@ -492,7 +492,8 @@ var C = window.LANA_CONFIG || {}; var APP = { API_URL: C.API_URL || 'MISSING_API
   try { S.key = localStorage.getItem('lana-kiosk-key') || ''; S.branch = localStorage.getItem('lana-kiosk-branch') || ''; S.tab = localStorage.getItem('lana-station-tab') || 'queue'; } catch (e) {}
   /* opened from the chat app: may look at another branch's schedule (this visit only, the tablet's own branch is not changed) */
   try { S.from = /[?&]from=inbox/.test(location.search); var bq = (location.search.match(/[?&]br=([A-Za-z]{2,5})/) || [])[1]; if (S.from) { S.home = S.branch; if (bq) S.branch = bq.toUpperCase(); } } catch (e) {}
-  S.fromKiosk = /[?&]from=kiosk/.test(location.search);   /* "book for a guest" now lives behind a button on the kiosk */
+  S.fromKiosk = /[?&]from=kiosk/.test(location.search);
+  try { if (S.fromKiosk) sessionStorage.setItem('lana-from-kiosk', '1'); else S.fromKiosk = sessionStorage.getItem('lana-from-kiosk') === '1'; } catch (e) {}   /* survives a pull-to-refresh (the address loses ?from=kiosk) */   /* "book for a guest" now lives behind a button on the kiosk */
   try { var tq = (location.search.match(/[?&]tab=(queue|beds|book|sched)/) || [])[1]; if (tq) { S.tab = tq; history.replaceState(null, '', location.pathname); } } catch (e) {}   /* opened from the kiosk's small buttons */
   if (S.tab === 'book' && !S.fromKiosk) S.tab = 'queue';
   /* opened from the kiosk: if nobody touches the screen for a while, go back to the kiosk (20 s; 60 s while a booking card is on screen to photograph) */
@@ -1161,7 +1162,7 @@ var C = window.LANA_CONFIG || {}; var APP = { API_URL: C.API_URL || 'MISSING_API
     return false;
   }
   document.addEventListener('touchstart', function (e) {
-    y0 = e.touches.length === 1 && top0() && !inScroller(e.target) && !document.querySelector('.ov, .sheet, [role=dialog], [aria-modal=true]') ? e.touches[0].clientY : null;
+    y0 = e.touches.length === 1 && top0() && !inScroller(e.target) && ![].some.call(document.querySelectorAll('.ov, .sheet, [role=dialog], [aria-modal=true]'), function (m) { var cs = getComputedStyle(m); return !m.hidden && cs.display !== 'none' && cs.visibility !== 'hidden'; }) ? e.touches[0].clientY : null;
   }, { passive: true });
   document.addEventListener('touchmove', function (e) {
     if (y0 == null) return;
@@ -1176,6 +1177,37 @@ var C = window.LANA_CONFIG || {}; var APP = { API_URL: C.API_URL || 'MISSING_API
     if (d > 110 && top0()) { tip.textContent = 'กำลังรีเฟรช…'; location.reload(); return; }
     tip.style.transform = 'translate(-50%,-70px)'; tip.style.opacity = '0';
   }, { passive: true });
+})();
+</script>
+<script>
+/* swipe right to go back (the full-screen app has no browser back button) */
+(function () {
+  var x0 = null, y0 = 0, t0 = 0;
+  function vis(el) { return el && !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden'; }
+  function hScroll(el) {   /* inside a table that scrolls sideways (e.g. the schedule): let it scroll unless it is already at its left edge */
+    for (; el && el !== document.body; el = el.parentElement) { var cs = getComputedStyle(el); if (/(auto|scroll)/.test(cs.overflowX) && el.scrollWidth > el.clientWidth + 2 && el.scrollLeft > 0) return true; }
+    return false;
+  }
+  function goBack() {
+    var ov = [].filter.call(document.querySelectorAll('.sheet, .ov'), function (m) { var cs = getComputedStyle(m); return !m.hidden && cs.display !== 'none' && cs.visibility !== 'hidden'; })[0]; if (ov) { ov.dispatchEvent(new MouseEvent('click', { bubbles: true })); return; }   /* an open popup: close it */
+    var tb = document.getElementById('tback'); if (vis(tb)) { tb.click(); return; }                                                  /* kiosk: back to its start */
+    var db = document.querySelector('[data-back]'); if (vis(db)) { db.click(); return; }
+    var fk = false; try { fk = sessionStorage.getItem('lana-from-kiosk') === '1'; } catch (e) {} if (fk || /[?&]from=kiosk/.test(location.search)) { location.href = '../kiosk/'; return; }                                              /* pages opened from the kiosk */
+    if (history.length > 1) history.back();
+  }
+  document.addEventListener('touchstart', function (e) {
+    if (e.touches.length !== 1) { x0 = null; return; }
+    var p = e.touches[0]; x0 = p.clientX < 50 || !hScroll(e.target) ? p.clientX : null; y0 = p.clientY; lx = p.clientX; ly = p.clientY; t0 = Date.now();
+  }, { passive: true });
+  var lx = 0, ly = 0;
+  document.addEventListener('touchmove', function (e) { var p = e.touches[0]; if (p) { lx = p.clientX; ly = p.clientY; } }, { passive: true });
+  function end(p) {
+    if (x0 == null) return;
+    var dx = p.x - x0, dy = Math.abs(p.y - y0); x0 = null;
+    if (dx > 90 && dy < dx * 0.5 && Date.now() - t0 < 800) goBack();
+  }
+  document.addEventListener('touchend', function (e) { var p = e.changedTouches[0]; end(p ? { x: p.clientX, y: p.clientY } : { x: lx, y: ly }); }, { passive: true });
+  document.addEventListener('touchcancel', function () { end({ x: lx, y: ly }); }, { passive: true });   /* the browser took the swipe over (a sideways-scrolling table) */
 })();
 </script>
 </body>
