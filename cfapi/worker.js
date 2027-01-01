@@ -1488,6 +1488,31 @@ function stationApi0(req, store, now) {
       store.saveOrder({ id: 'O' + lnId(9), kind: 'walkin', amount: 189, bookingId: nb2.id, branch: 'NIM', prog: 'DRYCURL', count: 1, items: [], status: 'paid', createdAt: '2026-12-22 13:40', paidAt: '2026-12-22 14:10', method: 'card', paidBy: 'S1', counter: 'TRUE', beamId: '', beamUrl: '' });
       store.log('S1', nb2.id, 'backfill_visit', '2026-12-22 DRYCURL 189'); return { ok: true, done: ['2026-12-22 DRYCURL 189'] };
     }
+    if (a === 'sFix0101') {   /* one-off: paper-log visits at Nimman 28-31 Dec that staff forgot to key in (compared with the system, only the missing ones) */
+      var BF1 = [
+        ['2026-12-28', '13:45', '14:25', 'S4', 'PART45', 'blade', 20, 1, 'card'],
+        ['2026-12-29', '12:00', '12:40', 'S3', 'EXPRESS', 'mid', 328, 0, 'transfer'],
+        ['2026-12-29', '14:00', '14:50', 'S3', 'PART45', 'mid', 40, 1, 'card'],
+        ['2026-12-29', '15:10', '16:10', 'S3', 'HEAD60', 'short', 499, 0, 'card'],
+        ['2026-12-29', '16:10', '17:10', 'S3', 'HEAD60', 'blade', 519, 0, 'transfer'],
+        ['2026-12-30', '15:30', '17:00', 'S4', 'SNECK90H', 'mid', 739, 0, 'card'],
+        ['2026-12-30', '15:30', '17:00', 'S3', 'SNECK90H', 'mid', 739, 0, 'card'],
+        ['2026-12-31', '14:00', '15:00', 'S4', 'HEAD60', 'mid', 539, 0, 'card'],
+        ['2026-12-31', '14:00', '15:00', 'S3', 'HEAD60', 'blade', 519, 0, 'card'],
+        ['2026-12-31', '16:00', '17:00', 'S4', 'HEAD60', 'short', 499, 0, 'card'],
+        ['2026-12-31', '16:00', '17:00', 'S3', 'HEAD60', 'short', 499, 0, 'card']];
+      var done1 = [], all1 = store.bookings();
+      BF1.forEach(function (r, i) {
+        var key = '0101-' + i; if (all1.some(function (x) { return x.backfill === key; })) return;
+        var st = lnHMtoMin(r[1]), en = lnHMtoMin(r[2]);
+        var nb = { id: lnId(8), code: 'LN' + lnId(5), q: '', branch: 'NIM', date: r[0], status: 'done', staffId: r[3], svcStart: st, finishedAt: en, ext: 0, earlyReq: false, paidDue: true, tip: 0, flagged: false, kiosk: true, backfill: key,
+          people: [{ name: 'ลงย้อนหลังจากสมุด', prog: r[4], hair: r[5], style: 'normal', addons: [], partner: r[7] ? true : undefined, alloc: [{ branch: 'NIM', date: r[0], res: 'wash', unit: 0, start: st, end: en }] }], due: [], live: [] };
+        store.saveBooking(nb);
+        store.saveOrder({ id: 'O' + lnId(9), kind: 'walkin', amount: r[6], bookingId: nb.id, branch: 'NIM', prog: r[4], count: 1, items: [], status: 'paid', createdAt: r[0] + ' ' + r[1], paidAt: r[0] + ' ' + r[2], method: r[8], paidBy: r[3], counter: 'TRUE', beamId: '', beamUrl: '' });
+        store.log(r[3], nb.id, 'backfill_visit', r[0] + ' ' + r[1] + ' ' + r[4] + ' ' + r[6]); done1.push(r[0] + ' ' + r[1] + ' ' + r[4] + ' ' + r[6]);
+      });
+      return { ok: true, done: done1 };
+    }
     if (a === 'sFix1224') {   /* one-off: paper-log visits at Nimman 19-23 Dec that never reached the system (pay page bug / staff not on this branch) */
       var BF = [
         ['2026-12-19', '16:15', '17:29', 'S1', 'HEAD60', 'mid', [], 539, 0],
