@@ -993,7 +993,7 @@ html { scroll-behavior: smooth; scroll-padding-top: 70px; }
   function tl(th, en, zz) { return S.lang === 'th' ? th : S.lang === 'zh' ? zz : en; }
   function simple() {
     var h = '', c = S.cfg;
-    h += '<nav class="catnav"><a href="#headspa">Hair</a><a href="#sig">Combo 90</a><a href="#combo120">Combo 120</a><a href="#massage">Massage</a><a href="#addon">Add-on</a><a href="#hair">' + t('ผมยาว · ทรงผม', 'Hair & styling', '长发 · 造型') + '</a><a href="#allmenu">' + t('เมนูอื่น', 'More', '更多') + '</a><a href="#branches">' + t('สาขา', 'Branches', '分店') + '</a></nav>';
+    h += '<nav class="catnav"><a href="#headspa">Hair</a><a href="#sig">Combo 90</a><a href="#combo120">Combo 120</a><a href="#massage">Massage</a><a href="#addon">Add-on</a><a href="#hair">' + t('ผมยาว · ทรงผม', 'Hair & styling', '长发 · 造型') + '</a><a href="#allmenu">' + t('คอร์ส 3,999', 'Course 3,999', '疗程 3,999') + '</a><a href="#branches">' + t('สาขา', 'Branches', '分店') + '</a></nav>';
     var MIN = t('นาที', 'min', '分钟'), CBPONLY = ' <small class="cbp">' + t('เฉพาะ CBP', 'CBP only', '仅CBP店') + '</small>';
     function hcard(img, tag, name, sub, desc, mins, price, opts) { return '<div class="hsc"><img src="' + img + '" alt="" loading="lazy" onerror="this.remove()"><div>' + (tag ? '<span class="tag">' + tag + '</span>' : '') + '<h3>' + name + '</h3><span class="sub">' + sub + '</span>' + (desc ? '<p>' + desc + '</p>' : '') + (opts || '') + '<div class="ft"><span>' + mins + '</span><span class="price">' + price + '</span></div></div></div>'; }
     function optl(list) { return '<div class="opts">' + list.map(function (o) { return '<div><span>' + o[0] + '</span>' + (o[1] ? '<b>' + o[1] + '</b>' : '') + '</div>'; }).join('') + '</div>'; }
@@ -1071,12 +1071,7 @@ html { scroll-behavior: smooth; scroll-padding-top: 70px; }
     h += simple();
     var mg = cg.filter(function (g) { return g.id === 'massage'; });
     if (mg.length) h += '<div class="sec" id="massage"><b>Massage</b><span>' + t('เฉพาะสาขา CBP · ไม่สระผม เลือกเวลาได้', 'CBP branch only · no hair wash, choose your time', '仅限CBP店 · 不洗发，可选时长') + '</span></div>' + groupsHtml(mg).replace(/<div class="cathead"[^]*?<\/div>/, '').replace(/<p class="hint">📍[^]*?<\/p>/g, '');
-    h += '<details class="more" id="allmenu"><summary>' + t('เมนูอื่นๆ · โปรโมชั่น นวดหน้า และอื่นๆ', 'More · offers, facials and others', '更多 · 优惠、面部护理等') + '</summary><div>';
-    h += '<div class="cathead" id="promo"><b>' + t('โปรโมชั่น', 'Promotions', '优惠活动') + '</b><span>' + t('สอบถามและจองได้ที่พนักงาน', 'Ask our staff to book') + '</span></div><div class="promos">' +
-      PROMOS.map(function (x) { return '<img src="' + x[0] + '" alt="' + esc(t(x[1], x[2])) + '" loading="lazy">'; }).join('') + '</div>';
-    h += '<p class="hint" style="margin-top:14px">' + t('ทุกโปรแกรมบอกเวลาแต่ละช่วงไว้ชัดๆ คุณจะรู้ว่าได้นวดกี่นาที', 'Every treatment shows how long each step takes, so you know exactly how much massage you get.') + '</p>';
-    h += groupsHtml(cg.filter(function (g) { return g.id !== 'massage'; }));
-    h += '</div></details>';
+    h += '<div class="sec" id="allmenu"><b>' + t('คอร์ส 10 ครั้ง', '10-session course', '10次疗程') + '</b><span>' + t('เลือกทำได้ทุกครั้ง สอบถามและจองได้ที่พนักงาน', 'Choose any treatment each visit · ask our staff', '每次可任选项目 · 请咨询员工') + '</span></div><div class="promos"><img src="promo-10.jpg" alt="' + esc(t('คอร์สสปาและนวด 10 ครั้ง 3999 บาท', 'Spa & massage package, 10 sessions, 3999 baht')) + '" loading="lazy"></div>';
     var brs = (c.branches || []).filter(function (b) { return b.active !== false && BR[b.id]; });
     h += '<div class="cathead" id="branches"><b>' + t('สาขา', 'Branches', '分店') + '</b><span>' + t('เปิดทุกวัน ', 'Open daily ', '每天营业 ') + open + '–' + close + '</span></div><div class="br">' +
       brs.map(function (b) { var x = BR[b.id]; return '<div class="box"><h3>' + esc(nm(b)) + '</h3><div class="hint" style="margin:0">' + esc(t(x.walk[0], x.walk[1], x.walk[2])) + '<br>' + esc(t(x.park[0], x.park[1], x.park[2])) + '</div><p style="margin:10px 0 0"><a href="' + x.map + '">📍 ' + t('เปิดแผนที่', 'Open in Google Maps', '打开地图') + '</a></p></div>'; }).join('') + '</div>';
