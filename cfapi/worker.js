@@ -3006,7 +3006,8 @@ function cReceiptHtml(o) {
 /* ---------- counter tablet (no LINE needed) ---------- */
 function cKioskAuth(req, store) { var k = store.kioskKey(); if (!k || String(req.kiosk || '') !== String(k)) throw new Error('KIOSK_KEY'); }
 function cKioskFindMember(store, req) {
-  if (req.bookingId) { var kb = lnFind(store.bookings(), String(req.bookingId)); return kb && kb.memberId ? lnFind(store.members(), kb.memberId) : null; }   /* tapped their name in today's list at the kiosk */
+  if (req.bookingId) { var kb = lnFind(store.bookings(), String(req.bookingId)); if (!kb) return null; var kmid = kb.memberId || (stGroup(store, kb).filter(function (x) { return x.memberId; })[0] || {}).memberId;   /* the 2nd person of a couple booking has no member of their own: use the one who booked (pay separately, owner 2 Jan 2027) */
+    return kmid ? lnFind(store.members(), kmid) : null; }   /* tapped their name in today's list at the kiosk */
   var phone = req.phone ? lnNormPhone(req.phone, req.intl) : '', email = String(req.email || '').trim();
   return (phone && cMemberBy(store, 'phone', phone)) || (email && cMemberBy(store, 'email', email)) || null;
 }
@@ -3030,7 +3031,7 @@ function cKiosk(a, req, store, now) {
       check = { late: now.min > st + LANA.NOSHOW_MIN, other: today.branch !== br.id, early: now.min < st - 30, opensAt: st - 30,
         canNow: lnProgAt(lnFind(LANA.PROGRAMS, today.people[0].prog), br) && !!lnAllocFree(br, now.date, Math.ceil(now.min / 5) * 5, chains, cRows(store, now.date, today.id)) };
     }
-    var mates = today && today.payAtShop ? stGroup(store, today).filter(function (x) { return x.id !== today.id && x.payAtShop && x.date === today.date && x.branch === today.branch; }) : [];
+    var mates = today && today.payAtShop ? stGroup(store, today).filter(function (x) { return x.id !== today.id && x.status === 'booked' && x.payAtShop && x.date === today.date && x.branch === today.branch; })   /* a partner who already paid separately is not asked again */ : [];
     return { member: { id: m.id, name: m.name, tier: cTier(store, m, now) }, booking: today ? cView(today, store, now, false) : null, check: check,
       mates: mates.map(function (x) { return { id: x.id, name: x.people[0].name || '', prog: x.people[0].prog }; }),
       tickets: tix.map(function (k) { return { id: k.id, prog: k.prog }; }),
@@ -3149,7 +3150,7 @@ function cKioskStart(req, store, now, br, preset) {   /* preset: a ticket made h
   /* a phone / page booking for today: its seats are given back here and taken again by this paid visit */
   var pb = req.phoneBooking ? lnFind(store.bookings(), req.phoneBooking) : null;
   if (req.phoneBooking && (!pb || !pb.payAtShop || pb.status !== 'booked' || pb.date !== now.date || pb.branch !== br.id)) throw new Error('BAD_FORM');
-  var pbMates = pb ? stGroup(store, pb).filter(function (x) { return x.id !== pb.id && x.payAtShop && x.date === now.date && x.branch === br.id; }) : [];
+  var pbMates = pb ? stGroup(store, pb).filter(function (x) { return x.id !== pb.id && x.status === 'booked' && x.payAtShop && x.date === now.date && x.branch === br.id; }) : [];
   /* walk-in group (a couple, friends): same treatment, one payment, one queue number; each picks their own hair length */
   var others = [];
   if (Array.isArray(req.others) && req.others.length) {
