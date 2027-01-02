@@ -987,13 +987,12 @@ html { scroll-behavior: smooth; scroll-padding-top: 70px; }
   var BR = { NIM: { map: 'https://maps.app.goo.gl/jsjXq8fCbYux81BJ7', park: ['จอดรถหน้าร้านได้ 10:00–16:00', 'Parking in front 10:00–16:00', '店门前可停车 10:00–16:00'], walk: ['walk-in ไม่ต้องจอง', 'Walk-in, no booking needed', '直接到店，无需预约'] },
     CBP: { map: 'https://maps.app.goo.gl/yxGbE9bjSkCYS5xt7', park: ['จอดรถได้ทั้งวัน', 'Parking all day', '全天可停车'], walk: ['จองล่วงหน้าได้', 'Bookings welcome', '可提前预约'] } };
 
-  var BRS = 'NIM'; try { BRS = localStorage.getItem('lana-menu-br') || 'NIM'; } catch (e) {}
+  var BRS = 'NIM';
   function pr(id) { var p = find(S.cfg.programs, id) || find(S.cfg.addons, id); if (!p) return null; var o = p.brPrice && p.brPrice[BRS]; return o ? o.price : p.price; }
   function bp(id) { var v = pr(id); return v == null ? '' : baht(v); }
   function tl(th, en, zz) { return S.lang === 'th' ? th : S.lang === 'zh' ? zz : en; }
   function simple() {
     var h = '', c = S.cfg;
-    h += '<div class="brsw" id="brsw">' + [['NIM', t('สาขานิมมาน', 'Nimman', '宁曼店')], ['CBP', t('สาขา CBP', 'CBP branch', 'CBP 店')]].map(function (b) { return '<button data-br="' + b[0] + '" aria-pressed="' + (BRS === b[0]) + '">' + b[1] + '</button>'; }).join('') + '</div>';
     h += '<nav class="catnav"><a href="#headspa">Hair</a><a href="#sig">Combo 90</a><a href="#combo120">Combo 120</a><a href="#massage">Massage</a><a href="#addon">Add-on</a><a href="#hair">' + t('ผมยาว · ทรงผม', 'Hair & styling', '长发 · 造型') + '</a><a href="#allmenu">' + t('เมนูอื่น', 'More', '更多') + '</a><a href="#branches">' + t('สาขา', 'Branches', '分店') + '</a></nav>';
     var MIN = t('นาที', 'min', '分钟'), CBPONLY = ' <small class="cbp">' + t('เฉพาะ CBP', 'CBP only', '仅CBP店') + '</small>';
     function hcard(img, tag, name, sub, desc, mins, price, opts) { return '<div class="hsc"><img src="' + img + '" alt="" loading="lazy" onerror="this.remove()"><div>' + (tag ? '<span class="tag">' + tag + '</span>' : '') + '<h3>' + name + '</h3><span class="sub">' + sub + '</span>' + (desc ? '<p>' + desc + '</p>' : '') + (opts || '') + '<div class="ft"><span>' + mins + '</span><span class="price">' + price + '</span></div></div></div>'; }
@@ -1021,8 +1020,8 @@ html { scroll-behavior: smooth; scroll-padding-top: 70px; }
         .map(function (x) { return '<div class="tile"><em>' + x[0] + '</em><img src="' + x[1] + '.jpg" alt="" loading="lazy"><b>' + tl(x[2], x[3], x[4]) + '</b></div>'; }).join('') + '</div>';
     /* combo long 120 */
     h += '<div class="sec" id="combo120"><b>Combo Long 120</b><span>' + t('เฉพาะสาขา CBP · นวด 60 นาที + สปาศีรษะ 60 นาที', 'CBP branch only · massage 60 min + head spa 60 min', '仅限CBP店 · 按摩60分钟 + 头疗60分钟') + '</span></div><div class="hs">' +
-      hcard('r-s1neck2.jpg', '', 'Combo Long', t('นวด 60 นาที + สปาศีรษะ', 'Massage 60 min + head spa', '按摩60分钟 + 头疗'), '', '120 ' + MIN, bp('SNECK120'),
-        optl([[t('นวดคอ บ่า ไหล่ 60 นาที', 'Neck & shoulder massage 60 min', '肩颈按摩60分钟')], [t('นวดเท้า 60 นาที', 'Foot massage 60 min', '足部按摩60分钟')]])) + '</div>';
+      hcard('r-s1neck2.jpg', '', 'Combo Long', t('เลือก 1 อย่าง 60 นาที + สปาศีรษะ 60 นาที', 'Choose 1 for 60 min + head spa 60 min', '任选一项60分钟 + 头疗60分钟'), '', '120 ' + MIN, bp('SNECK120'),
+        optl([[t('นวดเท้า', 'Foot massage', '足部按摩')], [t('นวดคอ บ่า ไหล่', 'Neck & shoulder massage', '肩颈按摩')], [t('นวดไทย', 'Thai massage', '泰式按摩')], [t('นวดออยล์ อโรม่า', 'Aroma oil massage', '香薰精油按摩')], [t('กัวซาศีรษะ', 'Scalp gua sha', '头皮刮痧')]])) + '</div>';
     /* 3. add-ons */
     var AD = [['KERA', 'Keratin Treatment', 'เคราติน', 'ทรีตเมนต์เคราตินฟื้นฟูผมแห้งเสีย ลดชี้ฟู ผมนุ่มลื่น', 'Repairs dry, frizzy hair for softer, smoother hair.', '角蛋白护理，修复干枯毛躁'],
       ['KERANANO', 'Keratin & Nano Spa ★', 'เคราติน + สปานาโน', 'เคราตินฟื้นฟูผมแห้งเสีย สปานาโนช่วยให้ทรีตเมนต์ซึมลึกถึงแกนผม ผมนุ่มลื่น มีน้ำหนัก เงางาม', 'Keratin repair plus nano spa that helps it soak deep — soft, smooth and glossy.', '角蛋白修护加纳米水疗，深层渗透，柔顺有光泽'],
