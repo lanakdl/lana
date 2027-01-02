@@ -292,6 +292,7 @@ function lnDuty(store, now) {
   });
 }
 var LN_NOCREW = false;   /* staff booking from the chat: only beds and chairs limit it, not how many staff are on the list or on duty */
+function lnAllocFree() { var was = LN_NOCREW; LN_NOCREW = true; try { return lnAllocate.apply(null, arguments); } finally { LN_NOCREW = was; } }   /* guest already at the counter: staff are there, only seats count */
 function lnCrewFree(rows, branch, date, res, a, b) {
   if (LN_NOCREW) return true;
   var cap = branch._cap; if (!cap) return true;
@@ -2636,11 +2637,11 @@ function cDoCheckin(store, b, branchId, now, move) {
   if (b.date !== now.date) return { result: 'otherday' };
   if (now.min > st + LANA.NOSHOW_MIN) { cNoShow(store, b, now); return { result: 'noshow' }; }
   var startNow = Math.ceil(now.min / 5) * 5, chains = b.people.map(function (pe) { return pe.chain; });
-  var canNow = lnProgAt(lnFind(LANA.PROGRAMS, b.people[0].prog), br) && !!lnAllocate(br, now.date, startNow, chains, cRows(store, now.date, b.id));
+  var canNow = lnProgAt(lnFind(LANA.PROGRAMS, b.people[0].prog), br) && !!lnAllocFree(br, now.date, startNow, chains, cRows(store, now.date, b.id));
   if (b.branch !== branchId || now.min < st - 30) {
     if (!move) return { result: b.branch !== branchId ? 'otherbranch' : 'early', canNow: canNow, opensAt: st - 30 };
     if (!canNow) return { result: 'nofree' };
-    var al = lnAllocate(br, now.date, startNow, chains, cRows(store, now.date, b.id));
+    var al = lnAllocFree(br, now.date, startNow, chains, cRows(store, now.date, b.id));
     b.branch = branchId; b.people.forEach(function (pe, i) { pe.alloc = al[i]; }); b.endCap = null;
   } else if (now.min > st + 5) b.endCap = st + Math.max.apply(null, chains.map(lnChainMin));
   b.status = 'checkedin'; b.q = cQueue(store, b); b.checkedAt = lnHM(now.min);
@@ -3027,7 +3028,7 @@ function cKiosk(a, req, store, now) {
     if (today && today.status === 'booked') {
       var st = today.people[0].alloc[0].start, chains = today.people.map(function (pe) { return pe.chain; });
       check = { late: now.min > st + LANA.NOSHOW_MIN, other: today.branch !== br.id, early: now.min < st - 30, opensAt: st - 30,
-        canNow: lnProgAt(lnFind(LANA.PROGRAMS, today.people[0].prog), br) && !!lnAllocate(br, now.date, Math.ceil(now.min / 5) * 5, chains, cRows(store, now.date, today.id)) };
+        canNow: lnProgAt(lnFind(LANA.PROGRAMS, today.people[0].prog), br) && !!lnAllocFree(br, now.date, Math.ceil(now.min / 5) * 5, chains, cRows(store, now.date, today.id)) };
     }
     var mates = today && today.payAtShop ? stGroup(store, today).filter(function (x) { return x.id !== today.id && x.payAtShop && x.date === today.date && x.branch === today.branch; }) : [];
     return { member: { id: m.id, name: m.name, tier: cTier(store, m, now) }, booking: today ? cView(today, store, now, false) : null, check: check,
