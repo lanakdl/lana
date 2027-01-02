@@ -1018,6 +1018,10 @@ html { scroll-behavior: smooth; scroll-padding-top: 70px; }
     h += '<div class="g2" style="margin-top:16px">' +
       [['STEP 2', 'r-s2head', 'นวดศีรษะ LANA Signature', 'LANA Signature Head Massage', 'LANA招牌头部按摩'], ['STEP 3', 'r-s3water', 'ม่านน้ำอุ่น', 'Warm Water Curtain', '温水帘'], ['STEP 4', 'r-s4shampoo', 'สระผมและทรีตเมนต์', 'Shampoo & Treatment', '洗发与护理'], ['STEP 5', 'r-s5dry', 'ไดร์และจัดแต่งทรง', 'Blow Dry & Finishing', '吹发造型']]
         .map(function (x) { return '<div class="tile"><em>' + x[0] + '</em><img src="' + x[1] + '.jpg" alt="" loading="lazy"><b>' + tl(x[2], x[3], x[4]) + '</b></div>'; }).join('') + '</div>';
+    h += '<div class="stp" style="margin-top:20px"><i style="background:#9d8579">UPGRADE</i><span>' + t('เพิ่มได้ระหว่างนวด', 'Add during your treatment', '可加购') + '</span></div><div class="box adl">' +
+      [['HERB', 'Warm Herbal Compress', 'ลูกประคบสมุนไพรอุ่น', 'ประคบคอ บ่า ไหล่ ด้วยสมุนไพรไทยอุ่นๆ คลายกล้ามเนื้อ', 'Warm Thai herbal compress on the neck and shoulders to ease tight muscles.', '温热泰式草药球敷颈肩，舒缓紧绷肌肉'],
+       ['BALM', 'Authentic Chiang Mai Balm', 'ยาหม่องเชียงใหม่แท้', 'นวดด้วยยาหม่องสูตรดั้งเดิมของเชียงใหม่ คลายปวดเมื่อย', 'Massage with traditional Chiang Mai balm to ease aches.', '使用正宗清迈传统药膏按摩，舒缓酸痛']]
+        .filter(function (x) { return pr(x[0]) != null; }).map(function (x) { return '<div><div class="tt"><b>' + x[1] + '</b><span class="price">+' + bp(x[0]) + '</span></div>' + (S.lang === 'th' ? '<div class="th">' + x[2] + '</div>' : '') + '<p>' + tl(x[3], x[4], x[5]) + '</p></div>'; }).join('') + '</div>';
     /* combo long 120 */
     h += '<div class="sec" id="combo120"><b>Combo Long 120</b><span>' + t('เฉพาะสาขา CBP · นวด 60 นาที + สปาศีรษะ 60 นาที', 'CBP branch only · massage 60 min + head spa 60 min', '仅限CBP店 · 按摩60分钟 + 头疗60分钟') + '</span></div><div class="hs">' +
       hcard('r-s1neck2.jpg', '', 'Combo Long', t('เลือก 1 อย่าง 60 นาที + สปาศีรษะ 60 นาที', 'Choose 1 for 60 min + head spa 60 min', '任选一项60分钟 + 头疗60分钟'), '', '120 ' + MIN, bp('SNECK120'),
