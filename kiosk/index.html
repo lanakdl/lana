@@ -1698,9 +1698,8 @@ var C = window.LANA_CONFIG || {}; var APP = { API_URL: C.API_URL || 'MISSING_API
       return h + '<button class="btn block kb" data-kcur="' + (k.cur + 1) + '"' + (personOk(pe, p) ? '' : ' disabled') + '>' + t('ถัดไป: คนที่ ', 'Next: person ') + (k.cur + 2) + ' ›</button>' + (personOk(pe, p) ? '' : '<span class="hint">' + t('เลือกความยาวผมก่อน', 'Choose the hair length first') + '</span>');
     }
     h += '<div class="ticket">' + ls.map(function (l) { return kv(l.label, baht(l.amount)); }).join('') + (useT ? kv(t('ใช้ตั๋ว', 'Ticket'), '1') : '') + kv(t('รวม', 'Total'), baht(total), 'total') + '</div>';
-    if (!useT && !k.memberChoice) h += '<label class="f">' + t('ชื่อ', 'Name') + '<input id="k-name" value="' + esc(k.name || '') + '"></label><span class="hint">' + t('เบอร์หรืออีเมลไม่บังคับ ไม่ใส่ก็ได้ รับ QR ไปเก็บในมือถือแทน', 'Phone and email are optional. Skip them and scan a QR to keep your visit on your phone.') + '</span>' +
-      '<label class="f">' + t('เบอร์โทร (ไม่บังคับ)', 'Phone (optional)') + '<input id="k-phone" type="tel" inputmode="tel" placeholder="08x xxx xxxx / +44…" value="' + esc(k.phoneRaw || '') + '"></label>' +
-      '<label class="f">' + t('อีเมล (ไม่บังคับ ใส่ถ้าอยากได้ใบเสร็จ)', 'Email (optional, for a receipt)') + '<input id="k-email" type="email" value="' + esc(k.email || '') + '"></label>' +
+    if (!useT && !k.memberChoice) h += '<label class="f">' + t('ชื่อ', 'Name') + '<input id="k-name" value="' + esc(k.name || '') + '"></label>' +
+      '<label class="f">' + t('เบอร์โทร หรือ อีเมล (ไม่บังคับ)', 'Phone or email (optional)') + '<input id="k-phone" type="text" autocomplete="off" placeholder="08x xxx xxxx / +44… / name@mail.com" value="' + esc(k.phoneRaw || k.email || '') + '"></label>' +
       '<label class="check"><input type="checkbox" id="k-consent"' + (k.consent ? ' checked' : '') + '><span>' + t('ยินดีรับโปรโมชันจาก Lana (ไม่บังคับ)', 'Send me offers from Lana (optional)') + '</span></label>';
     if (k.match) h += '<div class="ticket" style="background:var(--sand);border-color:var(--sand)"><b>' + t('เบอร์หรืออีเมลนี้เป็นสมาชิก Lana อยู่แล้ว (คุณ ', 'This phone or email already has a Lana account (') + esc(k.match.name) + ')</b>' +
       '<span style="font-size:13px">' + (k.match.tickets ? t('บัญชีนี้มีตั๋วที่ใช้ที่สาขานี้ได้ ', 'This account has tickets usable here: ') + k.match.tickets + t(' ใบ ใช้แทนการจ่ายได้', '. Use one instead of paying.') : t('ซื้อครั้งนี้เข้าบัญชีเดิมได้ ตั๋ว ประวัติ และของขวัญอยู่ที่เดียวกัน', 'Add this purchase to the same account so tickets, history and gifts stay together.')) + '</span>' +
@@ -1711,8 +1710,10 @@ var C = window.LANA_CONFIG || {}; var APP = { API_URL: C.API_URL || 'MISSING_API
     h += '<button class="btn block kb" data-kpay' + (ready ? '' : ' disabled') + '>' + (total ? t('จ่าย ', 'Pay ') + baht(total) + t(' และรับคิว', ' & get queue number') : t('รับคิว', 'Get queue number')) + '</button>' + (ready ? '' : '<span class="hint">' + t('เลือกความยาวผมก่อน', 'Choose hair length first') + '</span>') + '</div></div>';
     return h;
   }
+  /* one box for phone or email (owner 2 Jan 2027: two boxes were in the way) */
+  function readWho(k) { var v = $('k-phone').value.trim(); if (v.indexOf('@') >= 0) { k.email = v; k.phoneRaw = ''; } else { k.phoneRaw = v; k.email = ''; } }
   /* keep typed name/phone/email when the screen redraws */
-  function saveForm() { var k = S.k; if ($('k-seller')) k.seller = $('k-seller').value; if (k.cur && k.others && k.others[k.cur - 1] && $('k-oname')) k.others[k.cur - 1].name = $('k-oname').value.trim(); if ($('k-name')) { k.name = $('k-name').value.trim(); k.phoneRaw = $('k-phone').value.trim(); k.email = $('k-email').value.trim(); k.consent = $('k-consent').checked; } }
+  function saveForm() { var k = S.k; if ($('k-seller')) k.seller = $('k-seller').value; if (k.cur && k.others && k.others[k.cur - 1] && $('k-oname')) k.others[k.cur - 1].name = $('k-oname').value.trim(); if ($('k-name')) { k.name = $('k-name').value.trim(); readWho(k); k.consent = $('k-consent').checked; } }
   function qrSvg(text) {
     try { var q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); } catch (e) { return '<span class="hint">' + esc(text) + '</span>'; }
   }
@@ -2045,7 +2046,7 @@ var C = window.LANA_CONFIG || {}; var APP = { API_URL: C.API_URL || 'MISSING_API
     if (k.useT) Object.assign(req, k.who, { useTicket: true });
     else if (k.memberChoice) Object.assign(req, k.who, { memberChoice: 'buy' });
     else {
-      k.name = $('k-name').value.trim(); k.phoneRaw = $('k-phone').value.trim(); k.email = $('k-email').value.trim(); k.consent = $('k-consent').checked;
+      k.name = $('k-name').value.trim(); readWho(k); k.consent = $('k-consent').checked;
       if (!k.name) { k.err = errT('NEED_NAME'); return render(); }
       if (((k.pack || '1') !== '1' || k.flex) && !k.phoneRaw && !k.email) { k.err = t('ซื้อคอร์สต้องใส่เบอร์หรืออีเมล เพื่อเก็บตั๋วที่เหลือ', 'Courses need a phone or email to keep the remaining sessions'); return render(); }
       Object.assign(req, { name: k.name, phone: k.phoneRaw, email: k.email, consent: k.consent, memberChoice: k.choice || undefined });
@@ -2191,7 +2192,7 @@ var C = window.LANA_CONFIG || {}; var APP = { API_URL: C.API_URL || 'MISSING_API
     if (e.target.id === 'k-pphoto' && e.target.files && e.target.files[0]) { savePt(); var kk = S.k; shrinkPhoto(e.target.files[0], function (u) { kk.photo = u; kk.err = ''; render(); }); return; }
     var el = e.target, k = S.k;
     if (el.dataset.kaddon) { saveForm(); var cpe = curPe(k), cpid = k.cur ? (cpe.prog || k.prog) : k.prog, i = cpe.addons.indexOf(el.dataset.kaddon); if (el.checked && i < 0) cpe.addons.push(el.dataset.kaddon); if (!el.checked && i >= 0) cpe.addons.splice(i, 1); cpe.addons = fixAddons(cpid, cpe.addons, el.checked ? '' : el.dataset.kaddon); render(); }
-    if (el.id === 'k-phone' || el.id === 'k-email') { k.match = null; k.choice = null; }
+    if (el.id === 'k-phone') { k.match = null; k.choice = null; }
     if (el.id === 'k-health') { saveForm(); curPe(k).healthOk = el.checked; return render(); }
   });
   $('tback').onclick = function () { go('home'); };
