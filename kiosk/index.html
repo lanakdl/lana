@@ -134,6 +134,10 @@ h1, h2, h3 { margin: 0; font-weight: 400; text-wrap: balance; }
 .packs div { display: flex; justify-content: space-between; gap: 8px; }
 
 .hair { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.kstyles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.kstyles .opt { min-height: 64px; padding: 12px 10px; justify-items: center; text-align: center; }
+.kstyles .opt .t { font-size: 17px; }
+.kstyles .opt .s { font-size: 15px; }
 .hair .opt .t { font-size: 12px !important; line-height: 1.25; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; font-size: 13px; }
@@ -1667,16 +1671,11 @@ var C = window.LANA_CONFIG || {}; var APP = { API_URL: C.API_URL || 'MISSING_API
     var inBy = function (a) { return S.cfg.addons.filter(function (x) { return x.needs === a.id && pe.addons.indexOf(x.id) >= 0 && needOf(x); })[0] || null; };
     var addonBox = function (a, top) { var nd = needOf(a), by = inBy(a); return '<label class="addon' + (top ? ' top' : '') + '"><input type="checkbox" data-kaddon="' + a.id + '"' + (pe.addons.indexOf(a.id) >= 0 ? ' checked' : '') + (by ? ' disabled' : '') + '><span><span class="t">' + esc(nm(a)) + '</span>' + (top ? ' <span class="badge">' + t('แนะนำ', 'Recommended') + '</span>' : a.rec ? ' <span class="badge">' + t('ลูกค้าส่วนใหญ่เลือก', 'Most popular') + '</span>' : '') + '<br><span class="s">' + esc(S.lang !== 'th' ? zh(a.desc_en) : a.desc_th) + (nd ? ' · ' + t('รวม', 'Includes') + ' ' + esc(nm(nd)) : '') + '</span></span><span class="p">' + (by ? t('รวมในเซ็ตแล้ว', 'Included') : '+' + baht(a.price + (nd ? nd.price : 0))) + '</span></label>'; };
     var isUp = function (a) { return /^UP/.test(a.id); }, forP = S.cfg.addons.filter(function (a) { return a.for.indexOf(p.id) >= 0 && (!a.res || ((branch(S.branch) || {}).res || {})[a.res] > 0); });
-    h += forP.filter(isUp).map(function (a) { return addonBox(a, true); }).join('');
+    h += forP.filter(function (a) { return isUp(a) && p.id !== 'HEAD60'; }).map(function (a) { return addonBox(a, true); }).join('');   /* 499: no +200 upsell at the counter (owner 2 Jan 2027); the 699 card has the options */
     if (p.hair) h += '<span class="hint">' + t('ผมยาวแค่ไหน', 'Hair length') + '</span><div class="hair">' + S.cfg.hair.map(function (x) { return '<button class="opt" data-khair="' + x.id + '" aria-pressed="' + (pe.hair === x.id) + '">' + hairSvg(x.id) + '<span class="t" style="font-size:13px">' + esc(nm(x)) + '</span><span class="s">' + (x.price && !p.hairFree ? '+' + baht(x.price) : t('ไม่เพิ่ม', 'no extra')) + (x.min ? ' · +' + x.min + ' ' + t('นาทีเป่า', 'min blow-dry') : '') + '</span></button>'; }).join('') + '</div>';
     h += forP.filter(function (a) { return !isUp(a); }).map(function (a) { return addonBox(a, false); }).join('');
-    if (p.hair) h += '<span class="hint">' + t('ทรงผมตอนเป่า', 'Blow-dry style') + '</span><div class="chips">' + S.cfg.styles.map(function (x) { return chip('data-kstyle="' + x.id + '"', pe.style === x.id, esc(nm(x)) + ' <small>' + (x.price ? '+' + baht(x.price) : t('รวมแล้ว', 'included')) + '</small>'); }).join('') + '</div>';
-    h += '<div class="prefs"><div class="prow"><span>' + t('น้ำหนักมือ', 'Pressure') + '</span><div class="chips">' + PRESSURE.map(function (x) { return chip('data-kpref="pressure|' + x[0] + '"', pe.pressure === x[0], S.lang !== 'th' ? zh(x[2]) : x[1]); }).join('') + '</div></div>' +
-      (bodyWork(p) ? '<div class="prow"><span>' + t('ใช้ศอกรีด', 'Elbows') + '</span><div class="chips">' + chip('data-kpref="elbow|ok"', pe.elbow === 'ok', t('ใช้ได้', 'OK')) + chip('data-kpref="elbow|no"', pe.elbow === 'no', t('ไม่ใช้ศอก', 'No elbows')) + '</div></div>' : '') +
-    (p.stretch ? '<div class="prow"><span>' + t('ปลุก บิดตัว ดัดตัว', 'Waking &amp; stretching') + '</span><div class="chips">' + chip('data-kpref="stretch|ok"', pe.stretch !== 'no', t('บิด/ดัดตัวได้', 'Yes, stretch me')) + chip('data-kpref="stretch|no"', pe.stretch === 'no', t('ไม่ต้องปลุก ไม่บิด ไม่ดัดตัว (ปล่อยหลับ)', 'Let me sleep, no stretching')) + '</div></div>' : '') +
-      '<div class="prow"><span>' + t('ระหว่างนวด', 'During') + '</span><div class="chips">' + chip('data-kpref="quiet|0"', !pe.quiet, t('คุยได้', 'Happy to chat')) + chip('data-kpref="quiet|1"', !!pe.quiet, t('ขอพักเงียบๆ', 'Quiet, please')) + '</div></div>' +
-      '<div class="prow"><span>' + t('แจ้งหมอนวด (ถ้ามี)', 'Tell your therapist (if any)') + '</span><div class="chips">' + (S.cfg.alerts || []).map(function (x) { return chip('data-kalert="' + x.id + '"', (pe.alerts || []).indexOf(x.id) >= 0, esc(nm(x))); }).join('') + '</div></div>' +
-      ((pe.alerts || []).length ? '<label class="check"><input type="checkbox" id="k-health"' + (pe.healthOk ? ' checked' : '') + '><span>' + t('ยินยอมให้ Lana เก็บข้อมูลนี้ และให้หมอนวดที่ดูแลเห็นเท่านั้น', 'I agree Lana keeps this and only my therapist sees it') + '</span></label>' : '') + '</div>';
+    if (p.hair) h += '<span class="hint">' + t('ทรงผมตอนเป่า', 'Blow-dry style') + '</span><div class="kstyles">' + S.cfg.styles.map(function (x) { return '<button class="opt" data-kstyle="' + x.id + '" aria-pressed="' + (pe.style === x.id) + '"><span class="t">' + esc(nm(x)) + '</span><span class="s">' + (x.price ? '+' + baht(x.price) : t('รวมแล้ว', 'included')) + '</span></button>'; }).join('') + '</div>';
+    /* preferences and health notes removed: staff run the kiosk and never filled them (owner 2 Jan 2027) */
     if (fx) { var fd = fx.deals.filter(function (d) { return d.n === k.flex.n; })[0] || fx.deals[0], sellers = (S.cfg.sellers || []).filter(function (x) { var v = String(x.branch || '').toUpperCase(); return !v || v === 'ALL' || v.split(/[\s,|]+/).indexOf(String(S.branch).toUpperCase()) >= 0; });
       h += '<div class="addon top" style="display:block"><b>' + esc(nm(fx)) + ' · ' + fd.n + t(' ครั้ง ', ' sessions ') + baht(fd.price) + '</b><br><span class="hint">' + t('วันนี้ใช้ 1 ครั้ง (', 'Today uses 1 (') + esc(nm(p0)) + t(') ที่เหลือ ', '), the other ') + (fd.n - 1) + t(' ครั้งเก็บไว้ใน LINE ของร้าน (MY LANA)', ' stay in the shop\'s LINE (MY LANA)') + '</span></div>' +
         (sellers.length ? '<label class="f">' + t('พนักงานที่แนะนำคอร์สนี้', 'Staff who recommended this pack') + '<select id="k-seller"><option value="">' + t('— ไม่มี —', '— Nobody —') + '</option>' + sellers.map(function (x) { return '<option value="' + esc(x.id) + '"' + (k.seller === x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></label>' : '');
@@ -2201,7 +2200,9 @@ var C = window.LANA_CONFIG || {}; var APP = { API_URL: C.API_URL || 'MISSING_API
   document.addEventListener('pointerdown', idle);
 
   /* the menu is kept on the tablet: coming back from another page shows the kiosk at once, the fresh menu loads behind it */
-  function prepCfg(cfg) { (cfg.programs || []).forEach(function (p) { var o = p.brPrice && p.brPrice[S.branch]; if (o) { p.listPrice = p.price; p.price = o.price; p.pair = o.pair; } }); return cfg; }   /* this branch's own prices */
+  var K699 = { SNECK90H: ['นวดคอ บ่า ไหล่ 30 นาที', 'Neck & shoulders 30 min'], SFOOT90H: ['นวดเท้า 30 นาที', 'Foot massage 30 min'], HEAD60E: ['สปาหู', 'Ear spa'], COCO75: ['Coconut 75 นาที', 'Coconut 75 min'] };   /* the kiosk is the staff POS (owner 2 Jan 2027): one "Head Spa 699" card, pick one option */
+  function prepCfg(cfg) { (cfg.programs || []).forEach(function (p) { var o = p.brPrice && p.brPrice[S.branch]; if (o) { p.listPrice = p.price; p.price = o.price; p.pair = o.pair; }
+    var g = K699[p.id]; if (g) { p.group = { th: 'Head Spa 699 · เลือก 1 อย่าง', en: 'Head Spa 699 · pick one' }; p.vlabel = { th: g[0], en: g[1] }; if (p.where === 'line') p.where = ''; } }); return cfg; }   /* this branch's own prices */   /* this branch's own prices */
   function startCfg(cfg) {
     S.cfg = cfg;
     if (!S.key || !branch(S.branch)) return go('setup');
