@@ -1494,11 +1494,11 @@ function stationApi0(req, store, now) {
         var o = od2.filter(function (y) { return y.bookingId === x.id && y.status === 'paid'; });
         return [lnHM(x.people[0].alloc[0].start), x.people[0].name, x.people.map(function (p) { return p.prog + '/' + p.hair + '/' + (p.style || '') + '/' + (p.addons || []).join('+'); }).join(','), x.status, x.staffId || '', o.map(function (y) { return y.amount + ' ' + y.method + ' ' + (y.paidBy || ''); }).join(';'), (x.tix || []).length]; }) };
       [['2027-01-01', '13:10', '13:40', 'S7', 'EXPRESS', 'mid', 'normal', [], 239, 'card', 1], ['2027-01-01', '16:00', '16:40', 'S7', 'EXPRESS', 'waist', 'dcurls', [], 409, 'transfer', 1],
-       ['2027-01-01', '18:30', '20:00', 'S3', 'SNECK90H', 'mid', 'normal', ['KERA'], 889, 'transfer', 1], ['2027-01-01', '18:30', '20:00', 'S7', 'SNECK90H', 'short', 'normal', [], 699, 'transfer', 2]].forEach(function (r, i) {
+       ['2027-01-01', '18:30', '20:00', 'S3', 'SHEAD90H', 'mid', 'normal', ['KERA'], 889, 'transfer', 1, 'Varun Bhardwaj'], ['2027-01-01', '18:30', '20:00', 'S7', 'SHEAD90H', 'short', 'normal', [], 699, 'transfer', 2, 'Varun Bhardwaj (คนที่ 2)']].forEach(function (r, i) {
         var key = '0102-' + i; if (bk2.some(function (x) { return x.backfill === key; })) return;
         var st = lnHMtoMin(r[1]), en = lnHMtoMin(r[2]);
         var nb = { id: lnId(8), code: 'LN' + lnId(5), q: '', branch: 'NIM', date: r[0], status: 'done', staffId: r[3], svcStart: st, finishedAt: en, ext: 0, earlyReq: false, paidDue: true, tip: 0, flagged: false, kiosk: true, backfill: key,
-          people: [{ name: 'ลงย้อนหลังจากสมุด', prog: r[4], hair: r[5], style: r[6], addons: r[7], alloc: [{ branch: 'NIM', date: r[0], res: 'wash', unit: r[10], start: st, end: en }] }], due: [], live: [] };
+          people: [{ name: r[11] || 'ลงย้อนหลังจากสมุด', prog: r[4], hair: r[5], style: r[6], addons: r[7], alloc: [{ branch: 'NIM', date: r[0], res: 'wash', unit: r[10], start: st, end: en }] }], due: [], live: [] };
         store.saveBooking(nb);
         store.saveOrder({ id: 'O' + lnId(9), kind: 'walkin', amount: r[8], bookingId: nb.id, branch: 'NIM', prog: r[4], count: 1, items: [], status: 'paid', createdAt: r[0] + ' ' + r[1], paidAt: r[0] + ' ' + r[2], method: r[9], paidBy: r[3], counter: 'TRUE', beamId: '', beamUrl: '' });
         store.log(r[3], nb.id, 'backfill_visit', r[0] + ' ' + r[1] + ' ' + r[4] + ' ' + r[8]); out2.push(r[1] + ' ' + r[4] + ' ' + r[8] + ' ' + r[3]);
