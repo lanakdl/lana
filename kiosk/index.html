@@ -377,7 +377,7 @@ button.working::after { content: ''; position: absolute; right: 10px; top: 50%; 
 .kseg { display: inline-flex; border: 1px solid var(--line, #d9c9b0); border-radius: 99px; overflow: hidden; margin: 4px 0 10px; }
 .kseg button { border: 0; background: transparent; padding: 10px 20px; font: inherit; font-size: 16px; }
 .kseg button.sel { background: var(--ink, #3b2219); color: var(--paper, #fff); }
-.ksc { max-height: 56vh; overflow: auto; border: 1px solid var(--line, #d9c9b0); border-radius: 14px; margin-bottom: 12px; background: #fffdf8; color: #3c2219; color-scheme: light; }   /* fixed light colors: readable when the tablet is in dark mode */
+.ksc { max-height: 80vh; overflow: auto; border: 1px solid var(--line, #d9c9b0); border-radius: 14px; margin-bottom: 12px; background: #fffdf8; color: #3c2219; color-scheme: light; }   /* fixed light colors: readable when the tablet is in dark mode */
 .kscg { display: grid; position: relative; min-width: max-content; }
 .kscg .kh { position: sticky; top: 0; z-index: 2; background: #f3eadb; color: #3c2219; font-size: 13px; font-weight: 700; padding: 0 4px; line-height: 40px; text-align: center; height: 40px; box-sizing: border-box; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-bottom: 1px solid #e6d8c2; }
 .ktimes { position: relative; border-right: 1px solid #eee3d2; }
@@ -438,7 +438,7 @@ var C = window.LANA_CONFIG || {}; var APP = { API_URL: C.API_URL || 'MISSING_API
     var key = JSON.stringify([action, data]);
     if (INFLIGHT[key]) return INFLIGHT[key];
     var mut = !READ_ACTIONS.test(action), safety = null;
-    if (mut) { netBusy(1); safety = setTimeout(function () { if (safety) { safety = null; netBusy(-1); } }, 25000); }
+    if (mut) { netBusy(1); safety = setTimeout(function () { if (safety) { safety = null; netBusy(-1); } }, 15000); }
     var done = function () { delete INFLIGHT[key]; if (mut && safety) { clearTimeout(safety); safety = null; netBusy(-1); } };
     var p = api0(action, data).then(function (r) { done(); return r; }, function (e) { done(); throw e; });
     INFLIGHT[key] = p; return p;
@@ -447,7 +447,8 @@ var C = window.LANA_CONFIG || {}; var APP = { API_URL: C.API_URL || 'MISSING_API
     var st = /^s[A-Z]/.test(action);   /* staff actions (take the job, card paid) use the same tablet password */
     var req = Object.assign({ app: st ? 'station' : 'cust', action: action, kiosk: S.key, branch: S.branch }, data || {});
     if (demo) return new Promise(function (res, rej) { setTimeout(function () { try { var r = (st ? stationApi : custApi)(JSON.parse(JSON.stringify(req)), DS, DNOW); if (window.__demoAfter) window.__demoAfter(); res(r); } catch (e) { rej(e); } }, 150); });
-    return fetch(APP.API_URL, { method: 'POST', body: JSON.stringify(req) }).then(function (r) { return r.json(); }, function () { throw new Error('NET'); })
+    var ac = window.AbortController ? new AbortController() : null, tmo = ac ? setTimeout(function () { ac.abort(); }, 15000) : null;   /* a stuck request gives up after 15 s so the buttons come back */
+    return fetch(APP.API_URL, { method: 'POST', body: JSON.stringify(req), signal: ac ? ac.signal : undefined }).then(function (r) { clearTimeout(tmo); return r.json(); }, function () { clearTimeout(tmo); throw new Error('NET'); })
       .then(function (j) { if (!j.ok) throw new Error(j.error); return j.data; });
   }
   var ERR = { NOT_NOW: ['สถานะงานเปลี่ยนไปแล้ว · กลับหน้าแรกแล้วลองใหม่', 'This job has changed · go back and try again'], GIFT_USED: ['โค้ดนี้ใช้ไปแล้ว', 'This gift code has already been used'], BAD_CODE: ['ไม่พบโค้ดนี้ เช็กตัวอักษรอีกครั้ง', 'Code not found, please check it'], NEED_NAME: ['ใส่ชื่อก่อน', 'Enter a name'], BAD_PHONE: ['เบอร์โทรไม่ถูกต้อง', 'Check the phone number'], CLAIMED: ['เบอร์นี้ใช้สิทธิ์คลินิกนี้ไปแล้ว', 'This phone already used this clinic\'s free visit'], NEED_PHOTO: ['ถ่ายรูปหลักฐานก่อน', 'Take the photo first'], PARTNER_TIME: ['สิทธิ์พาร์ทเนอร์ใช้ได้ จันทร์–พฤหัส ก่อน 16:00', 'Partner tickets work Mon–Thu before 16:00'], BAD_STAFF: ['เลือกชื่อพนักงาน', 'Choose a staff name'], BAD_PIN: ['PIN ไม่ถูกต้อง', 'Wrong PIN'], CLOCK_IN_FIRST: ['ต้องเข้างานก่อน (หน้ารับงาน › เข้า/ออกงาน)', 'Clock in first'], SEAT_BUSY: ['เตียงที่ต้องใช้ยังไม่ว่าง ลองใหม่อีกสักครู่', 'The seat is not free yet, try again shortly'], TAKEN: ['คิวนี้มีคนรับไปแล้ว', 'Already taken'], ALREADY_PAID: ['จ่ายแล้ว', 'Already paid'], NET: ['เชื่อมต่อไม่ได้ ลองใหม่', 'Connection problem, try again'], KIOSK_KEY: ['รหัสแท็บเล็ตไม่ถูกต้อง', 'Wrong tablet password'], FULL: ['วันนี้เต็มแล้ว', 'Fully booked today'], TOO_LATE: ['โปรแกรมนี้ไม่ทันก่อนร้านปิด เลือกโปรแกรมที่สั้นกว่า', 'Not enough time before we close. Try a shorter treatment.'],
@@ -1406,7 +1407,7 @@ var C = window.LANA_CONFIG || {}; var APP = { API_URL: C.API_URL || 'MISSING_API
   var PRESSURE = [['light', 'เบา', 'Light'], ['medium', 'กลาง', 'Medium'], ['firm', 'หนัก', 'Firm']];
   function bodyWork(p) { return p.segs.some(function (s) { return /thai|chair|oil/.test(s.res); }); }
   function curPe(k) { return k.cur && k.others && k.others[k.cur - 1] ? k.others[k.cur - 1] : k.person; }
-  function newPerson() { return { hair: null, addons: [], style: 'normal', pressure: 'medium', elbow: 'ok', stretch: 'ok', focus: [], quiet: false, alerts: [], healthOk: false }; }
+  function newPerson() { return { hair: 'short', addons: [], style: 'normal', pressure: 'medium', elbow: 'ok', stretch: 'ok', focus: [], quiet: false, alerts: [], healthOk: false }; }
   function lines(p, pe, useT, tf, tn, pack) {
     var out = [], h = hairT(pe.hair), st = styleT(pe.style), n = { '3': 3, '5': 5, '11': 11 }[pack] || 1;
     var fk = !useT && S.k && S.k.flex ? prog(S.k.flex.id) : null, fdl = fk ? (fk.deals || []).filter(function (d) { return d.n === S.k.flex.n; })[0] : null;
@@ -1628,7 +1629,8 @@ var C = window.LANA_CONFIG || {}; var APP = { API_URL: C.API_URL || 'MISSING_API
   }
   function menu(list, useT, owned) {
     var cat = function (p) { return p.cat || (p.hair ? 'hair' : 'massage'); };
-    var groups = [[t('สปาผม', 'Hair'), t('นวดศีรษะ สระ และไดร์ผม จบในที่เดียว', 'Head massage, wash and blow-dry'), list.filter(function (p) { return cat(p) === 'hair'; })],
+    var top = list.filter(function (p) { return p.top; }).sort(function (p, q) { return p.top - q.top; }); list = list.filter(function (p) { return !p.top; });
+    var groups = [[t('ใช้บ่อย', 'Most used'), t('กดเร็ว', 'Quick picks'), top], [t('สปาผม', 'Hair'), t('นวดศีรษะ สระ และไดร์ผม จบในที่เดียว', 'Head massage, wash and blow-dry'), list.filter(function (p) { return cat(p) === 'hair'; })],
       [t('คอมโบ', 'Combo'), t('นวด + สปาผม ในรอบเดียว', 'Massage + head spa in one visit'), list.filter(function (p) { return cat(p) === 'set'; })],
       [t('นวด', 'Massage'), t('ผ่อนคลายร่างกาย ไม่ต้องสระผม เลือกเวลาได้', 'For the body, no hair wash, choose your time'), list.filter(function (p) { return cat(p) === 'massage'; })]].filter(function (g) { return g[2].length; });
     return '<div class="kmenu"><div class="mtitle"><h2>' + (useT ? t('เลือกโปรแกรมที่จะใช้ตั๋ว', 'Choose a treatment for your ticket') : t('เมนูวันนี้', 'Today\'s menu')) + '</h2><span class="hint">' + t('แตะโปรแกรมที่สนใจ แล้วเลือกรายละเอียดต่อได้', 'Tap a treatment to choose the details') + '</span></div>' +
@@ -2191,7 +2193,7 @@ var C = window.LANA_CONFIG || {}; var APP = { API_URL: C.API_URL || 'MISSING_API
   document.addEventListener('change', function (e) {
     if (e.target.id === 'k-pphoto' && e.target.files && e.target.files[0]) { savePt(); var kk = S.k; shrinkPhoto(e.target.files[0], function (u) { kk.photo = u; kk.err = ''; render(); }); return; }
     var el = e.target, k = S.k;
-    if (el.dataset.kaddon) { saveForm(); var cpe = curPe(k), cpid = k.cur ? (cpe.prog || k.prog) : k.prog, i = cpe.addons.indexOf(el.dataset.kaddon); if (el.checked && i < 0) cpe.addons.push(el.dataset.kaddon); if (!el.checked && i >= 0) cpe.addons.splice(i, 1); cpe.addons = fixAddons(cpid, cpe.addons, el.checked ? '' : el.dataset.kaddon); render(); }
+    if (el.dataset.kaddon) { saveForm(); var cpe = curPe(k), cpid = k.cur ? (cpe.prog || k.prog) : k.prog, i = cpe.addons.indexOf(el.dataset.kaddon); if (el.checked && i < 0) cpe.addons.push(el.dataset.kaddon); var kx = { KERA: 'KERANANO', KERANANO: 'KERA' }[el.dataset.kaddon]; if (el.checked && kx && cpe.addons.indexOf(kx) >= 0) cpe.addons.splice(cpe.addons.indexOf(kx), 1);   /* keratin alone or keratin + nano, not both */ if (!el.checked && i >= 0) cpe.addons.splice(i, 1); cpe.addons = fixAddons(cpid, cpe.addons, el.checked ? '' : el.dataset.kaddon); render(); }
     if (el.id === 'k-phone') { k.match = null; k.choice = null; }
     if (el.id === 'k-health') { saveForm(); curPe(k).healthOk = el.checked; return render(); }
   });
@@ -2201,9 +2203,16 @@ var C = window.LANA_CONFIG || {}; var APP = { API_URL: C.API_URL || 'MISSING_API
   document.addEventListener('pointerdown', idle);
 
   /* the menu is kept on the tablet: coming back from another page shows the kiosk at once, the fresh menu loads behind it */
-  var K699 = { SNECK90H: ['นวดคอ บ่า ไหล่ 30 นาที', 'Neck & shoulders 30 min'], SFOOT90H: ['นวดเท้า 30 นาที', 'Foot massage 30 min'], HEAD60E: ['สปาหู', 'Ear spa'], COCO75: ['Coconut 75 นาที', 'Coconut 75 min'] };   /* the kiosk is the staff POS (owner 2 Jan 2027): one "Head Spa 699" card, pick one option */
+  var KTOP = { HEAD60: 1, EXPRESS: 2, SNECK90H: 3, SHEAD90H: 4, HEAD60E: 4, COCO75: 4, DRYSTR: 5, DRYVOL: 5, DRYCURS: 5 };   /* most used at the shop, shown first (owner 2 Jan 2027) */
+  var KSTYLE = { DRYSTR: ['หนีบตรง', 'Straight'], DRYVOL: ['ไดร์วอลลุ่ม', 'Volume'], DRYCURS: ['ม้วนลอน', 'Curls'] };
+  var K699 = { SHEAD90H: ['กัวซาศีรษะ 30 นาที', 'Scalp gua sha 30 min'], HEAD60E: ['สปาหู', 'Ear spa'], COCO75: ['Coconut 75 นาที', 'Coconut 75 min'] };   /* the kiosk is the staff POS (owner 2 Jan 2027): one "Head Spa 699" card, pick one option */
   function prepCfg(cfg) { (cfg.programs || []).forEach(function (p) { var o = p.brPrice && p.brPrice[S.branch]; if (o) { p.listPrice = p.price; p.price = o.price; p.pair = o.pair; }
-    var g = K699[p.id]; if (g) { p.group = { th: 'Head Spa 699 · เลือก 1 อย่าง', en: 'Head Spa 699 · pick one' }; p.vlabel = { th: g[0], en: g[1] }; if (p.where === 'line') p.where = ''; } }); return cfg; }   /* this branch's own prices */   /* this branch's own prices */
+    if (KTOP[p.id]) p.top = KTOP[p.id]; var sg = KSTYLE[p.id]; if (sg) { p.group = { th: 'จัดทรง (ไม่สระ)', en: 'Styling (no wash)' }; p.vlabel = { th: sg[0], en: sg[1] }; }
+    if (p.id === 'SNECK90H') p.group = null;
+    var g = K699[p.id]; if (g) { p.group = { th: 'Head Spa 699 · เลือก 1 อย่าง', en: 'Head Spa 699 · pick one' }; p.vlabel = { th: g[0], en: g[1] }; p.cat = 'hair'; if (p.where === 'line') p.where = ''; }
+    if (S.branch === 'NIM' && /FOOT/.test(p.id)) p.hidden = true; });   /* Nimman: no room for foot massage (owner 2 Jan 2027) */
+    if (S.branch === 'NIM') cfg.addons = (cfg.addons || []).filter(function (a) { return !/FOOT/.test(a.id); });
+    return cfg; }   /* this branch's own prices */   /* this branch's own prices */
   function startCfg(cfg) {
     S.cfg = cfg;
     if (!S.key || !branch(S.branch)) return go('setup');
