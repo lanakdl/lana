@@ -1633,8 +1633,8 @@ var C = window.LANA_CONFIG || {}; var APP = { API_URL: C.API_URL || 'MISSING_API
     var top = list.filter(function (p) { return p.top; }).sort(function (p, q) { return p.top - q.top; }); list = list.filter(function (p) { return !p.top; });
     var other; var kc = function (p) { return p.kcat || (p.cat === 'massage' || (!p.cat && !p.hair) ? 'massage' : 'other'); };
     var groups = [[t('ใช้บ่อย', 'Most used'), t('กดเร็ว', 'Quick picks'), top],
-      ['Combo 90', t('สปาศีรษะ + 200 เพิ่ม 30 นาที เลือก 1 อย่าง', 'Head spa + 200 for 30 more min, pick one'), list.filter(function (p) { return kc(p) === 'c90'; })],
-      ['Combo 120', t('นวด 60 นาที + สปาศีรษะ 60 นาที', 'Massage 60 min + head spa 60 min'), list.filter(function (p) { return kc(p) === 'c120'; })],
+      ['LANA Sleep Retreat', t('90 นาที · สปาศีรษะ + 200 เลือก 1 อย่าง', '90 min · head spa + 200, pick one'), list.filter(function (p) { return kc(p) === 'c90'; })],
+      ['LANA Royal Sleep Retreat', t('120 นาที · นวด 60 นาที + สปาศีรษะ 60 นาที', '120 min · massage 60 min + head spa 60 min'), list.filter(function (p) { return kc(p) === 'c120'; })],
       [t('นวด', 'Massage'), t('ไม่สระผม เลือกเวลาได้', 'No hair wash, choose your time'), list.filter(function (p) { return kc(p) === 'massage'; })]].filter(function (g) { return g[2].length; });
     other = list.filter(function (p) { return kc(p) === 'other'; });
     return '<div class="kmenu"><div class="mtitle"><h2>' + (useT ? t('เลือกโปรแกรมที่จะใช้ตั๋ว', 'Choose a treatment for your ticket') : t('เมนูวันนี้', 'Today\'s menu')) + '</h2><span class="hint">' + t('แตะโปรแกรมที่สนใจ แล้วเลือกรายละเอียดต่อได้', 'Tap a treatment to choose the details') + '</span></div>' +
@@ -2216,10 +2216,10 @@ var C = window.LANA_CONFIG || {}; var APP = { API_URL: C.API_URL || 'MISSING_API
   function prepCfg(cfg) { (cfg.programs || []).forEach(function (p) { var o = p.brPrice && p.brPrice[S.branch]; if (o) { p.listPrice = p.price; p.price = o.price; p.pair = o.pair; }
     if (KTOP[p.id]) p.top = KTOP[p.id]; var sg = KSTYLE[p.id]; if (sg) { p.group = { th: 'จัดทรง (ไม่สระ)', en: 'Styling (no wash)' }; p.vlabel = { th: sg[0], en: sg[1] }; }
     if (p.id === 'SNECK90H') p.group = null;
-    var g = K699[p.id]; if (g) { p.group = { th: 'Head Spa 699 · เลือก 1 อย่าง', en: 'Head Spa 699 · pick one' }; p.vlabel = { th: g[0], en: g[1] }; p.cat = 'hair'; if (p.where === 'line') p.where = ''; }
-    var c9 = KC90[p.id]; if (c9) { p.group = { th: 'Coconut + 200 · เลือก 1 อย่าง', en: 'Coconut + 200 · pick one' }; p.vlabel = { th: c9[0], en: c9[1] }; p.kcat = 'c90'; if (p.where === 'line') p.where = ''; }
-    var c12 = KC120[p.id]; if (c12) { p.group = { th: 'Combo Long 120 · เลือก 1 อย่าง', en: 'Combo Long 120 · pick one' }; p.vlabel = { th: c12[0], en: c12[1] }; p.kcat = 'c120'; }
-    if (p.id === 'SFOOT90H') { p.group = { th: 'Head Spa 699 · เลือก 1 อย่าง', en: 'Head Spa 699 · pick one' }; p.vlabel = { th: 'นวดเท้า 30 นาที', en: 'Foot massage 30 min' }; p.cat = 'hair'; p.top = 4; }
+    var g = K699[p.id]; if (g) { p.group = { th: 'Sleep Retreat 699 · เลือก 1 อย่าง', en: 'Sleep Retreat 699 · pick one' }; p.vlabel = { th: g[0], en: g[1] }; p.cat = 'hair'; if (p.where === 'line') p.where = ''; }
+    var c9 = KC90[p.id]; if (c9) { p.group = { th: 'Coconut Sleep Retreat 899 · เลือก 1 อย่าง', en: 'Coconut Sleep Retreat 899 · pick one' }; p.vlabel = { th: c9[0], en: c9[1] }; p.kcat = 'c90'; if (p.where === 'line') p.where = ''; }
+    var c12 = KC120[p.id]; if (c12) { p.group = { th: 'Royal Sleep Retreat 120 · เลือก 1 อย่าง', en: 'Royal Sleep Retreat 120 · pick one' }; p.vlabel = { th: c12[0], en: c12[1] }; p.kcat = 'c120'; }
+    if (p.id === 'SFOOT90H') { p.group = { th: 'Sleep Retreat 699 · เลือก 1 อย่าง', en: 'Sleep Retreat 699 · pick one' }; p.vlabel = { th: 'นวดเท้า 30 นาที', en: 'Foot massage 30 min' }; p.cat = 'hair'; p.top = 4; }
     var isMassage = p.cat === 'massage' || (!p.cat && !p.hair);
     if (S.branch === 'NIM' && (/FOOT/.test(p.id) || isMassage || c12)) p.hidden = true; });   /* Nimman: head spa only; massage, foot and Combo 120 are at CBP (owner 3 Jan 2027) */   /* Nimman: no room for foot massage (owner 2 Jan 2027) */
     if (S.branch === 'NIM') cfg.addons = (cfg.addons || []).filter(function (a) { return !/FOOT/.test(a.id); });
