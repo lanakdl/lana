@@ -3142,7 +3142,7 @@ function cKiosk(a, req, store, now) {
 }
 /* walk-in: pay now (or use a member ticket) and get a queue number, starting at the next free seat */
 function cKioskStart(req, store, now, br, preset) {   /* preset: a ticket made here (partner clinic guest checked by staff) */
-  if (now.min < LANA.OPEN || now.min >= LANA.CLOSE) throw new Error('CLOSED');
+  if (now.min < LANA.OPEN || now.min >= LANA.CLOSE) req.force = true;   /* outside opening hours: staff entering a late or early job, start now on a free seat (owner 2 Jan 2027: do not lock by the clock) */
   var prog = lnFind(LANA.PROGRAMS, req.prog); if (!prog || !lnProgAt(prog, br)) throw new Error('NOT_HERE');
   var pe = cCleanPerson(prog, req.person, 0, null);
   if (lnTrue(prog.hair) && !pe.hair) throw new Error('NEED_HAIR');
