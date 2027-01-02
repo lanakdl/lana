@@ -1488,6 +1488,41 @@ function stationApi0(req, store, now) {
       store.saveOrder({ id: 'O' + lnId(9), kind: 'walkin', amount: 189, bookingId: nb2.id, branch: 'NIM', prog: 'DRYCURL', count: 1, items: [], status: 'paid', createdAt: '2026-12-22 13:40', paidAt: '2026-12-22 14:10', method: 'card', paidBy: 'S1', counter: 'TRUE', beamId: '', beamUrl: '' });
       store.log('S1', nb2.id, 'backfill_visit', '2026-12-22 DRYCURL 189'); return { ok: true, done: ['2026-12-22 DRYCURL 189'] };
     }
+    if (a === 'sFix0101b') {   /* one-off (owner asked 1 Jan): CBP 28 Dec K.Fin paid 1,139 for neck + head spa 2 h + scrub + long hair, then bought the 10-visit pick course 3,999 (seller Imm); CBP 26 Dec K.Khanom hair extension +100; Nimman 26 Dec three of Paeng's visits from the paper log */
+      var fx = [], dry = !!req.dry, bks0 = store.bookings(), ords0 = store.orders();
+      var fin = lnFind(bks0, 'PEGHFJ4N'), finO = fin ? ords0.filter(function (o) { return o.bookingId === fin.id && o.status === 'paid'; }) : [];
+      var kh = bks0.filter(function (x) { return x.branch === 'CBP' && x.date === '2026-12-26' && x.people && /ขนม/.test(x.people[0].name || ''); })[0];
+      var khO = kh ? ords0.filter(function (o) { return o.bookingId === kh.id && o.status === 'paid'; }) : [];
+      var finM = fin && fin.memberId ? fin.memberId : ((cMemberBy(store, 'phone', lnNormPhone('0934085777')) || {}).id || '');
+      if (dry) return { fin: fin ? { prog: fin.people[0].prog, hair: fin.people[0].hair, addons: fin.people[0].addons, tix: fin.tix, member: fin.memberId, staff: fin.staffId } : null, finO: finO.map(function (o) { return [o.id, o.kind, o.amount, o.method, o.prog, o.count, o.paidAt]; }), finM: finM,
+        kh: kh ? { id: kh.id, prog: kh.people[0].prog, hair: kh.people[0].hair, staff: kh.staffId } : null, khO: khO.map(function (o) { return [o.id, o.kind, o.amount, o.method, o.paidAt]; }),
+        course: ords0.filter(function (o) { return o.backfill === '0101b-course'; }).length };
+      if (fin && !fin.fix0101b) {
+        var fp = fin.people[0]; fp.prog = 'SNECK120'; fp.hair = 'mid'; fp.addons = ['SCRUB']; fin.fix0101b = true; store.saveBooking(fin);
+        (fin.tix || []).forEach(function (id) { var k = lnFind(store.tickets(), id); if (k) { k.prog = 'SNECK120'; store.saveTicket(k); } });
+        if (finO[0]) { finO[0].amount = 1139; finO[0].method = 'transfer'; finO[0].prog = 'SNECK120'; store.saveOrder(finO[0]); }
+        store.log('S4', fin.id, 'backfill_fix', 'CBP 28/12 K.ฝิ่น -> SNECK120 mid +SCRUB 1139 โอน'); fx.push('ฝิ่น 1139');
+      }
+      if (finM && !ords0.some(function (o) { return o.backfill === '0101b-course'; })) {
+        var co = { id: 'O' + lnId(9), memberId: finM, kind: 'buy', amount: 3999, listAmount: 3999, seller: 'S4', prog: 'PROMO60', count: 10, items: [{ th: 'คอร์สเลือกได้ 10 ครั้ง', en: 'Pick-any course x10', amount: 3999 }], status: 'paid', createdAt: '2026-12-28 20:39', paidAt: '2026-12-28 20:39', method: 'transfer', paidBy: 'S4', branch: 'CBP', counter: 'TRUE', beamId: '', beamUrl: '', backfill: '0101b-course' };
+        store.saveOrder(co);
+        var cx0 = lnCourseTix(co, now);
+        for (var ci = 0; ci < 10; ci++) store.saveTicket(Object.assign({ id: 'T' + lnId(8), memberId: finM, prog: 'PROMO60', status: 'active', src: 'course', rule: '', expires: '', orderId: co.id, bookingId: '', createdAt: '2026-12-28 20:39', usedAt: '' }, cx0));
+        store.log('S4', '', 'backfill_course', 'CBP 28/12 PROMO60 x10 3999 โอน seller S4'); fx.push('course 3999');
+      }
+      if (kh && !kh.fix0101b && khO[0]) { khO[0].amount = +khO[0].amount + 100; store.saveOrder(khO[0]); kh.fix0101b = true; store.saveBooking(kh); store.log('S4', kh.id, 'backfill_fix', 'CBP 26/12 ต่อผม +100'); fx.push('ขนม +100'); }
+      var BF2 = [['2026-12-26', '11:30', '12:00', 'S3', 'EXPRESS', 'blade', 288, 'card'], ['2026-12-26', '12:30', '13:30', 'S3', 'HEAD60', 'mid', 539, 'transfer'], ['2026-12-26', '13:45', '14:15', 'S3', 'EXPRESS', 'short', 199, 'transfer']];
+      BF2.forEach(function (r, i) {
+        var key = '0101b-' + i; if (bks0.some(function (x) { return x.backfill === key; })) return;
+        var st = lnHMtoMin(r[1]), en = lnHMtoMin(r[2]);
+        var nb = { id: lnId(8), code: 'LN' + lnId(5), q: '', branch: 'NIM', date: r[0], status: 'done', staffId: r[3], svcStart: st, finishedAt: en, ext: 0, earlyReq: false, paidDue: true, tip: 0, flagged: false, kiosk: true, backfill: key,
+          people: [{ name: 'ลงย้อนหลังจากสมุด', prog: r[4], hair: r[5], style: 'normal', addons: [], alloc: [{ branch: 'NIM', date: r[0], res: 'wash', unit: 0, start: st, end: en }] }], due: [], live: [] };
+        store.saveBooking(nb);
+        store.saveOrder({ id: 'O' + lnId(9), kind: 'walkin', amount: r[6], bookingId: nb.id, branch: 'NIM', prog: r[4], count: 1, items: [], status: 'paid', createdAt: r[0] + ' ' + r[1], paidAt: r[0] + ' ' + r[2], method: r[7], paidBy: r[3], counter: 'TRUE', beamId: '', beamUrl: '' });
+        store.log(r[3], nb.id, 'backfill_visit', r[0] + ' ' + r[1] + ' ' + r[4] + ' ' + r[6]); fx.push(r[1] + ' ' + r[4] + ' ' + r[6]);
+      });
+      return { ok: true, done: fx };
+    }
     if (a === 'sFix0101') {   /* one-off: paper-log visits at Nimman 28-31 Dec that staff forgot to key in (compared with the system, only the missing ones) */
       var BF1 = [
         ['2026-12-28', '13:45', '14:25', 'S4', 'PART45', 'blade', 20, 1, 'card'],
