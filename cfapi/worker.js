@@ -1437,7 +1437,7 @@ function stSched(br, store, now, date) {
   return { date: date, today: now.date, now: now.min, open: LANA.OPEN, close: LANA.CLOSE, step: LN_C.STEP, noShow: LANA.NOSHOW_MIN, days: stDays(now), cols: cols, blocks: blocks };
 }
 function stationApi(req, store, now) {
-  LN_NOCREW = req.action === 'sBookInfo' || req.action === 'sBook' || req.action === 'sBookAdd';
+  LN_NOCREW = ['sBookInfo', 'sBook', 'sBookAdd', 'sMoveSlots', 'sMoveBk', 'sChangeBk'].indexOf(req.action) >= 0;   /* staff moving a booking: seats only, like booking (2 Jan: a couple could not move to 16:00 with one staff clocked in) */
   try { return stationApi0(req, store, now); } finally { LN_NOCREW = false; }
 }
 function stationApi0(req, store, now) {
