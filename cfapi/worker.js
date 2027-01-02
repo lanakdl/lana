@@ -1488,6 +1488,23 @@ function stationApi0(req, store, now) {
       store.saveOrder({ id: 'O' + lnId(9), kind: 'walkin', amount: 189, bookingId: nb2.id, branch: 'NIM', prog: 'DRYCURL', count: 1, items: [], status: 'paid', createdAt: '2026-12-22 13:40', paidAt: '2026-12-22 14:10', method: 'card', paidBy: 'S1', counter: 'TRUE', beamId: '', beamUrl: '' });
       store.log('S1', nb2.id, 'backfill_visit', '2026-12-22 DRYCURL 189'); return { ok: true, done: ['2026-12-22 DRYCURL 189'] };
     }
+    if (a === 'sFix0102') {   /* one-off (owner asked 2 Jan): Nimman 1 Jan visits from the paper log that are not in the system */
+      var bk2 = store.bookings(), od2 = store.orders(), out2 = [];
+      if (req.dry) return { have: bk2.filter(function (x) { return x.branch === 'NIM' && x.date === '2027-01-01'; }).map(function (x) {
+        var o = od2.filter(function (y) { return y.bookingId === x.id && y.status === 'paid'; });
+        return [lnHM(x.people[0].alloc[0].start), x.people[0].name, x.people.map(function (p) { return p.prog + '/' + p.hair + '/' + (p.style || '') + '/' + (p.addons || []).join('+'); }).join(','), x.status, x.staffId || '', o.map(function (y) { return y.amount + ' ' + y.method + ' ' + (y.paidBy || ''); }).join(';'), (x.tix || []).length]; }) };
+      [['2027-01-01', '13:10', '13:40', 'S7', 'EXPRESS', 'mid', 'normal', [], 239, 'card', 1], ['2027-01-01', '16:00', '16:40', 'S7', 'EXPRESS', 'waist', 'dcurls', [], 409, 'transfer', 1],
+       ['2027-01-01', '18:30', '20:00', 'S3', 'SNECK90H', 'mid', 'normal', ['KERA'], 889, 'transfer', 1], ['2027-01-01', '18:30', '20:00', 'S7', 'SNECK90H', 'short', 'normal', [], 699, 'transfer', 2]].forEach(function (r, i) {
+        var key = '0102-' + i; if (bk2.some(function (x) { return x.backfill === key; })) return;
+        var st = lnHMtoMin(r[1]), en = lnHMtoMin(r[2]);
+        var nb = { id: lnId(8), code: 'LN' + lnId(5), q: '', branch: 'NIM', date: r[0], status: 'done', staffId: r[3], svcStart: st, finishedAt: en, ext: 0, earlyReq: false, paidDue: true, tip: 0, flagged: false, kiosk: true, backfill: key,
+          people: [{ name: 'ลงย้อนหลังจากสมุด', prog: r[4], hair: r[5], style: r[6], addons: r[7], alloc: [{ branch: 'NIM', date: r[0], res: 'wash', unit: r[10], start: st, end: en }] }], due: [], live: [] };
+        store.saveBooking(nb);
+        store.saveOrder({ id: 'O' + lnId(9), kind: 'walkin', amount: r[8], bookingId: nb.id, branch: 'NIM', prog: r[4], count: 1, items: [], status: 'paid', createdAt: r[0] + ' ' + r[1], paidAt: r[0] + ' ' + r[2], method: r[9], paidBy: r[3], counter: 'TRUE', beamId: '', beamUrl: '' });
+        store.log(r[3], nb.id, 'backfill_visit', r[0] + ' ' + r[1] + ' ' + r[4] + ' ' + r[8]); out2.push(r[1] + ' ' + r[4] + ' ' + r[8] + ' ' + r[3]);
+      });
+      return { ok: true, done: out2 };
+    }
     if (a === 'sFix0101b') {   /* one-off (owner asked 1 Jan): CBP 28 Dec K.Fin paid 1,139 for neck + head spa 2 h + scrub + long hair, then bought the 10-visit pick course 3,999 (seller Imm); CBP 26 Dec K.Khanom hair extension +100; Nimman 26 Dec three of Paeng's visits from the paper log */
       var fx = [], dry = !!req.dry, bks0 = store.bookings(), ords0 = store.orders();
       var fin = lnFind(bks0, 'PEGHFJ4N'), finO = fin ? ords0.filter(function (o) { return o.bookingId === fin.id && o.status === 'paid'; }) : [];
