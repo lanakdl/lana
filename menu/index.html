@@ -994,7 +994,7 @@ html { scroll-behavior: smooth; scroll-padding-top: 70px; }
   function tl(th, en, zz) { return S.lang === 'th' ? th : S.lang === 'zh' ? zz : en; }
   function simple() {
     var h = '', c = S.cfg;
-    h += '<nav class="catnav"><a href="#headspa">Hair</a><a href="#sig">Combo 90</a><a href="#combo120">Combo 120</a><a href="#massage">Massage</a><a href="#addon">Add-on</a><a href="#hair">' + t('ผมยาว · ทรงผม', 'Hair & styling', '长发 · 造型') + '</a><a href="#allmenu">' + t('คอร์ส 3,999', 'Course 3,999', '疗程 3,999') + '</a><a href="#branches">' + t('สาขา', 'Branches', '分店') + '</a></nav>';
+    h += '<nav class="catnav"><a href="#headspa">Hair</a><a href="#sig">Sleep Retreat</a><a href="#combo120">Royal Retreat</a><a href="#massage">Massage</a><a href="#addon">Add-on</a><a href="#hair">' + t('ผมยาว · ทรงผม', 'Hair & styling', '长发 · 造型') + '</a><a href="#allmenu">' + t('คอร์ส 3,999', 'Course 3,999', '疗程 3,999') + '</a><a href="#branches">' + t('สาขา', 'Branches', '分店') + '</a></nav>';
     var MIN = t('นาที', 'min', '分钟'), CBPONLY = ' <small class="cbp">' + t('เฉพาะ CBP', 'CBP only', '仅CBP店') + '</small>';
     function hcard(img, tag, name, sub, desc, mins, price, opts) { return '<div class="hsc' + (img ? '' : ' noimg') + '">' + (img ? '<img src="' + img + '" alt="" loading="lazy" onerror="this.remove()">' : '') + '<div>' + (tag ? '<span class="tag">' + tag + '</span>' : '') + '<h3>' + name + '</h3><span class="sub">' + sub + '</span>' + (desc ? '<p>' + desc + '</p>' : '') + (opts || '') + '<div class="ft"><span>' + mins + '</span><span class="price">' + price + '</span></div></div></div>'; }
     function optl(list) { return '<div class="opts">' + list.map(function (o) { return '<div><span>' + o[0] + '</span>' + (o[1] ? '<b>' + o[1] + '</b>' : '') + '</div>'; }).join('') + '</div>'; }
@@ -1009,9 +1009,9 @@ html { scroll-behavior: smooth; scroll-padding-top: 70px; }
     /* 2. combo 90: head spa + 200, choose one */
     var c1 = (pr('HEAD60') || 499) + 200, c2 = (pr('COCO75') || 699) + 200;
     var CH = [[t('นวดคอ บ่า ไหล่ 30 นาที', 'Neck & shoulder massage 30 min', '肩颈按摩30分钟')], [t('สปาหู', 'Ear spa', '耳部护理')], [t('กัวซาศีรษะ', 'Scalp gua sha', '头皮刮痧')], [t('นวดเท้า 30 นาที', 'Foot massage 30 min', '足部按摩30分钟') + CBPONLY]];
-    h += '<div class="sec" id="sig"><b>Combo 90</b><span>' + t('สปาศีรษะ + 200 บาท เพิ่มอีก 30 นาที เลือกได้ 1 อย่าง', 'Head spa + ฿200 for 30 more minutes, choose one', '头疗加 ฿200 延长30分钟，任选一项') + '</span></div><div class="hs">' +
-      hcard('', 'SIGNATURE', 'Head Spa 499 + 200', t('สปาศีรษะ + เลือก 1 อย่าง', 'Head spa + choose 1', '头疗 + 任选一项'), '', '90 ' + MIN, baht(c1), optl(CH)) +
-      hcard('', '', 'Coconut 699 + 200', t('สปามะพร้าว + เลือก 1 อย่าง', 'Coconut head spa + choose 1', '椰子油头疗 + 任选一项'), '', '105 ' + MIN, baht(c2), optl(CH)) + '</div>';
+    h += '<div class="sec" id="sig"><b>LANA Sleep Retreat</b><span>' + t('90 นาที · สปาศีรษะ + 200 บาท เพิ่มอีก 30 นาที เลือกได้ 1 อย่าง', '90 min · head spa + ฿200 for 30 more minutes, choose one', 'LANA 睡眠静修 · 90分钟 · 头疗加 ฿200 延长30分钟，任选一项') + '</span></div><div class="hs">' +
+      hcard('', 'SIGNATURE', 'Sleep Retreat · 499 + 200', t('สปาศีรษะ + เลือก 1 อย่าง', 'Head spa + choose 1', '头疗 + 任选一项'), '', '90 ' + MIN, baht(c1), optl(CH)) +
+      hcard('', '', 'Coconut Sleep Retreat · 699 + 200', t('สปามะพร้าว + เลือก 1 อย่าง', 'Coconut head spa + choose 1', '椰子油头疗 + 任选一项'), '', '105 ' + MIN, baht(c2), optl(CH)) + '</div>';
     h += '<div class="rit">THE RITUAL EXPERIENCE</div>';
     h += '<div class="stp"><i>STEP 1</i><b>' + t('เลือก 1 อย่าง', 'Choose 1', '三选一') + '</b></div><div class="g3">' +
       [['r-s1neck2', 'นวดคอ บ่า ไหล่', 'Neck & Shoulder', '肩颈按摩'], ['r-s1ear', 'สปาหู', 'Ear Spa', '耳部护理'], ['r-s1gua', 'กัวซาศีรษะ', 'Scalp Gua Sha', '头皮刮痧']]
@@ -1024,8 +1024,8 @@ html { scroll-behavior: smooth; scroll-padding-top: 70px; }
        ['BALM', 'Authentic Chiang Mai Balm', 'ยาหม่องเชียงใหม่แท้', 'นวดด้วยยาหม่องสูตรดั้งเดิมของเชียงใหม่ คลายปวดเมื่อย', 'Massage with traditional Chiang Mai balm to ease aches.', '使用正宗清迈传统药膏按摩，舒缓酸痛']]
         .filter(function (x) { return pr(x[0]) != null; }).map(function (x) { return '<div><div class="tt"><b>' + x[1] + '</b><span class="price">+' + bp(x[0]) + '</span></div>' + (S.lang === 'th' ? '<div class="th">' + x[2] + '</div>' : '') + '<p>' + tl(x[3], x[4], x[5]) + '</p></div>'; }).join('') + '</div>';
     /* combo long 120 */
-    h += '<div class="sec" id="combo120"><b>Combo Long 120</b><span>' + t('เฉพาะสาขา CBP · นวด 60 นาที + สปาศีรษะ 60 นาที', 'CBP branch only · massage 60 min + head spa 60 min', '仅限CBP店 · 按摩60分钟 + 头疗60分钟') + '</span></div><div class="hs">' +
-      hcard('', '', 'Combo Long', t('เลือก 1 อย่าง 60 นาที + สปาศีรษะ 60 นาที', 'Choose 1 for 60 min + head spa 60 min', '任选一项60分钟 + 头疗60分钟'), '', '120 ' + MIN, bp('SNECK120'),
+    h += '<div class="sec" id="combo120"><b>LANA Royal Sleep Retreat</b><span>' + t('120 นาที · เฉพาะสาขา CBP · นวด 60 นาที + สปาศีรษะ 60 นาที', '120 min · CBP branch only · massage 60 min + head spa 60 min', 'LANA 皇家睡眠静修 · 120分钟 · 仅限CBP店 · 按摩60分钟 + 头疗60分钟') + '</span></div><div class="hs">' +
+      hcard('', '', 'Royal Sleep Retreat', t('เลือก 1 อย่าง 60 นาที + สปาศีรษะ 60 นาที', 'Choose 1 for 60 min + head spa 60 min', '任选一项60分钟 + 头疗60分钟'), '', '120 ' + MIN, bp('SNECK120'),
         optl([[t('นวดเท้า', 'Foot massage', '足部按摩')], [t('นวดคอ บ่า ไหล่', 'Neck & shoulder massage', '肩颈按摩')], [t('นวดไทย', 'Thai massage', '泰式按摩')], [t('นวดออยล์ อโรม่า', 'Aroma oil massage', '香薰精油按摩')]])) + '</div>';
     /* 3. add-ons */
     var AD = [['KERA', 'Keratin Treatment', 'เคราติน', 'ทรีตเมนต์เคราตินฟื้นฟูผมแห้งเสีย ลดชี้ฟู ผมนุ่มลื่น', 'Repairs dry, frizzy hair for softer, smoother hair.', '角蛋白护理，修复干枯毛躁'],
