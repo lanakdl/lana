@@ -53,6 +53,26 @@ h1 { font-family: var(--f-display); font-weight: 400; font-size: clamp(34px, 8vw
 .load { text-align: center; padding: 60px 0; color: var(--ink-2); }
 footer { text-align: center; color: var(--ink-2); font-size: 13px; padding: 30px 0 0; }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+
+.brsw { display: flex; gap: 8px; margin: 16px 0 0; } .brsw button { flex: 1; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px; padding: 10px 12px; min-height: 44px; font: 600 15px var(--f-body); cursor: pointer; } .brsw button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.sec { margin: 30px 0 12px; } .sec b { font-family: var(--f-display); font-weight: 400; font-size: 32px; display: block; line-height: 1.1; } .sec span { color: var(--ink-2); font-size: 14px; }
+.hs { display: grid; gap: 12px; }
+.hsc { background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; display: grid; grid-template-columns: 112px 1fr; }
+.hsc img { width: 112px; height: 100%; min-height: 128px; object-fit: cover; display: block; }
+.hsc > div { padding: 12px 14px; display: flex; flex-direction: column; gap: 3px; }
+.hsc h3 { margin: 0; font-family: var(--f-display); font-weight: 400; font-size: 21px; line-height: 1.2; }
+.hsc .sub { color: var(--olive); font-size: 14px; font-weight: 600; } .hsc p { margin: 2px 0 0; color: var(--ink-2); font-size: 14px; line-height: 1.45; }
+.hsc .ft { margin-top: auto; padding-top: 6px; display: flex; justify-content: space-between; align-items: baseline; font-weight: 600; }
+.tag { display: inline-block; align-self: flex-start; background: #7a4a2e; color: #fff; font-size: 11px; letter-spacing: .12em; padding: 2px 8px; border-radius: 4px; margin-bottom: 2px; }
+.sig { background: #3c2219; color: #f7eedf; border-radius: 18px; padding: 18px 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.sig b { font-family: var(--f-display); font-weight: 400; font-size: 22px; display: block; line-height: 1.1; } .sig span { color: #e8d8c2; font-size: 14px; } .sig .big { font-family: var(--f-display); font-size: 46px; line-height: 1; white-space: nowrap; }
+.rit { text-align: center; font-family: var(--f-display); letter-spacing: .22em; font-size: 15px; margin: 22px 0 12px; display: flex; align-items: center; gap: 12px; } .rit::before, .rit::after { content: ''; flex: 1; height: 1px; background: var(--ink-2); opacity: .5; }
+.stp { display: flex; align-items: baseline; gap: 8px; margin: 14px 0 8px; } .stp i { font-style: normal; background: #7a4a2e; color: #fff; font-size: 12px; font-weight: 700; letter-spacing: .12em; padding: 3px 9px; border-radius: 4px; } .stp b { font-size: 16px; } .stp span { color: var(--ink-2); font-size: 14px; }
+.g3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .g2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.tile { text-align: center; font-size: 13px; line-height: 1.35; } .tile img { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 10px; display: block; margin-bottom: 6px; } .tile b { display: block; font-size: 14px; } .tile span { color: var(--ink-2); } .tile em { font-style: normal; font-size: 11px; letter-spacing: .12em; color: #7a4a2e; font-weight: 700; display: block; margin-bottom: 4px; }
+.adl { display: grid; gap: 0; } .adl > div { border-bottom: 1px solid var(--line); padding: 11px 0; } .adl > div:last-child { border: 0; }
+.adl .tt { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; } .adl .tt b { font-size: 16px; } .adl .tt .price { font-size: 16px; } .adl .th { color: var(--olive); font-size: 13.5px; font-weight: 600; } .adl p { margin: 3px 0 0; color: var(--ink-2); font-size: 14px; line-height: 1.45; }
+.more { margin-top: 30px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); } .more > summary { cursor: pointer; list-style: none; padding: 16px; font-weight: 600; display: flex; justify-content: space-between; } .more > summary::after { content: '▾'; } .more[open] > summary::after { content: '▴'; } .more > div { padding: 0 14px 14px; }
 html { scroll-behavior: smooth; scroll-padding-top: 70px; }
 </style>
 </head>
@@ -964,6 +984,52 @@ html { scroll-behavior: smooth; scroll-padding-top: 70px; }
   var PROMOS = [['promo-repair.jpg', 'คอร์สฟื้นฟูผมเสีย 799 บาท 75 นาที', 'Damaged hair repair, 799 baht, 75 min'], ['promo-10.jpg', 'คอร์สสปาและนวด 10 ครั้ง 3999 บาท', 'Spa & massage package, 10 sessions, 3999 baht']];
   var BR = { NIM: { map: 'https://maps.app.goo.gl/jsjXq8fCbYux81BJ7', park: ['จอดรถหน้าร้านได้ 10:00–16:00', 'Parking in front 10:00–16:00', '店门前可停车 10:00–16:00'], walk: ['walk-in ไม่ต้องจอง', 'Walk-in, no booking needed', '直接到店，无需预约'] },
     CBP: { map: 'https://maps.app.goo.gl/yxGbE9bjSkCYS5xt7', park: ['จอดรถได้ทั้งวัน', 'Parking all day', '全天可停车'], walk: ['จองล่วงหน้าได้', 'Bookings welcome', '可提前预约'] } };
+
+  var BRS = 'NIM'; try { BRS = localStorage.getItem('lana-menu-br') || 'NIM'; } catch (e) {}
+  function pr(id) { var p = find(S.cfg.programs, id) || find(S.cfg.addons, id); if (!p) return null; var o = p.brPrice && p.brPrice[BRS]; return o ? o.price : p.price; }
+  function bp(id) { var v = pr(id); return v == null ? '' : baht(v); }
+  function tl(th, en, zz) { return S.lang === 'th' ? th : S.lang === 'zh' ? zz : en; }
+  function simple() {
+    var h = '', c = S.cfg;
+    h += '<div class="brsw" id="brsw">' + [['NIM', t('สาขานิมมาน', 'Nimman', '宁曼店')], ['CBP', t('สาขา CBP', 'CBP branch', 'CBP 店')]].map(function (b) { return '<button data-br="' + b[0] + '" aria-pressed="' + (BRS === b[0]) + '">' + b[1] + '</button>'; }).join('') + '</div>';
+    h += '<nav class="catnav"><a href="#headspa">Head Spa</a><a href="#sig">Signature 699</a><a href="#addon">Add-on</a><a href="#hair">' + t('ผมยาว · ทรงผม', 'Hair & styling', '长发 · 造型') + '</a><a href="#allmenu">' + t('เมนูอื่น', 'More', '更多') + '</a><a href="#branches">' + t('สาขา', 'Branches', '分店') + '</a></nav>';
+    /* 1. the three head spas */
+    var HS = [['EXPRESS', 'EXPRESS', 'Express Wash', 'สระไดร์ Dyson', 'Wash & Dyson blow-dry', '快速洗发 · 戴森吹干', 'สระสะอาด นวดครีม ไดร์ด้วย Dyson เหมาะกับวันที่รีบ', 'A clean wash, conditioner massage and Dyson blow-dry. Great when you are in a hurry.', '洗发、护发按摩、戴森吹干，赶时间的好选择。', 30, ''],
+      ['HEAD60', 'HEAD60', 'Head Spa Sleep Relax', 'สปาศีรษะ หลับสบาย', 'Our signature sleep head spa', '招牌助眠头疗', 'บำบัดด้วยเสียงและน้ำมันหอม นวดศีรษะแบบแห้งและเปียก สระวงแหวนน้ำ เซรั่ม ไดร์', 'Sound & aroma therapy, dry and wet head massage, water-ring wash, serum and blow-dry.', '声音与香薰疗法，干湿头部按摩，水环洗发，精华，吹发。', 60, 'BEST SELLER'],
+      ['COCO75', 'COCO120', 'Coconut Head Spa', 'สปาศีรษะ น้ำมันมะพร้าวอุ่น', 'Warm coconut oil head spa', '温热椰子油头疗', 'ชโลมน้ำมันมะพร้าวอุ่น นวดศีรษะผ่อนคลาย สระ ทรีตเมนต์ บำรุงผมนุ่มชุ่มชื่น', 'Warm coconut oil, relaxing head massage, wash and treatment for soft, moist hair.', '温热椰子油，放松头部按摩，洗发护理，秀发柔润。', 75, '']];
+    h += '<div class="sec" id="headspa"><b>Head Spa</b><span>' + t('สปาศีรษะ สระ ไดร์ จบในที่เดียว', 'Head spa, wash & blow-dry in one visit', '头疗、洗发、吹干一次完成') + '</span></div><div class="hs">' +
+      HS.map(function (x) { return '<div class="hsc"><img src="../img/' + x[1] + '.jpg" alt="" loading="lazy" onerror="this.remove()"><div>' + (x[10] ? '<span class="tag">' + x[10] + '</span>' : '') + '<h3>' + x[2] + '</h3><span class="sub">' + tl(x[3], x[4], x[5]) + '</span><p>' + tl(x[6], x[7], x[8]) + '</p><div class="ft"><span>' + x[9] + ' ' + t('นาที', 'min', '分钟') + '</span><span class="price">' + bp(x[0]) + '</span></div></div></div>'; }).join('') + '</div>';
+    /* 2. signature 699: choose one, then the ritual */
+    var p699 = pr('SNECK90H') || 699;
+    h += '<div class="sec" id="sig"><b>Signature</b><span>' + t('สปาศีรษะ 90 นาที เลือกเพิ่มได้ 1 อย่าง', '90-min head spa with one treatment of your choice', '90分钟头疗，任选一项') + '</span></div>';
+    h += '<div class="sig"><div><b>Head Spa Signature ★</b><span>90 ' + t('นาที', 'min', '分钟') + ' · ' + t('ทุกขั้นตอนบนเตียงเดียว', 'all on one bed', '全程一张床完成') + '</span></div><div class="big">' + baht(p699) + '</div></div>';
+    h += '<div class="rit">THE RITUAL EXPERIENCE</div>';
+    h += '<div class="stp"><i>STEP 1</i><b>' + t('เลือก 1 อย่าง', 'Choose 1', '三选一') + '</b></div><div class="g3">' +
+      [['r-s1neck2', 'นวดคอ บ่า ไหล่', 'Neck & Shoulder', '肩颈按摩'], ['r-s1ear', 'สปาหู', 'Ear Spa', '耳部护理'], ['r-s1gua', 'กัวซาศีรษะ', 'Scalp Gua Sha', '头皮刮痧']]
+        .map(function (x) { return '<div class="tile"><img src="' + x[0] + '.jpg" alt="" loading="lazy"><b>' + tl(x[1], x[2], x[3]) + '</b><span>30 ' + t('นาที', 'min', '分钟') + '</span></div>'; }).join('') + '</div>';
+    h += '<div class="g2" style="margin-top:16px">' +
+      [['STEP 2', 'r-s2head', 'นวดศีรษะ LANA Signature', 'LANA Signature Head Massage', 'LANA招牌头部按摩'], ['STEP 3', 'r-s3water', 'ม่านน้ำอุ่น', 'Warm Water Curtain', '温水帘'], ['STEP 4', 'r-s4shampoo', 'สระผมและทรีตเมนต์', 'Shampoo & Treatment', '洗发与护理'], ['STEP 5', 'r-s5dry', 'ไดร์และจัดแต่งทรง', 'Blow Dry & Finishing', '吹发造型']]
+        .map(function (x) { return '<div class="tile"><em>' + x[0] + '</em><img src="' + x[1] + '.jpg" alt="" loading="lazy"><b>' + tl(x[2], x[3], x[4]) + '</b></div>'; }).join('') + '</div>';
+    /* 3. add-ons */
+    var AD = [['KERA', 'Keratin Treatment', 'เคราติน', 'ทรีตเมนต์เคราตินฟื้นฟูผมแห้งเสีย ลดชี้ฟู ผมนุ่มลื่น', 'Repairs dry, frizzy hair for softer, smoother hair.', '角蛋白护理，修复干枯毛躁'],
+      ['KERANANO', 'Keratin & Nano Spa ★', 'เคราติน + สปานาโน', 'เคราตินฟื้นฟูผมแห้งเสีย สปานาโนช่วยให้ทรีตเมนต์ซึมลึกถึงแกนผม ผมนุ่มลื่น มีน้ำหนัก เงางาม', 'Keratin repair plus nano spa that helps it soak deep — soft, smooth and glossy.', '角蛋白修护加纳米水疗，深层渗透，柔顺有光泽'],
+      ['GLASS', 'Glass Coating', 'เคลือบแก้ว', 'เคลือบเส้นผมให้เงาวาวเหมือนกระจก ผมดูมีน้ำหนัก จัดทรงง่าย', 'Mirror-like shine and weight.', '镜面般光泽，秀发有垂感'],
+      ['VIT', 'Hair Vitamin', 'วิตามินบำรุงผม', 'เติมวิตามินให้เส้นผม ผมนุ่มชุ่มชื้น ดูสุขภาพดี', 'Nourishing vitamins for soft, healthy-looking hair.', '维生素滋养，柔软健康'],
+      ['SCRUB', 'Scalp Scrub', 'สครับหนังศีรษะ', 'ขจัดความมันส่วนเกิน รังแค และเซลล์ผิวที่ตายแล้ว หนังศีรษะสะอาดโล่ง', 'Clears oil, flakes and dead skin.', '清除多余油脂、头屑与角质'],
+      ['PURPLE', 'Purple Care', 'แชมพูม่วง + ทรีตเมนต์ม่วง', 'ลดประกายเหลืองส้มในผมทำสีบลอนด์หรือไฮไลต์ ให้สีผมสวยสดนานขึ้น', 'Tones down brassy yellow in blonde or highlighted hair.', '中和金发的黄橙色调']];
+    h += '<div class="sec" id="addon"><b>Add-on</b><span>' + t('ทรีตเมนต์บำรุงผม เพิ่มได้กับทุกโปรแกรมที่มีสระ', 'Hair treatments for any treatment with a wash', '护发加购，适用于所有含洗发的项目') + '</span></div><div class="box adl">' +
+      AD.filter(function (x) { return pr(x[0]) != null; }).map(function (x) { return '<div><div class="tt"><b>' + x[1] + '</b><span class="price">+' + bp(x[0]) + '</span></div>' + (S.lang === 'th' ? '<div class="th">' + x[2] + '</div>' : '') + '<p>' + tl(x[3], x[4], x[5]) + '</p></div>'; }).join('') + '</div>';
+    /* 4. long hair & styling */
+    var HL = [['short', 'ไม่เกินหน้าอก', 'Up to chest', '胸部以上'], ['blade', 'ใต้หน้าอก – กลางหลัง', 'Below chest to mid-back', '胸下至背中'], ['mid', 'กลางหลัง – เอว', 'Mid-back to waist', '背中至腰'], ['waist', 'ยาวกว่าเอว', 'Below waist', '腰部以下']];
+    h += '<div class="sec" id="hair"><b>' + t('ผมยาว', 'Long hair', '长发') + '</b><span>' + t('เพิ่มเวลาเป่า เวลานวดของคุณไม่ถูกตัด', 'Adds blow-dry time, your massage time stays the same', '增加吹干时间，按摩时间不减') + '</span></div><div class="box rows">' +
+      HL.map(function (x) { var o = find(c.hair, x[0]); var v = o ? +o.price : 0; return '<div><span>' + tl(x[1], x[2], x[3]) + '</span><b>' + (v ? '+' + baht(v) : t('ฟรี', 'Free', '免费')) + '</b></div>'; }).join('') +
+      (pr('EXTHAIR') != null ? '<div><span>' + t('ต่อผม (สระไดร์เพิ่ม ~15 นาที)', 'Hair extensions (~15 min extra)', '接发（约多15分钟）') + '</span><b>+' + bp('EXTHAIR') + '</b></div>' : '') + '</div>';
+    var ST = [['dvolume', 'DRYVOL', 'ไดร์เพิ่มวอลลุ่ม', 'Volume blow-dry', '蓬松吹发'], ['dstraight', 'DRYSTR', 'หนีบผมตรง', 'Straight (flat iron)', '直发夹'], ['dcurls', 'DRYCURS', 'ม้วนลอน', 'Curls (curling iron)', '卷发棒']];
+    h += '<div class="sec"><b>' + t('จัดแต่งทรงผม', 'Hair styling', '发型造型') + '</b><span>' + t('ไม่สระ อยากจัดทรงอย่างเดียวก็ได้ ราคาเท่ากัน', 'Styling only, no wash, is the same price', '不洗发仅造型同价') + '</span></div><div class="box rows">' +
+      ST.map(function (x) { var o = find(c.styles, x[0]); var v = o ? +o.price : pr(x[1]); return v ? '<div><span>' + tl(x[2], x[3], x[4]) + '</span><b>+' + baht(v) + '</b></div>' : ''; }).join('') + '</div>';
+    h += '<p class="hint">' + t('ค่าผมยาวและจัดทรงไม่รวมในราคาโปรแกรม พนักงานจะดูความยาวผมก่อนเริ่ม', 'Hair length and styling are not included in the price. Staff check your hair length first.', '长发及造型不含在价格内，服务前员工会确认发长。') + '</p>';
+    return h;
+  }
   function render() {
     document.documentElement.lang = S.lang === 'zh' ? 'zh' : S.lang;
     [].forEach.call(document.querySelectorAll('#lang button'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.l === S.lang)); });
@@ -971,7 +1037,8 @@ html { scroll-behavior: smooth; scroll-padding-top: 70px; }
     var c = S.cfg, open = typeof c.open === 'number' ? hm(c.open) : '09:00', close = typeof c.close === 'number' ? hm(c.close) : '21:00';
     document.getElementById('sub').textContent = t('สปาศีรษะและนวด · เชียงใหม่ · เปิดทุกวัน ', 'Head spa & massage · Chiang Mai · open daily ', '头皮护理与按摩 · 清迈 · 每天营业 ') + open + '–' + close;
     var cg = byCat(onSale()), h = '';
-    h += '<nav class="catnav"><a href="#promo">' + t('โปร', 'Offers', '优惠') + '</a>' + cg.map(function (g) { return '<a href="#cat-' + g.id + '">' + esc(g.name) + '</a>'; }).join('') + '<a href="#extras">' + t('ท็อปปิ้ง', 'Add-ons', '加购') + '</a><a href="#branches">' + t('สาขา', 'Branches', '分店') + '</a></nav>';
+    h += simple();
+    h += '<details class="more" id="allmenu"><summary>' + t('ดูเมนูทั้งหมด · โปรโมชั่น คอมโบ นวด', 'See the full menu · offers, combos, massage', '查看完整菜单 · 优惠、套餐、按摩') + '</summary><div>';
     h += '<div class="cathead" id="promo"><b>' + t('โปรโมชั่น', 'Promotions', '优惠活动') + '</b><span>' + t('สอบถามและจองได้ที่พนักงาน', 'Ask our staff to book') + '</span></div><div class="promos">' +
       PROMOS.map(function (x) { return '<img src="' + x[0] + '" alt="' + esc(t(x[1], x[2])) + '" loading="lazy">'; }).join('') + '</div>';
     h += '<p class="hint" style="margin-top:14px">' + t('ทุกโปรแกรมบอกเวลาแต่ละช่วงไว้ชัดๆ คุณจะรู้ว่าได้นวดกี่นาที', 'Every treatment shows how long each step takes, so you know exactly how much massage you get.') + '</p>';
@@ -987,18 +1054,14 @@ html { scroll-behavior: smooth; scroll-padding-top: 70px; }
           (where(p) ? '<p class="hint">📍 ' + (ONLY[String(p.id).replace(/\d+$/, '')] ? t('เฉพาะ', 'Only at ', '仅限 ') : '') + esc(where(p)) + '</p>' : '') + '</div>';
       });
     });
-    var hair = (c.hair || []).filter(function (x) { return +x.price > 0; });
-    if (hair.length) h += '<div class="cathead"><b>' + t('ผมยาว', 'Long hair', '长发') + '</b><span>' + t('สำหรับโปรแกรมที่มีสระ', 'For treatments with a hair wash') + '</span></div><div class="box rows">' +
-      hair.map(function (x) { return '<div><span>' + esc(nm(x)) + (x.min ? ' · +' + x.min + ' ' + t('นาทีเป่า', 'min blow-dry') : '') + '</span><b>+' + baht(x.price) + '</b></div>'; }).join('') + '</div>';
-    var ad = (c.addons || []).filter(function (a) { return +a.price > 0 && !/^UP/.test(a.id); });
-    if (ad.length) h += '<div class="cathead" id="extras"><b>' + t('ท็อปปิ้ง', 'Add-ons', '加购') + '</b><span>' + t('เพิ่มได้ตอนจองหรือที่ร้าน', 'Add when you book or at the shop') + '</span></div><div class="box rows">' +
-      ad.map(function (a) { return '<div><span>' + esc(nm(a)) + '</span><b>+' + baht(a.price) + '</b></div>'; }).join('') + '</div>';
+    h += '</div></details>';
     var brs = (c.branches || []).filter(function (b) { return b.active !== false && BR[b.id]; });
     h += '<div class="cathead" id="branches"><b>' + t('สาขา', 'Branches', '分店') + '</b><span>' + t('เปิดทุกวัน ', 'Open daily ', '每天营业 ') + open + '–' + close + '</span></div><div class="br">' +
       brs.map(function (b) { var x = BR[b.id]; return '<div class="box"><h3>' + esc(nm(b)) + '</h3><div class="hint" style="margin:0">' + esc(t(x.walk[0], x.walk[1], x.walk[2])) + '<br>' + esc(t(x.park[0], x.park[1], x.park[2])) + '</div><p style="margin:10px 0 0"><a href="' + x.map + '">📍 ' + t('เปิดแผนที่', 'Open in Google Maps', '打开地图') + '</a></p></div>'; }).join('') + '</div>';
     h += '<footer>' + t('ราคาเป็นบาท รวมภาษีแล้ว · จ่ายด้วยบัตรหรือ QR', 'Prices in Thai baht · pay by card or QR', '价格单位为泰铢 · 可刷卡或扫码付款') + '</footer>';
     document.getElementById('app').innerHTML = h;
   }
+  document.getElementById('app').addEventListener('click', function (e) { var b = e.target.closest('[data-br]'); if (!b) return; BRS = b.dataset.br; try { localStorage.setItem('lana-menu-br', BRS); } catch (x) {} render(); });
   document.getElementById('lang').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; S.lang = b.dataset.l; try { localStorage.setItem('lana-menu-lang', S.lang); } catch (x) {} if (S.cfg) render(); });
   fetch(API, { method: 'POST', body: JSON.stringify({ app: 'cust', action: 'config' }) }).then(function (r) { return r.json(); }).then(function (r) {
     if (!r.ok) throw new Error(r.error); S.cfg = r.data; render();
