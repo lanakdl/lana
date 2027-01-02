@@ -742,18 +742,18 @@ function apiClock(me, req, store, now) {
   var open = apiOnShift(me, store, now);
   if (!req.on && open) return apiFeed(me, store, now);   /* no clock-out by hand: the system clocks everyone out at 22:00, so staff can still take late payments */
   /* clock-in only at your own branch, checked by GPS (within radiusM of the branch pin) */
-  var dist = '';
+  var dist = '', anyWhere = me.id === 'S2' || /^test$/i.test(String(me.name || '').trim());   /* the test account clocks in from anywhere (owner 2 Jan 2027) */
   if (req.on) {   /* staff who work at several branches: clock in at the one they are standing at (closest by GPS) */
     var cands = store.branches().filter(function (b) { return lnAt({ branch: me.homeBranch || me.branch }, b.id) && String(b.active).toUpperCase() !== 'FALSE' && b.lat !== '' && b.lat != null; });
     if (cands.length > 1 && req.lat != null && req.lat !== '') { cands.sort(function (x, y) { return lnDistance(+req.lat, +req.lng, +x.lat, +x.lng) - lnDistance(+req.lat, +req.lng, +y.lat, +y.lng); }); me = Object.assign({}, me, { branch: cands[0].id }); }
-    if (open && (req.lat == null || req.lat === '')) { store.log(me.id, '', 'clock_fail', 'NO_GPS (on shift) ' + String(req.gpsErr || '').slice(0, 40)); throw new Error('NEED_GPS'); }
+    if (open && !anyWhere && (req.lat == null || req.lat === '')) { store.log(me.id, '', 'clock_fail', 'NO_GPS (on shift) ' + String(req.gpsErr || '').slice(0, 40)); throw new Error('NEED_GPS'); }
     if (open && open.branch && open.branch !== me.branch) {   /* moved to another branch today: close the shift there, open one here */
       open.out = lnHM(now.min); open.outNote = 'ย้ายไปสาขา ' + me.branch; store.updateShift(open); store.log(me.id, '', 'clock_move', open.branch + ' -> ' + me.branch); open = null;
     }
   }
   if (req.on && !open) {
     var br = lnFind(store.branches(), me.branch);
-    if (br && br.lat !== '' && br.lat != null && br.lng !== '' && br.lng != null) {
+    if (!anyWhere && br && br.lat !== '' && br.lat != null && br.lng !== '' && br.lng != null) {
       if (req.lat == null || req.lng == null || req.lat === '' || req.lng === '') { store.log(me.id, '', 'clock_fail', 'NO_GPS ' + String(req.gpsErr || '').slice(0, 40)); throw new Error('NEED_GPS'); }
       dist = lnDistance(+req.lat, +req.lng, +br.lat, +br.lng);
       if (dist > (+br.radiusM || 1000)) { store.log(me.id, '', 'clock_fail', 'TOO_FAR ' + br.id + ' ' + dist + ' m (±' + (req.acc || '?') + ' m)'); var e = new Error('TOO_FAR:' + dist); throw e; }
