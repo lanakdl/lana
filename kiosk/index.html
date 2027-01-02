@@ -134,6 +134,7 @@ h1, h2, h3 { margin: 0; font-weight: 400; text-wrap: balance; }
 .packs div { display: flex; justify-content: space-between; gap: 8px; }
 
 .hair { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+details.kmore > summary { cursor: pointer; list-style: none; } details.kmore > summary::-webkit-details-marker { display: none; }
 .kstyles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .kstyles .opt { min-height: 64px; padding: 12px 10px; justify-items: center; text-align: center; }
 .kstyles .opt .t { font-size: 17px; }
@@ -1630,11 +1631,15 @@ var C = window.LANA_CONFIG || {}; var APP = { API_URL: C.API_URL || 'MISSING_API
   function menu(list, useT, owned) {
     var cat = function (p) { return p.cat || (p.hair ? 'hair' : 'massage'); };
     var top = list.filter(function (p) { return p.top; }).sort(function (p, q) { return p.top - q.top; }); list = list.filter(function (p) { return !p.top; });
-    var groups = [[t('ใช้บ่อย', 'Most used'), t('กดเร็ว', 'Quick picks'), top], [t('สปาผม', 'Hair'), t('นวดศีรษะ สระ และไดร์ผม จบในที่เดียว', 'Head massage, wash and blow-dry'), list.filter(function (p) { return cat(p) === 'hair'; })],
-      [t('คอมโบ', 'Combo'), t('นวด + สปาผม ในรอบเดียว', 'Massage + head spa in one visit'), list.filter(function (p) { return cat(p) === 'set'; })],
-      [t('นวด', 'Massage'), t('ผ่อนคลายร่างกาย ไม่ต้องสระผม เลือกเวลาได้', 'For the body, no hair wash, choose your time'), list.filter(function (p) { return cat(p) === 'massage'; })]].filter(function (g) { return g[2].length; });
+    var other; var kc = function (p) { return p.kcat || (p.cat === 'massage' || (!p.cat && !p.hair) ? 'massage' : 'other'); };
+    var groups = [[t('ใช้บ่อย', 'Most used'), t('กดเร็ว', 'Quick picks'), top],
+      ['Combo 90', t('สปาศีรษะ + 200 เพิ่ม 30 นาที เลือก 1 อย่าง', 'Head spa + 200 for 30 more min, pick one'), list.filter(function (p) { return kc(p) === 'c90'; })],
+      ['Combo 120', t('นวด 60 นาที + สปาศีรษะ 60 นาที', 'Massage 60 min + head spa 60 min'), list.filter(function (p) { return kc(p) === 'c120'; })],
+      [t('นวด', 'Massage'), t('ไม่สระผม เลือกเวลาได้', 'No hair wash, choose your time'), list.filter(function (p) { return kc(p) === 'massage'; })]].filter(function (g) { return g[2].length; });
+    other = list.filter(function (p) { return kc(p) === 'other'; });
     return '<div class="kmenu"><div class="mtitle"><h2>' + (useT ? t('เลือกโปรแกรมที่จะใช้ตั๋ว', 'Choose a treatment for your ticket') : t('เมนูวันนี้', 'Today\'s menu')) + '</h2><span class="hint">' + t('แตะโปรแกรมที่สนใจ แล้วเลือกรายละเอียดต่อได้', 'Tap a treatment to choose the details') + '</span></div>' +
-      groups.map(function (g) { return '<section class="mgroup"><div class="mglabel"><b>' + g[0] + '</b><span>' + g[1] + '</span></div><div class="mgrid">' + bundle(g[2]).map(function (items) { return groupCard(items, useT, owned); }).join('') + '</div></section>'; }).join('') + '</div>';
+      groups.map(function (g) { return '<section class="mgroup"><div class="mglabel"><b>' + g[0] + '</b><span>' + g[1] + '</span></div><div class="mgrid">' + bundle(g[2]).map(function (items) { return groupCard(items, useT, owned); }).join('') + '</div></section>'; }).join('') +
+      (other.length ? '<details class="mgroup kmore"' + (useT ? ' open' : '') + '><summary class="mglabel"><b>' + t('อื่นๆ', 'Others') + '</b><span>' + t('แตะเพื่อดูโปรแกรมอื่น', 'Tap to see more treatments') + ' ▾</span></summary><div class="mgrid">' + bundle(other).map(function (items) { return groupCard(items, useT, owned); }).join('') + '</div></details>' : '') + '</div>';
   }
   function walkin() {
     var k = S.k, br = branch(S.branch), useT = !!k.useT, owned = {};
@@ -2205,12 +2210,18 @@ var C = window.LANA_CONFIG || {}; var APP = { API_URL: C.API_URL || 'MISSING_API
   /* the menu is kept on the tablet: coming back from another page shows the kiosk at once, the fresh menu loads behind it */
   var KTOP = { HEAD60: 1, EXPRESS: 2, SNECK90H: 3, SHEAD90H: 4, HEAD60E: 4, COCO75: 4, DRYSTR: 5, DRYVOL: 5, DRYCURS: 5 };   /* most used at the shop, shown first (owner 2 Jan 2027) */
   var KSTYLE = { DRYSTR: ['หนีบตรง', 'Straight'], DRYVOL: ['ไดร์วอลลุ่ม', 'Volume'], DRYCURS: ['ม้วนลอน', 'Curls'] };
+  var KC90 = { COCO75E: ['สปาหู', 'Ear spa'], L75NECK: ['นวดคอ บ่า ไหล่ 30 นาที', 'Neck & shoulders 30 min'], L75FOOT: ['นวดเท้า 30 นาที', 'Foot massage 30 min'] };
+  var KC120 = { SNECK120: ['นวดคอ บ่า ไหล่ 60 นาที', 'Neck & shoulders 60 min'], SFOOT120: ['นวดเท้า 60 นาที', 'Foot massage 60 min'], COMBO120: ['นวดไทย 60 นาที', 'Thai massage 60 min'], SOIL120: ['นวดออยล์ 60 นาที', 'Oil massage 60 min'] };
   var K699 = { SHEAD90H: ['กัวซาศีรษะ 30 นาที', 'Scalp gua sha 30 min'], HEAD60E: ['สปาหู', 'Ear spa'], COCO75: ['Coconut 75 นาที', 'Coconut 75 min'] };   /* the kiosk is the staff POS (owner 2 Jan 2027): one "Head Spa 699" card, pick one option */
   function prepCfg(cfg) { (cfg.programs || []).forEach(function (p) { var o = p.brPrice && p.brPrice[S.branch]; if (o) { p.listPrice = p.price; p.price = o.price; p.pair = o.pair; }
     if (KTOP[p.id]) p.top = KTOP[p.id]; var sg = KSTYLE[p.id]; if (sg) { p.group = { th: 'จัดทรง (ไม่สระ)', en: 'Styling (no wash)' }; p.vlabel = { th: sg[0], en: sg[1] }; }
     if (p.id === 'SNECK90H') p.group = null;
     var g = K699[p.id]; if (g) { p.group = { th: 'Head Spa 699 · เลือก 1 อย่าง', en: 'Head Spa 699 · pick one' }; p.vlabel = { th: g[0], en: g[1] }; p.cat = 'hair'; if (p.where === 'line') p.where = ''; }
-    if (S.branch === 'NIM' && /FOOT/.test(p.id)) p.hidden = true; });   /* Nimman: no room for foot massage (owner 2 Jan 2027) */
+    var c9 = KC90[p.id]; if (c9) { p.group = { th: 'Coconut + 200 · เลือก 1 อย่าง', en: 'Coconut + 200 · pick one' }; p.vlabel = { th: c9[0], en: c9[1] }; p.kcat = 'c90'; if (p.where === 'line') p.where = ''; }
+    var c12 = KC120[p.id]; if (c12) { p.group = { th: 'Combo Long 120 · เลือก 1 อย่าง', en: 'Combo Long 120 · pick one' }; p.vlabel = { th: c12[0], en: c12[1] }; p.kcat = 'c120'; }
+    if (p.id === 'SFOOT90H') { p.group = { th: 'Head Spa 699 · เลือก 1 อย่าง', en: 'Head Spa 699 · pick one' }; p.vlabel = { th: 'นวดเท้า 30 นาที', en: 'Foot massage 30 min' }; p.cat = 'hair'; p.top = 4; }
+    var isMassage = p.cat === 'massage' || (!p.cat && !p.hair);
+    if (S.branch === 'NIM' && (/FOOT/.test(p.id) || isMassage || c12)) p.hidden = true; });   /* Nimman: head spa only; massage, foot and Combo 120 are at CBP (owner 3 Jan 2027) */   /* Nimman: no room for foot massage (owner 2 Jan 2027) */
     if (S.branch === 'NIM') cfg.addons = (cfg.addons || []).filter(function (a) { return !/FOOT/.test(a.id); });
     return cfg; }   /* this branch's own prices */   /* this branch's own prices */
   function startCfg(cfg) {
