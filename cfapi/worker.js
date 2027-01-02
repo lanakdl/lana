@@ -622,8 +622,8 @@ function lnUses(p) { return String((p && p.uses) || '').split(/[|,]/).map(functi
 function lnDeals(p) { return String((p && p.deals) || '').split('|').map(function (x) { var a = x.split(':'); return { n: +a[0], price: +a[1], label: String(a[2] || '').trim(), days: +a[3] || 0, was: +a[4] || 0 }; }).filter(function (d) { return d.n > 0 && d.price > 0; }); }
 function lnFits(k, progId) { if (!k) return false; if (k.prog === progId) return true; return lnUses(lnFind(LANA.PROGRAMS, k.prog)).indexOf(String(progId).toUpperCase()) >= 0; }
 function lnIsFlex(p) { return lnUses(p).length > 0; }
-/* who sold a course: 5% to the seller when it is paid, and each visit from it pays the therapist half (5% instead of 10%) */
-LANA.SELL_SHARE = 0.05;
+/* who sold a course: 1% to the seller when it is paid, and each visit from it pays the therapist half (5% instead of 10%) */
+LANA.SELL_SHARE = 0.01;   /* owner 2 Jan 2027: 1% */
 function lnSellerOK(store, id) { var s = id ? lnFind(store.staff(), String(id)) : null; return s && String(s.active).toUpperCase() !== 'FALSE' ? s : null; }
 function lnCourseTix(o, now) {   /* extra fields for the tickets of a course order: its age, the value of one visit, and the half pay when it had a seller */
   var p = lnFind(LANA.PROGRAMS, o.prog), dl = lnDeals(p).filter(function (d) { return d.n === +o.count; })[0], x = {};
@@ -634,7 +634,7 @@ function lnCourseTix(o, now) {   /* extra fields for the tickets of a course ord
 }
 function lnSales(store, from, to) {   /* seller commissions: one line per paid course that names a seller */
   return store.orders().filter(function (o) { var d = String(o.paidAt || '').slice(0, 10); return o.status === 'paid' && o.seller && d && d >= from && d <= to; }).map(function (o) {
-    var p = lnFind(LANA.PROGRAMS, o.prog) || {}; return { date: String(o.paidAt).slice(0, 10), sid: o.seller, amount: Math.round(+(o.listAmount || o.amount) * LANA.SELL_SHARE * 100) / 100, what: 'ค่าคอมขายคอร์ส 5% · ' + (p.name_th || o.prog) + ' ' + o.count + ' ครั้ง', orderId: o.id };
+    var p = lnFind(LANA.PROGRAMS, o.prog) || {}; return { date: String(o.paidAt).slice(0, 10), sid: o.seller, amount: Math.round(+(o.listAmount || o.amount) * LANA.SELL_SHARE * 100) / 100, what: 'ค่าคอมขายคอร์ส 1% · ' + (p.name_th || o.prog) + ' ' + o.count + ' ครั้ง', orderId: o.id };
   });
 }
 function lnPack(p, n) {
@@ -1135,7 +1135,7 @@ function lnReports(store) {
   store.shifts().forEach(function (r) { var s = lnFind(staff, r.staffId), k = r.date + '|' + r.staffId; if (!s || s.type === 'FT') return;
     if (!pay[k]) pay[k] = { date: r.date, branch: r.branch || s.branch, staffId: s.id, name: s.name, type: s.type === 'HR' ? 'รายชั่วโมง' : 'พาร์ทไทม์', jobs: 0, fee: 0, tips: 0, held: 0, early: 0, waiting: 0 };
     var w = lnWage(s, r); if (w) { pay[k].wage = (pay[k].wage || 0) + w; pay[k].fee += w; D(r.date, r.branch || s.branch).payroll += w; } });
-  lnSales(store, '0000', '9999').forEach(function (x) {   /* 5% to the staff member who sold a course */
+  lnSales(store, '0000', '9999').forEach(function (x) {   /* 1% to the staff member who sold a course */
     var s = lnFind(staff, x.sid); if (!s) return; var k = x.date + '|' + s.id;
     var P = pay[k] = pay[k] || { date: x.date, branch: x.branch || s.branch, staffId: s.id, name: s.name, type: s.type === 'FT' ? 'ประจำ' : s.type === 'HR' ? 'รายชั่วโมง' : 'พาร์ทไทม์', jobs: 0, fee: 0, tips: 0, held: 0, early: 0, waiting: 0 };
     P.sell = (P.sell || 0) + x.amount; P.fee += x.amount; D(x.date, x.branch || s.branch).payroll += x.amount;
@@ -1294,7 +1294,7 @@ function ownerApi(req, store, now) {
           name: s.name, sid: s.id, fee: fee, tip: tip, held: held, waiting: b.status === 'finished', early: !!b.earlyByStaff, lines: p.lines });
       });
     });
-    lnSales(store, from, to).forEach(function (x) {   /* 5% to the staff member who sold a course */
+    lnSales(store, from, to).forEach(function (x) {   /* 1% to the staff member who sold a course */
       var s = lnFind(staff, x.sid); if (!s || !(br === 'ALL' || lnAt(s, br))) return;
       var P = people[s.id] = people[s.id] || { id: s.id, name: s.name, type: s.type === 'FT' ? 'ประจำ' : s.type === 'HR' ? 'รายชั่วโมง' : 'พาร์ทไทม์', jobs: 0, fee: 0, tips: 0, held: 0 };
       P.fee += x.amount; P.sell = (P.sell || 0) + x.amount;
