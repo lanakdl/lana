@@ -58,6 +58,7 @@ footer { text-align: center; color: var(--ink-2); font-size: 13px; padding: 30px
 .sec { margin: 30px 0 12px; } .sec b { font-family: var(--f-display); font-weight: 400; font-size: 32px; display: block; line-height: 1.1; } .sec span { color: var(--ink-2); font-size: 14px; }
 .hs { display: grid; gap: 12px; }
 .hsc { background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; display: grid; grid-template-columns: 112px 1fr; }
+.hsc.noimg { grid-template-columns: 1fr; } .hsc.noimg > div { padding: 14px 16px; }
 .hsc img { width: 112px; height: 100%; min-height: 128px; object-fit: cover; display: block; }
 .hsc > div { padding: 12px 14px; display: flex; flex-direction: column; gap: 3px; }
 .hsc h3 { margin: 0; font-family: var(--f-display); font-weight: 400; font-size: 21px; line-height: 1.2; }
@@ -995,22 +996,22 @@ html { scroll-behavior: smooth; scroll-padding-top: 70px; }
     var h = '', c = S.cfg;
     h += '<nav class="catnav"><a href="#headspa">Hair</a><a href="#sig">Combo 90</a><a href="#combo120">Combo 120</a><a href="#massage">Massage</a><a href="#addon">Add-on</a><a href="#hair">' + t('ผมยาว · ทรงผม', 'Hair & styling', '长发 · 造型') + '</a><a href="#allmenu">' + t('คอร์ส 3,999', 'Course 3,999', '疗程 3,999') + '</a><a href="#branches">' + t('สาขา', 'Branches', '分店') + '</a></nav>';
     var MIN = t('นาที', 'min', '分钟'), CBPONLY = ' <small class="cbp">' + t('เฉพาะ CBP', 'CBP only', '仅CBP店') + '</small>';
-    function hcard(img, tag, name, sub, desc, mins, price, opts) { return '<div class="hsc"><img src="' + img + '" alt="" loading="lazy" onerror="this.remove()"><div>' + (tag ? '<span class="tag">' + tag + '</span>' : '') + '<h3>' + name + '</h3><span class="sub">' + sub + '</span>' + (desc ? '<p>' + desc + '</p>' : '') + (opts || '') + '<div class="ft"><span>' + mins + '</span><span class="price">' + price + '</span></div></div></div>'; }
+    function hcard(img, tag, name, sub, desc, mins, price, opts) { return '<div class="hsc' + (img ? '' : ' noimg') + '">' + (img ? '<img src="' + img + '" alt="" loading="lazy" onerror="this.remove()">' : '') + '<div>' + (tag ? '<span class="tag">' + tag + '</span>' : '') + '<h3>' + name + '</h3><span class="sub">' + sub + '</span>' + (desc ? '<p>' + desc + '</p>' : '') + (opts || '') + '<div class="ft"><span>' + mins + '</span><span class="price">' + price + '</span></div></div></div>'; }
     function optl(list) { return '<div class="opts">' + list.map(function (o) { return '<div><span>' + o[0] + '</span>' + (o[1] ? '<b>' + o[1] + '</b>' : '') + '</div>'; }).join('') + '</div>'; }
     /* 1. hair */
     var dv = pr('DRYVOL'), dsn = pr('DRYSTR'), dc = pr('DRYCURS');
     h += '<div class="sec" id="headspa"><b>Hair</b><span>' + t('สปาศีรษะ สระ ไดร์ และจัดทรง', 'Head spa, wash, blow-dry & styling', '头疗、洗吹与造型') + '</span></div><div class="hs">' +
       hcard('r-s5dry.jpg', '', t('จัดทรง', 'Hair Styling', '造型'), t('ไม่ต้องสระ', 'No wash', '无需洗发'), '', '', baht(Math.max(dsn || 0, dc || 0) || 150),
         optl([[t('ไดร์เพิ่มวอลลุ่ม', 'Volume blow-dry', '蓬松吹发'), dv ? baht(dv) : ''], [t('หนีบผมตรง', 'Straight (flat iron)', '直发夹'), dsn ? baht(dsn) : ''], [t('ม้วนลอน', 'Curls', '卷发棒'), dc ? baht(dc) : '']])) +
-      hcard('../img/EXPRESS.jpg', '', 'Express Wash', tl('สระไดร์ Dyson', 'Wash & Dyson blow-dry', '快速洗发 · 戴森吹干'), tl('สระสะอาด นวดครีม ไดร์ด้วย Dyson เหมาะกับวันที่รีบ', 'A clean wash, conditioner massage and Dyson blow-dry. Great when you are in a hurry.', '洗发、护发按摩、戴森吹干，赶时间的好选择。'), '30 ' + MIN, bp('EXPRESS')) +
-      hcard('../img/HEAD60.jpg', 'BEST SELLER', 'Head Spa Sleep Relax', tl('สปาศีรษะ หลับสบาย', 'Our signature sleep head spa', '招牌助眠头疗'), tl('บำบัดด้วยเสียงและน้ำมันหอม นวดศีรษะแบบแห้งและเปียก สระวงแหวนน้ำ เซรั่ม ไดร์', 'Sound & aroma therapy, dry and wet head massage, water-ring wash, serum and blow-dry.', '声音与香薰疗法，干湿头部按摩，水环洗发，精华，吹发。'), '60 ' + MIN, bp('HEAD60')) +
-      hcard('../img/COCO120.jpg', '', 'Coconut Head Spa', tl('สปาศีรษะ น้ำมันมะพร้าวอุ่น', 'Warm coconut oil head spa', '温热椰子油头疗'), tl('ชโลมน้ำมันมะพร้าวอุ่น นวดศีรษะผ่อนคลาย สระ ทรีตเมนต์ บำรุงผมนุ่มชุ่มชื่น', 'Warm coconut oil, relaxing head massage, wash and treatment for soft, moist hair.', '温热椰子油，放松头部按摩，洗发护理，秀发柔润。'), '75 ' + MIN, bp('COCO75')) + '</div>';
+      hcard('h-express.jpg', '', 'Express Wash', tl('สระไดร์ Dyson', 'Wash & Dyson blow-dry', '快速洗发 · 戴森吹干'), tl('สระสะอาด นวดครีม ไดร์ด้วย Dyson เหมาะกับวันที่รีบ', 'A clean wash, conditioner massage and Dyson blow-dry. Great when you are in a hurry.', '洗发、护发按摩、戴森吹干，赶时间的好选择。'), '30 ' + MIN, bp('EXPRESS')) +
+      hcard('h-499.jpg', 'BEST SELLER', 'Head Spa Sleep Relax', tl('สปาศีรษะ หลับสบาย', 'Our signature sleep head spa', '招牌助眠头疗'), tl('บำบัดด้วยเสียงและน้ำมันหอม นวดศีรษะแบบแห้งและเปียก สระวงแหวนน้ำ เซรั่ม ไดร์', 'Sound & aroma therapy, dry and wet head massage, water-ring wash, serum and blow-dry.', '声音与香薰疗法，干湿头部按摩，水环洗发，精华，吹发。'), '60 ' + MIN, bp('HEAD60')) +
+      hcard('h-coco.jpg', '', 'Coconut Head Spa', tl('สปาศีรษะ น้ำมันมะพร้าวอุ่น', 'Warm coconut oil head spa', '温热椰子油头疗'), tl('ชโลมน้ำมันมะพร้าวอุ่น นวดศีรษะผ่อนคลาย สระ ทรีตเมนต์ บำรุงผมนุ่มชุ่มชื่น', 'Warm coconut oil, relaxing head massage, wash and treatment for soft, moist hair.', '温热椰子油，放松头部按摩，洗发护理，秀发柔润。'), '75 ' + MIN, bp('COCO75')) + '</div>';
     /* 2. combo 90: head spa + 200, choose one */
     var c1 = (pr('HEAD60') || 499) + 200, c2 = (pr('COCO75') || 699) + 200;
     var CH = [[t('นวดคอ บ่า ไหล่ 30 นาที', 'Neck & shoulder massage 30 min', '肩颈按摩30分钟')], [t('สปาหู', 'Ear spa', '耳部护理')], [t('กัวซาศีรษะ', 'Scalp gua sha', '头皮刮痧')], [t('นวดเท้า 30 นาที', 'Foot massage 30 min', '足部按摩30分钟') + CBPONLY]];
     h += '<div class="sec" id="sig"><b>Combo 90</b><span>' + t('สปาศีรษะ + 200 บาท เพิ่มอีก 30 นาที เลือกได้ 1 อย่าง', 'Head spa + ฿200 for 30 more minutes, choose one', '头疗加 ฿200 延长30分钟，任选一项') + '</span></div><div class="hs">' +
-      hcard('../img/HEAD60.jpg', 'SIGNATURE', 'Head Spa 499 + 200', t('สปาศีรษะ + เลือก 1 อย่าง', 'Head spa + choose 1', '头疗 + 任选一项'), '', '90 ' + MIN, baht(c1), optl(CH)) +
-      hcard('../img/COCO120.jpg', '', 'Coconut 699 + 200', t('สปามะพร้าว + เลือก 1 อย่าง', 'Coconut head spa + choose 1', '椰子油头疗 + 任选一项'), '', '105 ' + MIN, baht(c2), optl(CH)) + '</div>';
+      hcard('', 'SIGNATURE', 'Head Spa 499 + 200', t('สปาศีรษะ + เลือก 1 อย่าง', 'Head spa + choose 1', '头疗 + 任选一项'), '', '90 ' + MIN, baht(c1), optl(CH)) +
+      hcard('', '', 'Coconut 699 + 200', t('สปามะพร้าว + เลือก 1 อย่าง', 'Coconut head spa + choose 1', '椰子油头疗 + 任选一项'), '', '105 ' + MIN, baht(c2), optl(CH)) + '</div>';
     h += '<div class="rit">THE RITUAL EXPERIENCE</div>';
     h += '<div class="stp"><i>STEP 1</i><b>' + t('เลือก 1 อย่าง', 'Choose 1', '三选一') + '</b></div><div class="g3">' +
       [['r-s1neck2', 'นวดคอ บ่า ไหล่', 'Neck & Shoulder', '肩颈按摩'], ['r-s1ear', 'สปาหู', 'Ear Spa', '耳部护理'], ['r-s1gua', 'กัวซาศีรษะ', 'Scalp Gua Sha', '头皮刮痧']]
@@ -1024,7 +1025,7 @@ html { scroll-behavior: smooth; scroll-padding-top: 70px; }
         .filter(function (x) { return pr(x[0]) != null; }).map(function (x) { return '<div><div class="tt"><b>' + x[1] + '</b><span class="price">+' + bp(x[0]) + '</span></div>' + (S.lang === 'th' ? '<div class="th">' + x[2] + '</div>' : '') + '<p>' + tl(x[3], x[4], x[5]) + '</p></div>'; }).join('') + '</div>';
     /* combo long 120 */
     h += '<div class="sec" id="combo120"><b>Combo Long 120</b><span>' + t('เฉพาะสาขา CBP · นวด 60 นาที + สปาศีรษะ 60 นาที', 'CBP branch only · massage 60 min + head spa 60 min', '仅限CBP店 · 按摩60分钟 + 头疗60分钟') + '</span></div><div class="hs">' +
-      hcard('r-s1neck2.jpg', '', 'Combo Long', t('เลือก 1 อย่าง 60 นาที + สปาศีรษะ 60 นาที', 'Choose 1 for 60 min + head spa 60 min', '任选一项60分钟 + 头疗60分钟'), '', '120 ' + MIN, bp('SNECK120'),
+      hcard('', '', 'Combo Long', t('เลือก 1 อย่าง 60 นาที + สปาศีรษะ 60 นาที', 'Choose 1 for 60 min + head spa 60 min', '任选一项60分钟 + 头疗60分钟'), '', '120 ' + MIN, bp('SNECK120'),
         optl([[t('นวดเท้า', 'Foot massage', '足部按摩')], [t('นวดคอ บ่า ไหล่', 'Neck & shoulder massage', '肩颈按摩')], [t('นวดไทย', 'Thai massage', '泰式按摩')], [t('นวดออยล์ อโรม่า', 'Aroma oil massage', '香薰精油按摩')], [t('กัวซาศีรษะ', 'Scalp gua sha', '头皮刮痧')]])) + '</div>';
     /* 3. add-ons */
     var AD = [['KERA', 'Keratin Treatment', 'เคราติน', 'ทรีตเมนต์เคราตินฟื้นฟูผมแห้งเสีย ลดชี้ฟู ผมนุ่มลื่น', 'Repairs dry, frizzy hair for softer, smoother hair.', '角蛋白护理，修复干枯毛躁'],
